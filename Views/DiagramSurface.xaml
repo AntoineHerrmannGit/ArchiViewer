@@ -1,0 +1,53 @@
+<UserControl x:Class="ArchiViewer.Views.DiagramSurface"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="14" ClipToBounds="True">
+        <Grid>
+            <ScrollViewer x:Name="DiagramScrollViewer" x:FieldModifier="public"
+                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                          PanningMode="Both"
+                          Background="{DynamicResource ThemeCanvasSurfaceBrush}">
+                <Canvas x:Name="DiagramCanvas" x:FieldModifier="public"
+                        Width="1800" Height="1100" Background="{DynamicResource GridBrush}"/>
+            </ScrollViewer>
+            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14" Padding="4"
+                    Background="{DynamicResource ThemeSurfaceBrush}"
+                    BorderBrush="{DynamicResource ThemeControlBorderBrush}" BorderThickness="1"
+                    CornerRadius="10" Panel.ZIndex="10">
+                <Button x:Name="InteractionModeButton" x:FieldModifier="public" Padding="9,5"
+                        Content="✋"
+                        ToolTip="Glisser pour déplacer le diagramme; cliquer pour basculer en mode sélection"/>
+            </Border>
+            <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="14" Padding="5"
+                    Background="{DynamicResource ThemeSurfaceBrush}"
+                    BorderBrush="{DynamicResource ThemeControlBorderBrush}" BorderThickness="1"
+                    CornerRadius="10" Panel.ZIndex="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="ZoomOutButton" x:FieldModifier="public"
+                            Grid.Row="0" Grid.Column="0" Content="−" Width="34" Padding="4,3" Margin="1"
+                            ToolTip="Dézoomer"/>
+                    <TextBlock x:Name="ZoomText" x:FieldModifier="public" Grid.Row="0" Grid.Column="1" Text="100%" Width="48"
+                               TextAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold"/>
+                    <Button x:Name="ZoomInButton" x:FieldModifier="public"
+                            Grid.Row="0" Grid.Column="2" Content="+" Width="34" Padding="4,3" Margin="1"
+                            ToolTip="Zoomer"/>
+                    <Button x:Name="RecenterButton" x:FieldModifier="public"
+                            Grid.Row="1" Grid.Column="0" Content="⌖" Width="34" Padding="4,3" Margin="1"
+                            ToolTip="Recentrer sur le diagramme"/>
+                    <Button x:Name="FitButton" x:FieldModifier="public"
+                            Grid.Row="1" Grid.Column="2" Content="⛶" Width="34" Padding="4,3" Margin="1"
+                            ToolTip="Rétablir le zoom à 100 % et ajuster le canevas au diagramme"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</UserControl>
