@@ -1,0 +1,154 @@
+using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Geometry.Edges;
+using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Layout.Physics.Evaluation;
+using ArchiViewer.Layout.Physics.Model;
+using ArchiViewer.Layout.Physics.Search;
+using ArchiViewer.Layout.Physics.Simulation;
+
+namespace ArchiViewer.Layout.Physics;
+
+/// <summary>
+/// Moteur de mise en page « physique ». Les formes sont des corps soumis à des forces (liens attractifs,
+/// répulsion de contact, cohésion des groupes, ancrage à la position de départ…) ; une recherche par échanges
+/// réduit ensuite les croisements de liens. Toute disposition candidate est notée avec le vrai tracé des liens.
+/// <para>Déroulement :</para>
+/// <list type="number">
+/// <item>Modèle : satellites (textes collés), groupes, familles de la matrice d’adjacence.</item>
+/// <item>Pour chaque tour : relaxation (la température baisse), suppression des chevauchements,
+/// déplacements ciblés des formes traversées par un lien, puis échanges sur les croisements.
+/// On s’arrête quand un tour n’apporte plus rien.</item>
+/// <item>Ce déroulement est lancé depuis plusieurs réglages (« départs ») en parallèle ; on garde la meilleure
+/// disposition, qui n’est renvoyée que si elle est nettement meilleure que celle de départ.</item>
+/// <item>Si des formes sont passées en coordonnées négatives, tout le diagramme est décalé d’un bloc.</item>
+/// </list>
+/// Le budget est un nombre d’itérations, pas une durée : le même diagramme donne le même résultat sur toutes les machines.
+/// </summary>
+public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLayoutOptions? options = null) : ILayoutEngine
+{
+    public const string EngineId = "physique";
+
+    private readonly PhysicsLayoutOptions _options = options ?? new PhysicsLayoutOptions();
+
+    public string Id => EngineId;
+
+    public string DisplayName => "Disposition physique";
+
+    public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var reference = LayoutModel.Build(document);
+        if (reference.Count < 2)
+            return new LayoutResult(new Dictionary<Guid, Point2D>(), new LayoutReport(false, 0, 0, 0, 0));
+
+        var initialScore = new LayoutEvaluator(reference, edgeShapes, _options).Evaluate();
+
+        // Plusieurs départs indépendants, calculés en parallèle ; chacun est noté avec les réglages de référence.
+        var variants = StartVariants(_options);
+        var outcomes = new (LayoutSnapshot Snapshot, LayoutScore Score)[variants.Count];
+        Parallel.For(0, variants.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
+        {
+            var model = LayoutModel.Build(document);
+            Search(model, variants[index], cancellationToken);
+            outcomes[index] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
+        });
+
+        // Meilleur départ ; à égalité, le premier (le choix ne dépend donc pas de l’ordre d’exécution).
+        var best = 0;
+        for (var index = 1; index < outcomes.Length; index++)
+        {
+            if (outcomes[index].Score.IsBetterThan(outcomes[best].Score))
+                best = index;
+        }
+
+        var bestScore = outcomes[best].Score;
+        if (!IsWorthApplying(bestScore, initialScore))
+        {
+            return new LayoutResult(
+                new Dictionary<Guid, Point2D>(),
+                new LayoutReport(false, initialScore.Crossings, initialScore.Crossings, initialScore.Overlaps, initialScore.EdgesThroughShapes));
+        }
+
+        reference.Restore(outcomes[best].Snapshot);
+        return new LayoutResult(
+            ToPositions(reference),
+            new LayoutReport(true, initialScore.Crossings, bestScore.Crossings, bestScore.Overlaps, bestScore.EdgesThroughShapes));
+    }
+
+    /// <summary>
+    /// Réglages des départs. Le système de forces est chaotique : de petites différences mènent à des équilibres
+    /// différents, plus ou moins bons. Plutôt que de dépendre d’une seule trajectoire, on essaie quelques variantes
+    /// déterministes (liens plus longs et marges plus grandes laissent plus de place pour démêler ; un départ sans
+    /// les familles de la matrice), et on garde la meilleure.
+    /// </summary>
+    internal static IReadOnlyList<PhysicsLayoutOptions> StartVariants(PhysicsLayoutOptions options) =>
+    [
+        options,
+        options with { LinkRestLength = options.LinkRestLength * 1.25, Margin = options.Margin * 1.2 },
+        options with { LinkRestLength = options.LinkRestLength * 1.5, Margin = options.Margin * 1.4 },
+        options with { BlockStiffness = 0, BlockSpreadWeight = 0 }
+    ];
+
+    /// <summary>Recherche complète depuis la disposition de départ ; le modèle finit sur la meilleure disposition trouvée.</summary>
+    private void Search(LayoutModel model, PhysicsLayoutOptions options, CancellationToken cancellationToken)
+    {
+        var evaluator = new LayoutEvaluator(model, edgeShapes, options);
+        var simulation = new ForceSimulation(model, options, evaluator.BuildPolylines);
+        var swaps = new CrossingSwapSearch(model, simulation, evaluator, options);
+        var obstacles = new ObstacleSearch(model, simulation, evaluator, options);
+
+        var bestScore = evaluator.Evaluate();
+        var best = model.Snapshot();
+        for (var round = 0; round < options.Rounds; round++)
+        {
+            var temperature = round == 0 ? options.InitialTemperature : options.RefinementTemperature;
+            simulation.Run(options.RelaxationIterations, temperature, options.FinalTemperature, cancellationToken);
+            OverlapRemover.Apply(model, options);
+            var score = obstacles.Run(evaluator.Evaluate(), cancellationToken);
+            score = swaps.Run(score, cancellationToken);
+
+            if (!score.IsBetterThan(bestScore))
+            {
+                // Le tour n’a rien apporté : après le premier tour, on s’arrête.
+                if (round > 0)
+                    break;
+                continue;
+            }
+            bestScore = score;
+            best = model.Snapshot();
+        }
+        model.Restore(best);
+    }
+
+    /// <summary>
+    /// Vrai si la disposition trouvée corrige des fautes prioritaires (chevauchements, liens sous une forme),
+    /// ou, à fautes égales, réduit le coût pondéré d’au moins <see cref="PhysicsLayoutOptions.MinimumImprovement"/>.
+    /// </summary>
+    private bool IsWorthApplying(LayoutScore found, LayoutScore initial)
+    {
+        if (found.Overlaps != initial.Overlaps || found.EdgesThroughShapes != initial.EdgesThroughShapes)
+            return found.IsBetterThan(initial);
+        return found.Weighted <= initial.Weighted - _options.MinimumImprovement;
+    }
+
+    /// <summary>
+    /// Coins supérieurs gauches des formes. L’éditeur garde des coordonnées positives : si une forme est passée
+    /// en négatif, tout le diagramme est décalé du même vecteur, ce qui ne change pas la disposition.
+    /// </summary>
+    private static Dictionary<Guid, Point2D> ToPositions(LayoutModel model)
+    {
+        var left = Enumerable.Range(0, model.Count).Min(index => model.CenterX[index] - model.Width[index] / 2);
+        var top = Enumerable.Range(0, model.Count).Min(index => model.CenterY[index] - model.Height[index] / 2);
+        var shiftX = Math.Max(0, -left);
+        var shiftY = Math.Max(0, -top);
+
+        var positions = new Dictionary<Guid, Point2D>(model.Count);
+        for (var index = 0; index < model.Count; index++)
+        {
+            positions[model.Nodes[index].Id] = new Point2D(
+                model.CenterX[index] - model.Width[index] / 2 + shiftX,
+                model.CenterY[index] - model.Height[index] / 2 + shiftY);
+        }
+        return positions;
+    }
+}
