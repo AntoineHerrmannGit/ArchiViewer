@@ -1,0 +1,109 @@
+# Vision, principes et décisions
+
+Ce document s’adresse à qui doit faire évoluer ArchiViewer sur plusieurs années : architecte, responsable
+technique, futur mainteneur. Il explique **pourquoi** l’application est construite ainsi. Le **comment** est décrit
+dans la [documentation technique](../technique/architecture.md).
+
+## Ce qu’est ArchiViewer
+
+ArchiViewer est un **éditeur de diagrammes d’architecture**, léger et local :
+
+- des formes, des liens et des groupes sur un canevas ;
+- un format de fichier ouvert et lisible (JSON) ;
+- des exports vers d’autres outils (Graphviz, images) ;
+- une aide à la mise en page qui **respecte l’intention de l’auteur**.
+
+Ce n’est ni un outil de modélisation formelle (UML, C4, ArchiMate), ni un outil collaboratif en ligne.
+
+Ce positionnement a une conséquence de fond : le diagramme porte souvent une signification **que ses données ne
+contiennent pas**. Une forme placée en haut à gauche, deux colonnes qui suggèrent deux couches, un titre posé sur
+une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
+
+## Principes
+
+1. **Le cœur est indépendant de l’interface.**
+   - Domain, Geometry, Editing, Layout, Persistence et Settings ne connaissent pas WPF.
+   - Presentation contient les ViewModels mais pas WPF.
+   - Ce qui est testable est testé sans fenêtre, et une autre interface (Avalonia, web, ligne de commande) pourrait
+     réutiliser tout le cœur.
+2. **Un seul point d’écriture.** Toute modification passe par `DiagramEditor`, qui garantit les invariants et
+   alimente l’historique. Aucun ViewModel ne modifie le document directement.
+3. **Format strict, migrations explicites.**
+   - On ne charge jamais un fichier à moitié.
+   - On n’écrit jamais un document invalide.
+   - On ne lit jamais un format plus récent que soi.
+   - Chaque évolution du format a sa migration et son test.
+4. **L’automatisme respecte l’auteur.**
+   - L’optimiseur déplace les formes en restant proche de la disposition d’origine.
+   - Il garde les textes attachés et les groupes reconnaissables.
+   - Il n’applique rien s’il ne fait pas nettement mieux, et un seul Ctrl+Z l’annule.
+5. **Déterminisme.** Un même diagramme donne toujours le même résultat : pas de hasard, et un budget compté en
+   itérations plutôt qu’en durée. Les résultats sont ainsi reproductibles d’une machine à l’autre, et les tests
+   stables.
+6. **Extension par ajout.** Tracés de liens, exports, migrations et moteurs de mise en page sont des collections
+   injectées. Ajouter une variante ne modifie pas le code existant.
+7. **Français partout**, dans le code, les commentaires et l’interface. Le public et l’équipe sont francophones, et
+   un vocabulaire unique évite les traductions approximatives entre le code et l’interface.
+
+## Décisions structurantes
+
+| Décision | Alternatives écartées | Raison |
+|---|---|---|
+| Projets atomiques par responsabilité (Domain / Core / Services / GUI) | un seul projet WPF (état d’origine) | dépendances visibles et contrôlées par le compilateur ; tests sans WPF |
+| MVVM avec CommunityToolkit.Mvvm **sans** générateurs de source | générateurs `[ObservableProperty]` | code explicite, lisible sans outillage, débogage simple |
+| Injection par `AddArchiViewerXxx()` et `TryAdd…` | conteneur configuré au centre, ou `new` partout | chaque projet déclare lui-même ses services ; les tests remplacent ce qu’ils veulent |
+| Historique par **instantanés** du document | pattern Commande (opérations inverses) | aucun risque d’inverse incorrect ; mémoire maîtrisée (100 entrées, images partagées) ; suffisant pour des diagrammes de quelques centaines d’éléments |
+| Géométrie calculée hors WPF | géométries WPF directement | le même tracé sert au dessin, à l’édition et à l’évaluation de la mise en page |
+| Un `DiagramEditor` par onglet, apparence partagée | un éditeur global qui change de document | onglets indépendants (historique, zoom) ; fermeture propre |
+| Écriture atomique de tous les fichiers | écriture directe | une coupure ne corrompt jamais un diagramme |
+| Mise en page **physique** en plan continu | grille, ou algorithmes hiérarchiques (Sugiyama) | une grille produit des diagrammes « carrés » ; les algorithmes hiérarchiques imposent une structure et ignorent la disposition de l’auteur |
+| Familles par **permutation** de la matrice d’adjacence | partitionnement spectral, modularité | simple, déterministe, sans calcul numérique fragile ; idée proposée par l’utilisateur |
+| Évaluation avec le **vrai** tracé des liens | segments de centre à centre | un lien courbe ou Manhattan peut passer sous une forme qu’une droite éviterait |
+| Plusieurs départs déterministes en parallèle | un seul départ, ou départs aléatoires | le système est chaotique ; plusieurs départs rendent le résultat robuste, sans perdre la reproductibilité |
+
+## Dette et risques connus
+
+| Sujet | État | Piste |
+|---|---|---|
+| Optimisation synchrone | l’interface est figée pendant le calcul (≈ 1 s pour 30 formes) | lancer `Compute` dans une `Task`, avec progression et bouton d’annulation (le moteur accepte déjà un `CancellationToken`) |
+| Complexité de la mise en page | O(n²) par itération | grille spatiale ou Barnes-Hut au-delà de ~300 formes |
+| Ajustements manuels des liens | effacés par l’optimisation | les conserver quand les extrémités bougent peu, ou les recalculer relativement |
+| Fermeture de l’application | pas de confirmation si des onglets ont des modifications non enregistrées | interroger chaque onglet modifié dans `Closing` |
+| Interface non testée automatiquement | vérification manuelle | tests d’interface (FlaUI) sur quelques parcours critiques |
+| Nom du fichier de solution | `AchiViewer.slnx` (faute de frappe historique) | le renommer en `ArchiViewer.slnx` (scripts et documentation à mettre à jour) |
+| `README.md` à la racine | décrit encore l’ancienne commande de lancement (`ArchiViewer.csproj` à la racine, supprimé) | le mettre à jour (prévu, en attente) |
+| Sélection d’un moteur de mise en page | le catalogue prend le moteur par défaut, et il n’existe pas de choix dans l’interface | menu ou paramètre quand un second moteur existera |
+
+## Évolutions possibles
+
+Elles sont classées par rapport effort/valeur estimé.
+
+1. **Optimisation asynchrone et partielle.** Calcul en tâche de fond, puis optimisation de la **sélection
+   seulement**, les autres formes restant fixes. La seconde partie est simple dans le modèle actuel : il suffit de
+   marquer des corps comme immobiles.
+2. **Liens ancrés.** Points de connexion choisis par l’utilisateur (côtés, ports), utiles aux diagrammes
+   techniques. Cela demande une extension du format (version 2 et sa migration) et des routeurs.
+3. **Routage évitant les obstacles.** Aujourd’hui, l’optimiseur déplace les formes pour dégager les liens. Un
+   routeur Manhattan capable de contourner les formes complèterait l’approche.
+4. **Bibliothèques de formes** (icônes cloud, bases de données, files de messages). Le modèle accueille déjà des
+   images par forme ; une palette réutilisable serait l’étape suivante.
+5. **Export SVG** vectoriel. Il s’ajoute comme un nouvel `IDiagramExporter` ; la géométrie hors WPF est déjà
+   disponible.
+6. **Interface multiplateforme.** Le cœur ne dépend pas de WPF : une interface Avalonia réutiliserait Presentation
+   presque tel quel. Seules les vues et les services d’interface sont à réécrire.
+7. **Collaboration.** Le format JSON et l’historique par instantanés se prêtent à un « diff » de diagrammes. Une
+   fusion de modifications concurrentes demanderait des identifiants stables, qui existent déjà, et une stratégie
+   de résolution des conflits.
+
+## Glossaire
+
+| Terme | Sens |
+|---|---|
+| Forme (node) | Rectangle, ellipse, losange ou texte du canevas |
+| Lien (edge) | Relation dessinée entre une source et une ou plusieurs cibles |
+| Lien multi-cibles | Lien à tronc commun qui se divise en branches |
+| Groupe | Formes partageant un `GroupId` ; déplacées et stylées ensemble |
+| Plan (layer order) | Ordre de superposition commun aux formes et aux liens |
+| Satellite / porteuse | Dans la mise en page : texte relié à une forme, qui la suit exactement |
+| Famille (bloc) | Ensemble de formes très reliées entre elles, déduit de la matrice d’adjacence |
+| Départ | Une exécution complète de la recherche avec un jeu de réglages |

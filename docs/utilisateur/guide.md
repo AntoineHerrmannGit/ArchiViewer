@@ -1,0 +1,164 @@
+# Guide d’utilisation
+
+ArchiViewer sert à dessiner des diagrammes : des formes reliées par des liens, éventuellement regroupées et
+annotées de textes. Chaque diagramme est un fichier JSON. Plusieurs diagrammes peuvent être ouverts à la fois,
+chacun dans son onglet.
+
+![ArchiViewer](../images/archiviewer-diagramme.png)
+
+## L’écran
+
+- **Barre de menus** : Fichier, Édition, Affichage, Paramètres, Astuces.
+- **Boîte à outils** (à gauche) : contient les commandes suivantes.
+  - Ajouter une forme.
+  - Choisir le sens et le tracé des liens, puis relier deux formes.
+  - Grouper et dégrouper.
+  - Passer au premier plan ou à l’arrière-plan.
+  - Optimiser le diagramme.
+  - Supprimer.
+- **Canevas** (au centre) : la feuille de dessin. Elle s’agrandit d’elle-même quand le diagramme approche de ses bords.
+- **Panneau des propriétés** (à droite) : réglages de l’élément sélectionné (forme, lien ou groupe).
+- **Barre d’onglets** : un onglet par diagramme ouvert.
+- **Barre d’état** (en bas) : titre du diagramme et dernier message (enregistrement, résultat d’une optimisation…).
+
+## Formes et textes
+
+- **Ajouter** : choisissez un rectangle, une ellipse, un losange ou un texte dans la boîte à outils.
+- **Renommer** :
+  - double-cliquez sur la forme et tapez le nouveau titre ;
+  - **Entrée** valide, **Échap** annule ;
+  - le titre est aussi modifiable dans le panneau des propriétés.
+- **Apparence** (formes autres que texte) :
+  - remplissage uni, hachuré ou aquarelle ;
+  - couleurs du fond, du texte et du contour ;
+  - style et épaisseur du contour ;
+  - image personnalisée.
+- **Texte** :
+  - le texte revient à la ligne dans sa largeur et sa hauteur s’adapte ;
+  - alignement à gauche, centré ou à droite.
+
+## Sélection et organisation
+
+- **Main / pointeur** : avec la main, on fait glisser la feuille. Avec le pointeur, on sélectionne et on déplace les formes.
+- **Sélectionner plusieurs formes** :
+  - faites glisser dans une zone vide pour les encadrer ;
+  - **Ctrl+clic** ajoute une forme à la sélection ou l’en retire.
+- **Grouper / Dégrouper** (boîte à outils) : les formes d’un groupe se sélectionnent, se déplacent et se modifient ensemble.
+- **Plans** : le clic droit ou le panneau des propriétés passe un élément au premier plan ou à l’arrière-plan.
+- **Supprimer** : la touche **Suppr** efface la sélection.
+
+## Liens
+
+1. Dans la boîte à outils, choisissez :
+   - le **sens** : trait, flèche ou double flèche ;
+   - le **tracé** : droit, Manhattan (à angles droits) ou spline (courbe).
+2. Cliquez sur **Relier**, puis sur la forme source, puis sur la forme cible.
+3. Sélectionnez le lien. Le panneau des propriétés permet alors de régler le libellé, les extrémités, la couleur et le style du trait.
+
+Ajustements possibles :
+
+- **Libellé** : faites-le glisser pour le déplacer autour du lien.
+- **Spline** : déplacez le point milieu ; la courbe passe toujours par ce point.
+- **Manhattan** : choisissez un ou deux angles. Déplacer la poignée d’un tracé à un angle le fait passer à deux angles.
+- **Fusion** : le clic droit sur un lien propose de fusionner les liens compatibles qui partent de la même source. Le lien devient un lien **multi-cibles** : un tronc qui se divise en branches.
+
+## Onglets
+
+| Action | Comment |
+|---|---|
+| Nouveau diagramme dans un nouvel onglet | **Ctrl+N** ou **Fichier › Nouveau** |
+| Ouvrir un fichier | **Fichier › Ouvrir…** |
+| Changer d’onglet | clic, **Ctrl+Tab**, **Ctrl+Maj+Tab** |
+| Fermer un onglet | **×** de l’onglet, clic molette, **Ctrl+F4**, **Fichier › Fermer** |
+| Placer la barre d’onglets | **Affichage › Disposition des onglets**, clic droit sur un onglet, ou **Paramètres** |
+
+Comportements à connaître :
+
+- **Fichier déjà ouvert** : ouvrir un fichier déjà ouvert active simplement son onglet.
+- **Onglet vierge** : ouvrir un fichier depuis un onglet « vierge » (nouveau, jamais modifié) remplace cet onglet.
+- **Modifications non enregistrées** : un astérisque (`Titre*`) les signale. Fermer un tel onglet demande confirmation.
+- **Toujours un onglet** : il reste au moins un onglet ouvert. Fermer le dernier ouvre un diagramme vierge.
+- **Placement de la barre** : en haut de la vue, ou sur une barre verticale à gauche ou à droite, comme dans Visual Studio.
+- **Au redémarrage** : les onglets associés à un fichier sont rouverts.
+
+## Optimiser le diagramme
+
+Le bouton **Optimiser le diagramme** réorganise les formes automatiquement. Il cherche, dans cet ordre de priorité :
+
+1. **Aucune forme qui en chevauche une autre.**
+2. **Aucun lien qui passe sous une forme.**
+3. **Le moins possible de croisements entre liens.**
+4. **Des groupes rassemblés et distincts** : les membres d’un groupe sont plus proches entre eux que des autres formes.
+5. **Une disposition proche de la vôtre** : l’optimiseur ne produit pas une grille uniforme. Il respecte l’organisation générale que vous aviez imaginée.
+
+Il fonctionne comme un petit système physique :
+
+- les liens rapprochent les formes reliées ;
+- les formes trop proches se repoussent ;
+- les formes reliées par des liens qui se croisent sont échangées quand cela améliore le résultat.
+
+Les **textes** sont traités à part :
+
+- **Texte relié à une forme** (un titre, une annotation) : il reste collé à cette forme exactement comme avant.
+- **Texte isolé** : il est libre de se déplacer.
+
+À la fin, la barre d’état donne un bilan, par exemple :
+
+> Diagramme optimisé (croisements de liens : 4 → 2) — Ctrl+Z permet d’annuler
+
+Ce qu’il faut savoir :
+
+- **Rien de mieux** : si aucune meilleure disposition n’est trouvée, le diagramme n’est pas modifié et le message le dit.
+- **Défauts restants** : si des chevauchements ou des liens sous une forme subsistent, le bilan le précise.
+- **Un seul Ctrl+Z** : l’optimisation compte pour une seule action ; **Ctrl+Z** l’annule entièrement.
+- **Tracés manuels** : les ajustements manuels des tracés (points de spline, angles Manhattan) sont réinitialisés.
+- **Durée** : l’optimisation dure environ une seconde pour une trentaine de formes. L’application ne répond pas pendant ce temps.
+- **Déterministe** : le même diagramme donne toujours le même résultat.
+
+## Vue et navigation
+
+- **Ctrl + molette** : zoomer autour du pointeur.
+- **Maj + molette** : défiler horizontalement.
+- **Boutons en bas à droite du canevas** : zoomer, dézoomer, recentrer sur les formes, revenir à 100 %.
+- **Thème** : **Affichage › Mode sombre** bascule entre le thème clair et le thème sombre.
+
+## Fichiers
+
+| Commande | Effet |
+|---|---|
+| **Enregistrer** (**Ctrl+S**) | Enregistre dans le fichier d’origine. Pour un nouveau diagramme, demande un emplacement. |
+| **Exporter en JSON…** | Écrit une copie JSON (même format que l’enregistrement). |
+| **Exporter en DOT…** | Format Graphviz (`dot -Tsvg fichier.dot`). |
+| **Exporter en PNG…** | Image du diagramme entier, éléments hors écran compris. |
+
+- **Fichiers invalides** : un fichier endommagé, ou écrit par une version plus récente, est refusé avec un message clair, et rien n’est modifié.
+- **Enregistrement sûr** : les enregistrements sont atomiques. Une coupure pendant l’écriture ne corrompt pas le fichier existant.
+- **Fermeture de l’application** : la liste des onglets ouverts est mémorisée, mais les diagrammes ne sont **pas** enregistrés automatiquement, et aucune confirmation n’est demandée. Enregistrez avant de quitter.
+
+## Paramètres
+
+Le menu **Paramètres** permet de choisir :
+
+- le thème par défaut (clair ou sombre) ;
+- la police de l’application et celle des diagrammes ;
+- l’affichage de la grille ;
+- la position des onglets.
+
+Ces choix sont enregistrés dans `%AppData%\ArchiViewer\settings.json`.
+
+## Raccourcis
+
+| Raccourci | Action |
+|---|---|
+| Ctrl+N | Nouveau diagramme (nouvel onglet) |
+| Ctrl+S | Enregistrer le diagramme actif |
+| Ctrl+F4 | Fermer l’onglet actif |
+| Ctrl+Tab / Ctrl+Maj+Tab | Onglet suivant / précédent |
+| Ctrl+Z | Annuler |
+| Ctrl+Y ou Ctrl+Maj+Z | Rétablir |
+| Suppr | Supprimer la sélection |
+| Ctrl+clic | Ajouter ou retirer de la sélection |
+| Ctrl+molette | Zoom |
+| Maj+molette | Défilement horizontal |
+| Double-clic sur une forme | Modifier son titre (Entrée valide, Échap annule) |
+| Clic molette sur un onglet | Fermer l’onglet |

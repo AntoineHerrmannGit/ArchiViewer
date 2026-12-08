@@ -1,0 +1,29 @@
+# Documentation d’ArchiViewer
+
+ArchiViewer est une application de bureau Windows (WPF, .NET 10) pour dessiner des diagrammes d’architecture :
+formes, textes, liens, groupes. Elle permet aussi d’optimiser automatiquement la disposition, puis d’enregistrer
+le diagramme en JSON ou de l’exporter en DOT ou en PNG.
+
+Cette documentation s’adresse à trois lecteurs. Chacun peut lire sa partie sans les autres.
+
+| Lecteur | Point d’entrée | Contenu |
+|---|---|---|
+| **Utilisateur** | [Guide d’utilisation](utilisateur/guide.md) | Ce que fait l’application, comment s’en servir, raccourcis, optimisation |
+| **Développeur** | [Architecture technique](technique/architecture.md) | Projets, dépendances, injection, MVVM, conventions |
+| | [Édition et historique](technique/edition-historique.md) | `DiagramEditor`, annuler/rétablir, sélection, onglets |
+| | [Géométrie et rendu](technique/geometrie-rendu.md) | Tracés des liens, formes, rendu WPF, export PNG |
+| | [Fichiers et paramètres](technique/fichiers-parametres.md) | Format JSON, validation, migrations, exports, paramètres utilisateur |
+| | [Moteur de mise en page physique](technique/mise-en-page-physique.md) | Algorithme d’« Optimiser le diagramme », réglages, limites |
+| | [Tests et compilation](technique/tests-build.md) | Lancer, tester, ajouter un test, diagnostics |
+| **Architecte** | [Vision et décisions](architecture/vision.md) | Principes, décisions structurantes, dette, évolutions possibles |
+
+## En une minute
+
+```powershell
+dotnet build .\AchiViewer.slnx                       # compile toute la solution
+dotnet test  .\AchiViewer.slnx                       # lance les tests xUnit
+dotnet run --project .\src\GUI\ArchiViewer.App       # démarre l’application
+```
+
+Le fichier [`Demo-Plateforme-Reservation.json`](../Demo-Plateforme-Reservation.json), à la racine du dépôt, est un
+diagramme d’exemple. On peut l’ouvrir avec **Fichier › Ouvrir…**.
