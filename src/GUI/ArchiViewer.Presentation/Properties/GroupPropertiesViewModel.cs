@@ -20,7 +20,6 @@ public sealed class GroupPropertiesViewModel : PanelViewModel
         FillColor = new ColorPaletteViewModel(false, color => ApplyColor(color, node => node.FillColor, _diagram.Editor.SetFillColor));
         BorderColor = new ColorPaletteViewModel(false, color => ApplyColor(color, node => node.BorderColor, _diagram.Editor.SetBorderColor));
         TextColor = new ColorPaletteViewModel(true, ApplyTextColor);
-        UngroupCommand = new RelayCommand(() => _diagram.UngroupSelection());
         DeleteCommand = new RelayCommand(() => _diagram.DeleteSelection());
     }
 
@@ -31,7 +30,6 @@ public sealed class GroupPropertiesViewModel : PanelViewModel
     public ColorPaletteViewModel BorderColor { get; }
     public ColorPaletteViewModel TextColor { get; }
 
-    public RelayCommand UngroupCommand { get; }
     public RelayCommand DeleteCommand { get; }
 
     public string Summary

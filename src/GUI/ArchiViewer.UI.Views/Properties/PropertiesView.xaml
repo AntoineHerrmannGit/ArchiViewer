@@ -127,8 +127,7 @@
                     <ContentControl Content="{Binding BorderColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
                     <TextBlock Text="Style" Style="{StaticResource FieldLabel}"/>
                     <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding BorderStyleOptions}" SelectedValue="{Binding BorderStyle}"/>
-                    <Button Content="Dégrouper" Margin="0,16,0,0" Command="{Binding UngroupCommand}"/>
-                    <Button Content="Supprimer le groupe" Margin="0,8,0,0" Command="{Binding DeleteCommand}"/>
+                    <Button Content="Supprimer le groupe" Margin="0,16,0,0" Command="{Binding DeleteCommand}"/>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
