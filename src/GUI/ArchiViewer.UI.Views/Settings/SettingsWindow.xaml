@@ -1,0 +1,39 @@
+<Window x:Class="ArchiViewer.UI.Views.Settings.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:settings="clr-namespace:ArchiViewer.Presentation.Settings;assembly=ArchiViewer.Presentation"
+        Title="Paramètres" Width="480" Height="500" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource ThemeWindowBrush}"
+        FontFamily="{Binding ApplicationFont, Converter={StaticResource FontFamily}}">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="Personnalisation" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <TextBlock Text="Ces préférences sont propres à cet utilisateur et conservées sur cet ordinateur."
+                       Foreground="{DynamicResource ThemeSecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,18"/>
+
+            <TextBlock Text="Thème par défaut" Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
+            <ComboBox Padding="8,6" ItemsSource="{x:Static settings:SettingsViewModel.ThemeOptions}"
+                      DisplayMemberPath="Label" SelectedItem="{Binding Theme}"/>
+            <CheckBox Content="Afficher la grille du canevas" Margin="0,14,0,0" IsChecked="{Binding ShowCanvasGrid}"/>
+
+            <TextBlock Text="Police de l’application" Style="{StaticResource SectionHeader}" Margin="0,18,0,6"/>
+            <ComboBox Padding="8,6" ItemsSource="{Binding Fonts}" SelectedItem="{Binding ApplicationFont}"/>
+            <TextBlock Text="Aperçu de la police de l’application" Margin="4,6,0,0" FontSize="13"
+                       FontFamily="{Binding ApplicationFont, Converter={StaticResource FontFamily}}"/>
+
+            <TextBlock Text="Police du texte du diagramme" Style="{StaticResource SectionHeader}" Margin="0,18,0,6"/>
+            <ComboBox Padding="8,6" ItemsSource="{Binding Fonts}" SelectedItem="{Binding DiagramFont}"/>
+            <TextBlock Text="Exemple de texte dans le diagramme" Margin="4,6,0,0" FontSize="14"
+                       FontFamily="{Binding DiagramFont, Converter={StaticResource FontFamily}}"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Annuler" IsCancel="True" MinWidth="90"/>
+            <Button Content="Enregistrer" IsDefault="True" MinWidth="100" Click="Save_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

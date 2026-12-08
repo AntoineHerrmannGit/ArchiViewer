@@ -1,0 +1,136 @@
+<UserControl x:Class="ArchiViewer.UI.Views.Properties.PropertiesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource ThemeSecondaryTextBrush}"/>
+            <Setter Property="Margin" Value="0,4,0,5"/>
+        </Style>
+        <Style x:Key="Choice" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Padding" Value="7"/>
+            <Setter Property="DisplayMemberPath" Value="Label"/>
+            <Setter Property="SelectedValuePath" Value="Value"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource ThemeSecondaryTextBrush}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="2,8,0,0"/>
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="14" Padding="16">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,8,0">
+                <TextBlock Text="{Binding Header}" Style="{StaticResource SectionHeader}" Margin="0,2,0,12"/>
+                <TextBlock Text="Sélectionnez une forme, un lien ou un groupe pour afficher ses propriétés."
+                           Foreground="{DynamicResource ThemeSecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
+                           Visibility="{Binding IsEmpty, Converter={StaticResource Visibility}}"/>
+
+                <!-- Plan -->
+                <StackPanel DataContext="{Binding Layer}" Margin="0,0,0,12"
+                            Visibility="{Binding IsVisible, Converter={StaticResource Visibility}}">
+                    <TextBlock Text="PLAN" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Padding="7" ItemsSource="{Binding Options}" DisplayMemberPath="Label"
+                              SelectedItem="{Binding SelectedOption}"/>
+                </StackPanel>
+
+                <!-- Forme ou texte -->
+                <StackPanel DataContext="{Binding Shape}" Visibility="{Binding IsVisible, Converter={StaticResource Visibility}}">
+                    <TextBlock Text="Titre" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,0,0,5"/>
+                    <TextBox x:Name="TitleInput" Padding="9,7" BorderBrush="{DynamicResource ThemeControlBorderBrush}"
+                             Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="Forme" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding ShapeOptions}" SelectedValue="{Binding Shape}"/>
+                    <StackPanel Visibility="{Binding IsText, Converter={StaticResource Visibility}}">
+                        <TextBlock Text="Alignement du texte" Style="{StaticResource SectionHeader}"/>
+                        <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding TextAlignmentOptions}" SelectedValue="{Binding TextAlignment}"/>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding IsNotText, Converter={StaticResource Visibility}}">
+                        <TextBlock Text="APPARENCE" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock Text="Remplissage" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,0,0,5"/>
+                        <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding FillingOptions}" SelectedValue="{Binding Filling}"/>
+                        <TextBlock Text="Couleur du fond" Style="{StaticResource FieldLabel}"/>
+                        <ContentControl Content="{Binding FillColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
+                    </StackPanel>
+                    <TextBlock Text="Couleur du texte" Style="{StaticResource SectionHeader}"/>
+                    <ContentControl Content="{Binding TextColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
+                    <StackPanel Visibility="{Binding IsNotText, Converter={StaticResource Visibility}}">
+                        <TextBlock Text="Contour" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock Text="Style" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,0,0,5"/>
+                        <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding BorderStyleOptions}" SelectedValue="{Binding BorderStyle}"/>
+                        <TextBlock Text="Couleur" Style="{StaticResource FieldLabel}"/>
+                        <ContentControl Content="{Binding BorderColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
+                        <TextBlock Text="Épaisseur" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,4,0,0"/>
+                        <Slider Minimum="1" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding BorderThickness}"/>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding IsNotText, Converter={StaticResource Visibility}}">
+                        <TextBlock Text="Image personnalisée" Style="{StaticResource SectionHeader}"/>
+                        <Button Content="Choisir une image…" Command="{Binding ChooseImageCommand}"/>
+                        <Button Content="Retirer l’image" Command="{Binding RemoveImageCommand}"/>
+                        <TextBlock Text="{Binding ImageHint}" FontSize="11" Foreground="{DynamicResource ThemeSecondaryTextBrush}"
+                                   TextWrapping="Wrap" Margin="2,6,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Lien -->
+                <StackPanel DataContext="{Binding Edge}" Visibility="{Binding IsVisible, Converter={StaticResource Visibility}}">
+                    <TextBlock Text="Libellé" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,0,0,5"/>
+                    <TextBox Padding="9,7" BorderBrush="{DynamicResource ThemeControlBorderBrush}"
+                             Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="Couleur du lien" Style="{StaticResource SectionHeader}"/>
+                    <ContentControl Content="{Binding StrokeColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
+                    <TextBlock Text="Style du trait" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding StrokeStyleOptions}" SelectedValue="{Binding StrokeStyle}"/>
+                    <TextBlock Text="Source" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding NodeOptions}" SelectedValue="{Binding SourceId}"/>
+                    <TextBlock Text="{Binding TargetTitle}" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding NodeOptions}" SelectedValue="{Binding TargetId}"
+                              Visibility="{Binding HasSingleTarget, Converter={StaticResource Visibility}}"/>
+                    <TextBlock Text="{Binding TargetsSummary}" Foreground="{DynamicResource ThemeSecondaryTextBrush}" FontSize="12"
+                               TextWrapping="Wrap" Margin="2,0,0,6"
+                               Visibility="{Binding HasMultipleTargets, Converter={StaticResource Visibility}}"/>
+                    <TextBlock Text="Les cibles partagent la même direction, le même tracé et la même couleur."
+                               Foreground="{DynamicResource ThemeSecondaryTextBrush}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"
+                               Visibility="{Binding HasMultipleTargets, Converter={StaticResource Visibility}}"/>
+                    <TextBlock Text="Sens" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding DirectionOptions}" SelectedValue="{Binding Direction}"/>
+                    <TextBlock Text="Tracé" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding RoutingOptions}" SelectedValue="{Binding Routing}"/>
+                    <StackPanel Visibility="{Binding ShowSplineTools, Converter={StaticResource Visibility}}">
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Sélectionnez le lien, puis glissez son point milieu pour faire passer la courbe par ce point."/>
+                        <Button Content="Réinitialiser le point milieu" Margin="0,12,0,0" Command="{Binding ResetSplineCommand}"/>
+                    </StackPanel>
+                    <StackPanel Visibility="{Binding ShowManhattanTools, Converter={StaticResource Visibility}}">
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="Choisissez un ou deux angles. Déplacer la poignée d’un lien à un angle le fait passer à deux angles."/>
+                        <ComboBox Style="{StaticResource Choice}" Margin="0,8,0,0"
+                                  ItemsSource="{Binding BendCountOptions}" SelectedValue="{Binding ManhattanBendCount}"/>
+                        <Button Content="Réinitialiser le tracé Manhattan" Margin="0,8,0,0" Command="{Binding ResetManhattanCommand}"/>
+                    </StackPanel>
+                    <Button Content="Supprimer le lien" Margin="0,8,0,0" Command="{Binding DeleteCommand}"/>
+                </StackPanel>
+
+                <!-- Groupe -->
+                <StackPanel DataContext="{Binding Group}" Visibility="{Binding IsVisible, Converter={StaticResource Visibility}}">
+                    <TextBlock Text="GROUPE" Style="{StaticResource SectionHeader}" Margin="0,0,0,8"/>
+                    <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource ThemeSecondaryTextBrush}" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Text="Remplissage des formes" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding FillingOptions}" SelectedValue="{Binding Filling}"/>
+                    <TextBlock Text="Couleur du fond" Style="{StaticResource FieldLabel}"/>
+                    <ContentControl Content="{Binding FillColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
+                    <TextBlock Text="Couleur du texte" Style="{StaticResource SectionHeader}"/>
+                    <ContentControl Content="{Binding TextColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
+                    <TextBlock Text="Contour" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="Couleur" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,0,0,5"/>
+                    <ContentControl Content="{Binding BorderColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
+                    <TextBlock Text="Style" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding BorderStyleOptions}" SelectedValue="{Binding BorderStyle}"/>
+                    <Button Content="Dégrouper" Margin="0,16,0,0" Command="{Binding UngroupCommand}"/>
+                    <Button Content="Supprimer le groupe" Margin="0,8,0,0" Command="{Binding DeleteCommand}"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

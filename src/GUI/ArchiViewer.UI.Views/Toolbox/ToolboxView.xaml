@@ -1,0 +1,41 @@
+<UserControl x:Class="ArchiViewer.UI.Views.Toolbox.ToolboxView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Background="{DynamicResource ThemeSidebarBrush}" CornerRadius="14" Padding="12">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,8,0">
+                <TextBlock Text="OUTILS" Style="{StaticResource SidebarHeader}" Margin="0,2,0,12"/>
+                <Button Style="{StaticResource ToolButton}" Content="▭   Rectangle" Command="{Binding Diagram.AddRectangleCommand}"/>
+                <Button Style="{StaticResource ToolButton}" Content="◯   Ellipse" Command="{Binding Diagram.AddEllipseCommand}"/>
+                <Button Style="{StaticResource ToolButton}" Content="◇   Losange" Command="{Binding Diagram.AddDiamondCommand}"/>
+                <Button Style="{StaticResource ToolButton}" Content="T   Texte" Command="{Binding Diagram.AddTextCommand}"/>
+                <TextBlock Text="LIENS" Style="{StaticResource SidebarHeader}"/>
+                <Button Content="↗   Relier deux formes" Command="{Binding Diagram.StartConnectionCommand}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource ToolButton}">
+                            <Setter Property="Background" Value="{DynamicResource ThemeSidebarButtonResetBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Diagram.IsConnectionMode}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource ThemeSidebarButtonActiveBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
+                <TextBlock Text="Sens" FontSize="11" Foreground="{DynamicResource ThemeSidebarTextBrush}" Margin="0,2,0,5"/>
+                <ComboBox ItemsSource="{Binding DirectionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                          SelectedValue="{Binding Diagram.NewEdgeDirection}" Margin="0,0,0,8"/>
+                <TextBlock Text="Tracé" FontSize="11" Foreground="{DynamicResource ThemeSidebarTextBrush}" Margin="0,2,0,5"/>
+                <ComboBox ItemsSource="{Binding RoutingOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                          SelectedValue="{Binding Diagram.NewEdgeRouting}" Margin="0,0,0,4"/>
+                <TextBlock Text="ORGANISATION" Style="{StaticResource SidebarHeader}"/>
+                <Button Style="{StaticResource ToolButton}" Content="▣   Grouper" Command="{Binding Diagram.GroupCommand}"/>
+                <Button Style="{StaticResource ToolButton}" Content="⊞   Dégrouper" Command="{Binding Diagram.UngroupCommand}"/>
+                <Button Style="{StaticResource ToolButton}" Content="✣   Optimiser le diagramme"
+                        Command="{Binding OptimizeCommand}" ToolTip="{Binding OptimizeToolTip}"
+                        ToolTipService.ShowOnDisabled="True"/>
+                <Button Content="Supprimer la sélection" Margin="0,18,0,0" Command="{Binding Diagram.DeleteSelectionCommand}"/>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>
