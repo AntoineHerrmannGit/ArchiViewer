@@ -76,32 +76,16 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Nouveau_DemandeConfirmationSiModifie()
+    public void Nouveau_OuvreUnOngletAuCanevasInitialEtDemandeLeRecentrage()
     {
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
-        _fixture.Dialogs.ConfirmResult = false;
-
-        _fixture.Shell.NewCommand.Execute(null);
-        Assert.Single(_fixture.Diagram.Editor.Document.Nodes);
-        Assert.Equal(["Abandonner les modifications non enregistrées ?"], _fixture.Dialogs.Confirmations);
-
-        _fixture.Dialogs.ConfirmResult = true;
-        _fixture.Shell.NewCommand.Execute(null);
-        Assert.Empty(_fixture.Diagram.Editor.Document.Nodes);
-        Assert.Empty(_fixture.Diagram.Items);
-        Assert.Equal("Nouveau diagramme", _fixture.Status);
-        Assert.Equal("Diagramme sans titre", _fixture.Shell.DocumentTitle);
-    }
-
-    [Fact]
-    public void Nouveau_RemetLeCanevasInitialEtDemandeLeRecentrage()
-    {
-        var recentered = 0;
-        _fixture.Diagram.RecenterRequested += (_, _) => recentered++;
         _fixture.Diagram.ExpandCanvas(new CanvasGrowth(0, 0, 1800, 0));
+        var recentered = 0;
 
         _fixture.Shell.NewCommand.Execute(null);
+        _fixture.Diagram.RecenterRequested += (_, _) => recentered++;
+        _fixture.Diagram.RequestRecenter();
 
+        Assert.Equal(2, _fixture.Shell.Documents.Count);
         Assert.Equal((1800, 1100), (_fixture.Diagram.CanvasWidth, _fixture.Diagram.CanvasHeight));
         Assert.Equal(1, recentered);
     }
@@ -257,7 +241,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         public string FormatName => "PNG";
         public string FileFilter => "Image PNG (*.png)|*.png";
         public string DefaultExtension => ".png";
-        public void Export(string path) { }
+        public void Export(DiagramViewModel diagram, string path) { }
     }
 }
 

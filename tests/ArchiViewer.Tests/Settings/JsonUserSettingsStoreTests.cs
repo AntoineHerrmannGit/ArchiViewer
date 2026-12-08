@@ -70,4 +70,35 @@ public sealed class JsonUserSettingsStoreTests
         File.WriteAllText(path, json);
         Assert.Throws<InvalidDataException>(() => Store(path).Load());
     }
+
+    [Fact]
+    public void Save_OngletsEtDocumentsOuverts_RelusALIdentique()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = directory.File("settings.json");
+        var settings = new UserSettings
+        {
+            TabPlacement = DocumentTabPlacement.Left,
+            OpenDocumentPaths = [@"C:.json", @"C:.json"],
+            LastDocumentPath = @"C:.json"
+        };
+
+        Store(path).Save(settings);
+
+        Assert.Contains("\"TabPlacement\": \"Left\"", File.ReadAllText(path));
+        Assert.Equal(settings, Store(path).Load());
+    }
+
+    [Theory]
+    [InlineData("{ \"TabPlacement\": \"left\" }")]
+    [InlineData("{ \"TabPlacement\": 1 }")]
+    [InlineData("{ \"OpenDocumentPaths\": null }")]
+    [InlineData("{ \"OpenDocumentPaths\": [\" \"] }")]
+    public void Load_OngletsInvalides_SontRefuses(string json)
+    {
+        using var directory = new TemporaryDirectory();
+        var path = directory.File("settings.json");
+        File.WriteAllText(path, json);
+        Assert.Throws<InvalidDataException>(() => Store(path).Load());
+    }
 }

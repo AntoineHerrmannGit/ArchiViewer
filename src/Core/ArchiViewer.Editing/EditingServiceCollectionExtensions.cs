@@ -8,13 +8,13 @@ namespace ArchiViewer.Editing;
 public static class EditingServiceCollectionExtensions
 {
     /// <summary>
-    /// Enregistre l’éditeur (un document par application) et la géométrie dont il dépend.
+    /// Enregistre l’éditeur (une instance par document) et la géométrie dont il dépend.
     /// L’interface graphique doit enregistrer un <see cref="Text.INodeTextMeasurer"/>.
     /// </summary>
     public static IServiceCollection AddArchiViewerEditing(this IServiceCollection services)
     {
         services.AddArchiViewerGeometry();
-        services.TryAddSingleton<DiagramEditor>();
+        services.TryAddTransient<DiagramEditor>();
         return services;
     }
 }

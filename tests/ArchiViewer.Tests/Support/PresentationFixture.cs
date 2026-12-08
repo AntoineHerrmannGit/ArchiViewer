@@ -38,8 +38,10 @@ public sealed class PresentationFixture : IDisposable
     public FakeThemeService Theme { get; } = new();
 
     public MainWindowViewModel Shell => _services.GetRequiredService<MainWindowViewModel>();
-    public DiagramViewModel Diagram => _services.GetRequiredService<DiagramViewModel>();
-    public PropertiesViewModel Properties => _services.GetRequiredService<PropertiesViewModel>();
+    /// <summary>Canevas de l’onglet actif.</summary>
+    public DiagramViewModel Diagram => Shell.Diagram;
+    /// <summary>Propriétés de l’onglet actif.</summary>
+    public PropertiesViewModel Properties => Shell.Properties;
     public IUserSettingsStore SettingsStore => _services.GetRequiredService<IUserSettingsStore>();
     public ILayoutEngineCatalog Layouts => _services.GetRequiredService<ILayoutEngineCatalog>();
     public string Status => Diagram.Status.Message;

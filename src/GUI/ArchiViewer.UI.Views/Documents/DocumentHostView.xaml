@@ -1,0 +1,151 @@
+<UserControl x:Class="ArchiViewer.UI.Views.Documents.DocumentHostView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:settings="clr-namespace:ArchiViewer.Settings;assembly=ArchiViewer.Settings"
+             xmlns:diagram="clr-namespace:ArchiViewer.UI.Views.Diagram">
+    <!-- Onglets des documents (en haut, à gauche ou à droite) et canevas de l’onglet actif. -->
+    <DockPanel LastChildFill="True">
+        <Border CornerRadius="14">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="DockPanel.Dock" Value="Top"/>
+                    <Setter Property="Margin" Value="0,0,0,6"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                    <Setter Property="Padding" Value="0"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding TabPlacement}" Value="{x:Static settings:DocumentTabPlacement.Left}">
+                            <Setter Property="Margin" Value="0,0,6,0"/>
+                            <Setter Property="DockPanel.Dock" Value="Left"/>
+                            <Setter Property="Width" Value="190"/>
+                            <Setter Property="Background" Value="{DynamicResource ThemeSidebarBrush}"/>
+                            <Setter Property="Padding" Value="10,12,6,12"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding TabPlacement}" Value="{x:Static settings:DocumentTabPlacement.Right}">
+                            <Setter Property="Margin" Value="6,0,0,0"/>
+                            <Setter Property="DockPanel.Dock" Value="Right"/>
+                            <Setter Property="Width" Value="190"/>
+                            <Setter Property="Background" Value="{DynamicResource ThemeSidebarBrush}"/>
+                            <Setter Property="Padding" Value="6,12,10,12"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+        <ListBox x:Name="Tabs" ItemsSource="{Binding Documents}" SelectedItem="{Binding ActiveDocument}"
+                 Background="Transparent" BorderThickness="0" Padding="0" Focusable="False"
+                 ContextMenuOpening="Tabs_ContextMenuOpening">
+            <ListBox.Style>
+                <Style TargetType="ListBox">
+                    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+                    <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
+                    <Setter Property="ItemsPanel">
+                        <Setter.Value>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </Setter.Value>
+                    </Setter>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding TabPlacement}" Value="{x:Static settings:DocumentTabPlacement.Left}">
+                            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+                            <Setter Property="ItemsPanel">
+                                <Setter.Value>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Vertical"/>
+                                    </ItemsPanelTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding TabPlacement}" Value="{x:Static settings:DocumentTabPlacement.Right}">
+                            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
+                            <Setter Property="ItemsPanel">
+                                <Setter.Value>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Vertical"/>
+                                    </ItemsPanelTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </ListBox.Style>
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="ToolTip" Value="{Binding ToolTip}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource ThemeSecondaryTextBrush}"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="Chrome" Background="Transparent" CornerRadius="8" Margin="0,0,4,4" Padding="10,5,4,5">
+                                    <Grid>
+                                        <ContentPresenter/>
+                                        <Rectangle x:Name="Indicator" Fill="{DynamicResource Accent}" Height="2" Margin="-6,0,-2,-5"
+                                                   VerticalAlignment="Bottom" Visibility="Collapsed" RadiusX="1" RadiusY="1"/>
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ThemeItemHoverBrush}"/>
+                                    </Trigger>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource ThemeSurfaceBrush}"/>
+                                        <Setter TargetName="Indicator" Property="Visibility" Value="Visible"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource ThemePrimaryTextBrush}"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </Trigger>
+                                    <DataTrigger Value="{x:Static settings:DocumentTabPlacement.Left}"
+                                                 Binding="{Binding DataContext.TabPlacement, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                                        <Setter TargetName="Indicator" Property="Height" Value="NaN"/>
+                                        <Setter TargetName="Indicator" Property="Width" Value="3"/>
+                                        <Setter TargetName="Indicator" Property="HorizontalAlignment" Value="Left"/>
+                                        <Setter TargetName="Indicator" Property="VerticalAlignment" Value="Stretch"/>
+                                        <Setter TargetName="Indicator" Property="Margin" Value="-8,0,0,0"/>
+                                        <Setter TargetName="Chrome" Property="Margin" Value="0,0,0,4"/>
+                                    </DataTrigger>
+                                    <DataTrigger Value="{x:Static settings:DocumentTabPlacement.Right}"
+                                                 Binding="{Binding DataContext.TabPlacement, RelativeSource={RelativeSource AncestorType=ListBox}}">
+                                        <Setter TargetName="Indicator" Property="Height" Value="NaN"/>
+                                        <Setter TargetName="Indicator" Property="Width" Value="3"/>
+                                        <Setter TargetName="Indicator" Property="HorizontalAlignment" Value="Right"/>
+                                        <Setter TargetName="Indicator" Property="VerticalAlignment" Value="Stretch"/>
+                                        <Setter TargetName="Indicator" Property="Margin" Value="0,0,-2,0"/>
+                                        <Setter TargetName="Chrome" Property="Margin" Value="0,0,0,4"/>
+                                    </DataTrigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                    <EventSetter Event="PreviewMouseUp" Handler="Tab_PreviewMouseUp"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="×" Command="{Binding CloseCommand}" ToolTip="Fermer"
+                                Margin="6,0,0,0" Padding="4,0" FontSize="13" Focusable="False"
+                                Background="Transparent" BorderThickness="0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding TabTitle}" TextTrimming="CharacterEllipsis" MaxWidth="200"
+                                   VerticalAlignment="Center" FontSize="12"/>
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        </Border>
+
+        <ItemsControl ItemsSource="{Binding Documents}" Focusable="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <Grid/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid Visibility="{Binding IsActive, Converter={StaticResource Visibility}}">
+                        <diagram:DiagramSurface DataContext="{Binding Diagram}"/>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </DockPanel>
+</UserControl>

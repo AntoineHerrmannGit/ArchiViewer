@@ -1,7 +1,9 @@
+using System.Collections.ObjectModel;
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Persistence.Export;
 using ArchiViewer.Persistence.Files;
 using ArchiViewer.Presentation.Diagram;
+using ArchiViewer.Presentation.Documents;
 using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Presentation.Properties;
 using ArchiViewer.Presentation.Settings;
@@ -15,27 +17,31 @@ namespace ArchiViewer.Presentation.Shell;
 /// <summary>Élément du menu « Exporter ».</summary>
 public sealed record ExportMenuItem(string Header, RelayCommand Command);
 
-/// <summary>Fenêtre principale : fichiers, historique, affichage, paramètres et barre d’état.</summary>
+/// <summary>
+/// Fenêtre principale : documents ouverts dans des onglets, fichiers, historique, affichage, paramètres
+/// et barre d’état. Il y a toujours au moins un onglet ; les commandes portent sur l’onglet actif.
+/// </summary>
 public sealed class MainWindowViewModel : ObservableObject
 {
     public const string DiagramFileFilter = "Diagramme ArchiViewer (*.json)|*.json";
     public const string OpenFileFilter = "Diagramme ArchiViewer (*.json)|*.json|Tous les fichiers|*.*";
-    public const string UntitledDocumentTitle = "Diagramme sans titre";
+    public const string UntitledDocumentTitle = DocumentViewModel.UntitledDocumentTitle;
     private const string Caption = "ArchiViewer";
 
+    private readonly IDocumentFactory _documentFactory;
     private readonly IDiagramFileService _files;
     private readonly IUserSettingsStore _settingsStore;
     private readonly IDialogService _dialogs;
     private readonly IThemeService _theme;
     private readonly IFontCatalog _fonts;
     private UserSettings _settings = new();
-    private string? _currentFile;
+    private DocumentViewModel _activeDocument;
     private bool _isTipsOpen;
 
     public MainWindowViewModel(
-        DiagramViewModel diagram,
-        PropertiesViewModel properties,
-        ToolboxViewModel toolbox,
+        IDocumentFactory documentFactory,
+        DiagramAppearance appearance,
+        StatusBarViewModel status,
         IDiagramFileService files,
         IDiagramExporterCatalog exporters,
         IEnumerable<IDiagramImageExporter> imageExporters,
@@ -44,9 +50,9 @@ public sealed class MainWindowViewModel : ObservableObject
         IThemeService theme,
         IFontCatalog fonts)
     {
-        Diagram = diagram;
-        Properties = properties;
-        Toolbox = toolbox;
+        _documentFactory = documentFactory;
+        Appearance = appearance;
+        Status = status;
         _files = files;
         _settingsStore = settingsStore;
         _dialogs = dialogs;
@@ -56,12 +62,16 @@ public sealed class MainWindowViewModel : ObservableObject
         NewCommand = new RelayCommand(New);
         OpenCommand = new RelayCommand(Open);
         SaveCommand = new RelayCommand(Save);
-        UndoCommand = new RelayCommand(diagram.Undo, () => diagram.Editor.CanUndo);
-        RedoCommand = new RelayCommand(diagram.Redo, () => diagram.Editor.CanRedo);
+        CloseCommand = new RelayCommand(() => Close(ActiveDocument));
+        NextDocumentCommand = new RelayCommand(() => ActivateRelative(1));
+        PreviousDocumentCommand = new RelayCommand(() => ActivateRelative(-1));
+        UndoCommand = new RelayCommand(() => Diagram.Undo(), () => Diagram.Editor.CanUndo);
+        RedoCommand = new RelayCommand(() => Diagram.Redo(), () => Diagram.Editor.CanRedo);
         ToggleDarkModeCommand = new RelayCommand(ToggleDarkMode);
         OpenSettingsCommand = new RelayCommand(OpenSettings);
         ShowTipsCommand = new RelayCommand(() => IsTipsOpen = true);
         CloseTipsCommand = new RelayCommand(() => IsTipsOpen = false);
+        SetTabPlacementCommand = new RelayCommand<DocumentTabPlacement>(SetTabPlacement);
 
         ExportItems =
         [
@@ -71,45 +81,71 @@ public sealed class MainWindowViewModel : ObservableObject
                 $"Exporter en _{exporter.FormatName}…", new RelayCommand(() => ExportImage(exporter))))
         ];
 
-        diagram.Editor.HistoryChanged += (_, _) =>
-        {
-            UndoCommand.NotifyCanExecuteChanged();
-            RedoCommand.NotifyCanExecuteChanged();
-        };
+        _activeDocument = AddDocument();
+        _activeDocument.IsActive = true;
     }
 
-    public DiagramViewModel Diagram { get; }
-    public PropertiesViewModel Properties { get; }
-    public ToolboxViewModel Toolbox { get; }
-    public StatusBarViewModel Status => Diagram.Status;
-    public DiagramAppearance Appearance => Diagram.Appearance;
+    /// <summary>Documents ouverts, dans l’ordre des onglets.</summary>
+    public ObservableCollection<DocumentViewModel> Documents { get; } = [];
+
+    /// <summary>Onglet affiché ; les commandes, la boîte à outils et les propriétés portent sur lui.</summary>
+    public DocumentViewModel ActiveDocument
+    {
+        get => _activeDocument;
+        set
+        {
+            if (value is null || ReferenceEquals(value, _activeDocument) || !Documents.Contains(value))
+                return;
+
+            _activeDocument.Diagram.FinishTitleEdit(commit: true);
+            _activeDocument.IsActive = false;
+            _activeDocument = value;
+            value.IsActive = true;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(Diagram));
+            OnPropertyChanged(nameof(Properties));
+            OnPropertyChanged(nameof(Toolbox));
+            OnPropertyChanged(nameof(CurrentFile));
+            OnPropertyChanged(nameof(DocumentTitle));
+            UndoCommand.NotifyCanExecuteChanged();
+            RedoCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    public DiagramViewModel Diagram => ActiveDocument.Diagram;
+    public PropertiesViewModel Properties => ActiveDocument.Properties;
+    public ToolboxViewModel Toolbox => ActiveDocument.Toolbox;
+    public StatusBarViewModel Status { get; }
+    public DiagramAppearance Appearance { get; }
 
     public RelayCommand NewCommand { get; }
     public RelayCommand OpenCommand { get; }
     public RelayCommand SaveCommand { get; }
+    public RelayCommand CloseCommand { get; }
+    public RelayCommand NextDocumentCommand { get; }
+    public RelayCommand PreviousDocumentCommand { get; }
     public RelayCommand UndoCommand { get; }
     public RelayCommand RedoCommand { get; }
     public RelayCommand ToggleDarkModeCommand { get; }
     public RelayCommand OpenSettingsCommand { get; }
     public RelayCommand ShowTipsCommand { get; }
     public RelayCommand CloseTipsCommand { get; }
+    public RelayCommand<DocumentTabPlacement> SetTabPlacementCommand { get; }
+
+    /// <summary>Positions proposées pour la barre d’onglets.</summary>
+    public IReadOnlyList<Option<DocumentTabPlacement>> TabPlacementOptions => Labels.TabPlacements;
 
     /// <summary>Formats d’export : texte (catalogue) puis images.</summary>
     public IReadOnlyList<ExportMenuItem> ExportItems { get; }
 
-    /// <summary>Fichier du document, ou null s’il n’a jamais été enregistré.</summary>
-    public string? CurrentFile
-    {
-        get => _currentFile;
-        private set
-        {
-            if (SetProperty(ref _currentFile, value))
-                OnPropertyChanged(nameof(DocumentTitle));
-        }
-    }
+    /// <summary>Fichier du document actif, ou null s’il n’a jamais été enregistré.</summary>
+    public string? CurrentFile => ActiveDocument.FilePath;
 
-    /// <summary>Nom affiché dans la barre d’état.</summary>
-    public string DocumentTitle => CurrentFile is null ? UntitledDocumentTitle : Path.GetFileNameWithoutExtension(CurrentFile);
+    /// <summary>Nom du document actif, affiché dans la barre d’état.</summary>
+    public string DocumentTitle => ActiveDocument.Title;
+
+    /// <summary>Position de la barre d’onglets.</summary>
+    public DocumentTabPlacement TabPlacement => _settings.TabPlacement;
 
     public bool IsTipsOpen
     {
@@ -119,7 +155,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
     public UserSettings Settings => _settings;
 
-    /// <summary>Démarrage : lit et applique les paramètres, puis rouvre le dernier document.</summary>
+    /// <summary>Démarrage : lit et applique les paramètres, puis rouvre les documents de la session précédente.</summary>
     public void Initialize()
     {
         try
@@ -135,41 +171,182 @@ public sealed class MainWindowViewModel : ObservableObject
         }
 
         ApplySettings(_settings);
-        if (!string.IsNullOrWhiteSpace(_settings.LastDocumentPath))
-            LoadFromFile(_settings.LastDocumentPath);
+        OnPropertyChanged(nameof(TabPlacement));
+
+        var paths = _settings.OpenDocumentPaths.Count > 0
+            ? _settings.OpenDocumentPaths
+            : string.IsNullOrWhiteSpace(_settings.LastDocumentPath) ? [] : [_settings.LastDocumentPath];
+        DocumentViewModel? lastDocument = null;
+        foreach (var path in paths)
+        {
+            var document = FindDocument(path) ?? OpenInNewTab(path);
+            if (document is not null && SamePath(path, _settings.LastDocumentPath))
+                lastDocument = document;
+        }
+
+        if (lastDocument is not null)
+            ActiveDocument = lastDocument;
+        if (paths.Count > 0)
+            RememberDocuments();
+    }
+
+    // ----- Onglets -----
+
+    private DocumentViewModel AddDocument(int? index = null)
+    {
+        var document = _documentFactory.Create();
+        document.CloseRequested += (_, _) => Close(document);
+        document.Diagram.Editor.HistoryChanged += (_, _) =>
+        {
+            if (!ReferenceEquals(document, ActiveDocument))
+                return;
+            UndoCommand.NotifyCanExecuteChanged();
+            RedoCommand.NotifyCanExecuteChanged();
+        };
+        Documents.Insert(index ?? Documents.Count, document);
+        return document;
+    }
+
+    /// <summary>Ferme un onglet, après confirmation s’il a des modifications non enregistrées.</summary>
+    public void Close(DocumentViewModel document)
+    {
+        var index = Documents.IndexOf(document);
+        if (index < 0)
+            return;
+
+        document.Diagram.FinishTitleEdit(commit: true);
+        if (document.IsDirty &&
+            !_dialogs.Confirm($"Fermer « {document.Title} » sans enregistrer les modifications ?", Caption))
+            return;
+
+        if (Documents.Count == 1)
+            AddDocument();
+        if (ReferenceEquals(document, ActiveDocument))
+            ActiveDocument = Documents[index + 1 < Documents.Count ? index + 1 : index - 1];
+
+        Documents.Remove(document);
+        document.Diagram.Release();
+        Status.Message = $"Fermé : {document.Title}";
+        RememberDocuments();
+    }
+
+    private void ActivateRelative(int offset)
+    {
+        if (Documents.Count < 2)
+            return;
+        var index = Documents.IndexOf(ActiveDocument);
+        ActiveDocument = Documents[(index + offset + Documents.Count) % Documents.Count];
+    }
+
+    private DocumentViewModel? FindDocument(string path) =>
+        Documents.FirstOrDefault(document => document.FilePath is { } file && SamePath(file, path));
+
+    private static bool SamePath(string? left, string? right)
+    {
+        if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+            return false;
+        try
+        {
+            return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    public void SetTabPlacement(DocumentTabPlacement placement)
+    {
+        if (!Enum.IsDefined(placement) || placement == _settings.TabPlacement)
+            return;
+
+        var updated = _settings with { TabPlacement = placement };
+        try
+        {
+            _settingsStore.Save(updated);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _dialogs.ShowError($"Impossible d’enregistrer les paramètres : {exception.Message}", "Paramètres");
+            return;
+        }
+
+        _settings = updated;
+        OnPropertyChanged(nameof(TabPlacement));
+        Status.Message = $"Onglets placés : {Labels.TabPlacements.First(option => option.Value == placement).Label.ToLowerInvariant()}";
     }
 
     // ----- Fichiers -----
 
+    /// <summary>Nouveau diagramme, dans un nouvel onglet.</summary>
     public void New()
     {
         Diagram.FinishTitleEdit(commit: true);
-        if (!ConfirmDiscard())
-            return;
-
-        Diagram.ShowDocument(null);
-        CurrentFile = null;
+        var document = AddDocument(Documents.IndexOf(ActiveDocument) + 1);
+        ActiveDocument = document;
         Status.Message = "Nouveau diagramme";
     }
 
+    /// <summary>
+    /// Ouvre un diagramme dans un nouvel onglet ; s’il est déjà ouvert, son onglet est affiché.
+    /// Un onglet neuf resté vide est remplacé.
+    /// </summary>
     public void Open()
     {
         Diagram.FinishTitleEdit(commit: true);
         var path = _dialogs.ShowOpenFile(OpenFileFilter);
-        if (path is null || !ConfirmDiscard())
+        if (path is null)
             return;
 
-        LoadFromFile(path);
+        if (FindDocument(path) is { } existing)
+        {
+            ActiveDocument = existing;
+            Status.Message = $"Déjà ouvert : {Path.GetFileName(path)}";
+            return;
+        }
+
+        if (OpenInNewTab(path) is not null)
+            RememberDocuments();
+    }
+
+    private DocumentViewModel? OpenInNewTab(string path)
+    {
+        DiagramDocument content;
+        try
+        {
+            content = _files.Load(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _dialogs.ShowError($"Impossible d’ouvrir ce diagramme : {exception.Message}", Caption);
+            return null;
+        }
+
+        var replaced = ActiveDocument.IsPristine ? ActiveDocument : null;
+        var document = AddDocument(Documents.IndexOf(ActiveDocument) + 1);
+        document.Diagram.ShowDocument(content);
+        document.FilePath = path;
+        ActiveDocument = document;
+        if (replaced is not null)
+        {
+            Documents.Remove(replaced);
+            replaced.Diagram.Release();
+        }
+
+        Status.Message = $"Ouvert : {Path.GetFileName(path)}";
+        return document;
     }
 
     public void Save()
     {
-        Diagram.FinishTitleEdit(commit: true);
-        var path = CurrentFile ?? _dialogs.ShowSaveFile(DiagramFileFilter, ".json");
+        var document = ActiveDocument;
+        var diagram = document.Diagram;
+        diagram.FinishTitleEdit(commit: true);
+        var path = document.FilePath ?? _dialogs.ShowSaveFile(DiagramFileFilter, ".json");
         if (path is null)
             return;
 
-        var editor = Diagram.Editor;
+        var editor = diagram.Editor;
         var previousTitle = editor.PrepareTitleForSave(Path.GetFileNameWithoutExtension(path));
         try
         {
@@ -182,31 +359,17 @@ public sealed class MainWindowViewModel : ObservableObject
             return;
         }
 
-        CurrentFile = path;
-        RememberLastDocument(path);
-        Diagram.TextInput.Stop();
+        document.FilePath = path;
+        if (ReferenceEquals(document, ActiveDocument))
+        {
+            OnPropertyChanged(nameof(CurrentFile));
+            OnPropertyChanged(nameof(DocumentTitle));
+        }
+        diagram.TextInput.Stop();
         editor.EndTextInputCoalescing();
         editor.MarkSaved();
+        RememberDocuments();
         Status.Message = $"Enregistré : {Path.GetFileName(path)}";
-    }
-
-    private void LoadFromFile(string path)
-    {
-        DiagramDocument document;
-        try
-        {
-            document = _files.Load(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            _dialogs.ShowError($"Impossible d’ouvrir ce diagramme : {exception.Message}", Caption);
-            return;
-        }
-
-        Diagram.ShowDocument(document);
-        CurrentFile = path;
-        Status.Message = $"Ouvert : {Path.GetFileName(path)}";
-        RememberLastDocument(path);
     }
 
     private void Export(IDiagramExporter exporter)
@@ -229,15 +392,16 @@ public sealed class MainWindowViewModel : ObservableObject
 
     private void ExportImage(IDiagramImageExporter exporter)
     {
-        Diagram.FinishTitleEdit(commit: true);
-        var suggestedName = CurrentFile is null ? Diagram.Editor.Document.Title : Path.GetFileNameWithoutExtension(CurrentFile);
+        var diagram = Diagram;
+        diagram.FinishTitleEdit(commit: true);
+        var suggestedName = CurrentFile is null ? diagram.Editor.Document.Title : Path.GetFileNameWithoutExtension(CurrentFile);
         var path = _dialogs.ShowSaveFile(exporter.FileFilter, exporter.DefaultExtension, suggestedName);
         if (path is null)
             return;
 
         try
         {
-            exporter.Export(path);
+            exporter.Export(diagram, path);
             Status.Message = $"Export {exporter.FormatName} : {Path.GetFileName(path)}";
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or
@@ -247,12 +411,19 @@ public sealed class MainWindowViewModel : ObservableObject
         }
     }
 
-    private bool ConfirmDiscard() =>
-        !Diagram.Editor.IsDirty || _dialogs.Confirm("Abandonner les modifications non enregistrées ?", Caption);
-
-    private void RememberLastDocument(string path)
+    /// <summary>Mémorise les fichiers ouverts (dans l’ordre des onglets) et celui de l’onglet actif.</summary>
+    private void RememberDocuments()
     {
-        _settings = _settings with { LastDocumentPath = path };
+        var updated = _settings with
+        {
+            OpenDocumentPaths = Documents.Where(document => document.FilePath is not null).Select(document => document.FilePath!).ToArray(),
+            LastDocumentPath = ActiveDocument.FilePath ?? _settings.LastDocumentPath
+        };
+        if (updated.LastDocumentPath == _settings.LastDocumentPath &&
+            updated.OpenDocumentPaths.SequenceEqual(_settings.OpenDocumentPaths))
+            return;
+
+        _settings = updated;
         try
         {
             _settingsStore.Save(_settings);
@@ -263,6 +434,28 @@ public sealed class MainWindowViewModel : ObservableObject
                 $"Le diagramme a été chargé ou enregistré, mais son chemin n’a pas pu être mémorisé : {exception.Message}",
                 Caption);
         }
+    }
+
+    /// <summary>Fermeture de l’application : mémorise l’onglet actif pour le rouvrir en premier.</summary>
+    public void Shutdown()
+    {
+        try
+        {
+            RememberDocumentsSilently();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // L’application se ferme : l’échec n’empêche pas la fermeture.
+        }
+    }
+
+    private void RememberDocumentsSilently()
+    {
+        var active = ActiveDocument.FilePath ?? _settings.LastDocumentPath;
+        if (active == _settings.LastDocumentPath)
+            return;
+        _settings = _settings with { LastDocumentPath = active };
+        _settingsStore.Save(_settings);
     }
 
     // ----- Affichage et paramètres -----
@@ -292,6 +485,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
         _settings = updated;
         ApplySettings(updated);
+        OnPropertyChanged(nameof(TabPlacement));
         Status.Message = "Paramètres enregistrés";
     }
 
@@ -304,7 +498,9 @@ public sealed class MainWindowViewModel : ObservableObject
         Appearance.ShowCanvasGrid = settings.ShowCanvasGrid;
         Appearance.IsDarkMode = settings.DefaultTheme == AppTheme.Dark;
         _theme.Apply(settings.DefaultTheme);
-        if (diagramFontChanged)
-            Diagram.Editor.RemeasureTextNodes();
+        if (!diagramFontChanged)
+            return;
+        foreach (var document in Documents)
+            document.Diagram.Editor.RemeasureTextNodes();
     }
 }

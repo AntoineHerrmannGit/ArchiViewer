@@ -9,7 +9,7 @@ public sealed class JsonUserSettingsStore(IFileStorage storage, UserSettingsLoca
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
-        Converters = { new AppThemeJsonConverter() }
+        Converters = { new AppThemeJsonConverter(), new DocumentTabPlacementJsonConverter() }
     };
 
     public UserSettings Load()
@@ -30,7 +30,10 @@ public sealed class JsonUserSettingsStore(IFileStorage storage, UserSettingsLoca
 
         if (!Enum.IsDefined(settings.DefaultTheme) ||
             string.IsNullOrWhiteSpace(settings.ApplicationFontFamily) ||
-            string.IsNullOrWhiteSpace(settings.DiagramFontFamily))
+            string.IsNullOrWhiteSpace(settings.DiagramFontFamily) ||
+            !Enum.IsDefined(settings.TabPlacement) ||
+            settings.OpenDocumentPaths is null ||
+            settings.OpenDocumentPaths.Any(string.IsNullOrWhiteSpace))
             throw new InvalidDataException("Le fichier de paramètres contient des valeurs invalides.");
 
         return settings;

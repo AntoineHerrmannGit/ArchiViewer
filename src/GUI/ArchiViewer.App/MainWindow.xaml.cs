@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using ArchiViewer.Presentation.Shell;
-using ArchiViewer.UI.Views.Diagram;
+using ArchiViewer.UI.Views.Documents;
 
 namespace ArchiViewer.App;
 
@@ -21,18 +21,34 @@ public partial class MainWindow : Window
             FileMenu.Items.Add(new MenuItem { Header = item.Header, Command = item.Command });
     }
 
-    public DiagramSurface Surface => DiagramSurface;
-
-    /// <summary>Ctrl+Z annule, Ctrl+Y ou Ctrl+Maj+Z rétablit, Suppr efface la sélection hors des champs de saisie.</summary>
+    /// <summary>
+    /// Ctrl+Z annule, Ctrl+Y ou Ctrl+Maj+Z rétablit, Suppr efface la sélection hors des champs de saisie ;
+    /// Ctrl+Tab et Ctrl+Maj+Tab changent d’onglet, Ctrl+F4 ferme l’onglet actif.
+    /// </summary>
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         var control = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        var shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         if (control && e.Key is Key.Z or Key.Y)
         {
-            if (e.Key == Key.Y || (Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+            if (e.Key == Key.Y || shift)
                 _shell.Diagram.Redo();
             else
                 _shell.Diagram.Undo();
+            e.Handled = true;
+            return;
+        }
+
+        if (control && e.Key == Key.Tab)
+        {
+            (shift ? _shell.PreviousDocumentCommand : _shell.NextDocumentCommand).Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (control && e.Key == Key.F4)
+        {
+            _shell.CloseCommand.Execute(null);
             e.Handled = true;
             return;
         }
@@ -43,4 +59,16 @@ public partial class MainWindow : Window
         _shell.Diagram.DeleteSelection();
         e.Handled = true;
     }
+
+    private void TabPlacementMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, TabPlacementMenu))
+            return;
+        TabPlacementMenu.Items.Clear();
+        foreach (var item in DocumentHostView.CreateTabPlacementItems(_shell))
+            TabPlacementMenu.Items.Add(item);
+    }
+
+    /// <summary>Mémorise l’onglet actif pour le rouvrir au prochain démarrage.</summary>
+    private void Window_Closed(object? sender, EventArgs e) => _shell.Shutdown();
 }

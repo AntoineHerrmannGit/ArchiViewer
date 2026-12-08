@@ -488,6 +488,14 @@ public sealed partial class DiagramViewModel : ObservableObject
     }
 
     /// <summary>Affiche un nouveau document (nouveau ou ouvert) : canevas initial, sélection vide, vue recentrée.</summary>
+    /// <summary>Document fermé : arrête la saisie en cours et se détache des services partagés.</summary>
+    public void Release()
+    {
+        CancelTitleEditWithoutHistory();
+        TextInput.Stop();
+        Appearance.PropertyChanged -= OnAppearanceChanged;
+    }
+
     public void ShowDocument(DiagramDocument? document)
     {
         CancelTitleEditWithoutHistory();

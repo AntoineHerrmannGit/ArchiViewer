@@ -29,7 +29,6 @@ public partial class App : Application
 
         var shell = _services.GetRequiredService<MainWindowViewModel>();
         var window = new MainWindow(shell);
-        _services.GetRequiredService<PngDiagramExporter>().Surface = window.Surface;
         MainWindow = window;
         shell.Initialize();
         window.Show();
@@ -88,8 +87,7 @@ public static class AppServiceCollectionExtensions
         services.AddSingleton<IUiTimerFactory, DispatcherTimerFactory>();
         services.AddSingleton<IThemeService, WpfThemeService>();
         services.AddSingleton<IFontCatalog, WpfFontCatalog>();
-        services.AddSingleton<PngDiagramExporter>();
-        services.AddSingleton<IDiagramImageExporter>(provider => provider.GetRequiredService<PngDiagramExporter>());
+        services.AddSingleton<IDiagramImageExporter, PngDiagramExporter>();
         return services;
     }
 }

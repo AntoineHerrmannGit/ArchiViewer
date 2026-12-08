@@ -52,6 +52,14 @@ public static class Labels
         new(EdgeRouting.Spline, "Courbe spline")
     ];
 
+    /// <summary>Positions de la barre d’onglets, comme dans Visual Studio.</summary>
+    public static IReadOnlyList<Option<ArchiViewer.Settings.DocumentTabPlacement>> TabPlacements { get; } =
+    [
+        new(ArchiViewer.Settings.DocumentTabPlacement.Top, "En haut"),
+        new(ArchiViewer.Settings.DocumentTabPlacement.Left, "À gauche"),
+        new(ArchiViewer.Settings.DocumentTabPlacement.Right, "À droite")
+    ];
+
     public static IReadOnlyList<Option<int>> ManhattanBends { get; } =
     [
         new(1, "Un angle"),

@@ -22,10 +22,13 @@ public partial class DiagramSurface : UserControl
 {
     private const double ExportMargin = 32;
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DiagramViewModel, DiagramSurface> Surfaces = new();
+
     private DiagramViewModel? _diagram;
     private Canvas? _itemsCanvas;
     private bool _navigationReady;
     private bool _isExpanding;
+    private bool _recenterPending;
     private bool _isPanning;
     private Point _panLastPosition;
     private Point _lastPointerPosition;
@@ -35,6 +38,7 @@ public partial class DiagramSurface : UserControl
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
+        IsVisibleChanged += OnIsVisibleChanged;
 
         Host.MouseLeftButtonDown += Host_MouseLeftButtonDown;
         Host.MouseMove += Host_MouseMove;
@@ -50,6 +54,9 @@ public partial class DiagramSurface : UserControl
 
     private DiagramViewModel? Diagram => _diagram;
 
+    /// <summary>Canevas qui affiche ce diagramme, ou null s’il n’est pas affiché.</summary>
+    public static DiagramSurface? FindFor(DiagramViewModel diagram) => Surfaces.TryGetValue(diagram, out var surface) ? surface : null;
+
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (_diagram is not null)
@@ -60,7 +67,11 @@ public partial class DiagramSurface : UserControl
             _diagram.DocumentChanged -= Diagram_ContentChanged;
         }
 
+        if (_diagram is not null)
+            Surfaces.Remove(_diagram);
         _diagram = e.NewValue as DiagramViewModel;
+        if (_diagram is not null)
+            Surfaces.AddOrUpdate(_diagram, this);
         DiagramView.SetDiagram(Host, _diagram);
         if (_diagram is null)
             return;
@@ -73,10 +84,31 @@ public partial class DiagramSurface : UserControl
         UpdateEditHandle();
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private void OnLoaded(object sender, RoutedEventArgs e) => ScheduleRecenter();
+
+    /// <summary>Un onglet masqué n’a pas de taille : le recentrage attend qu’il soit affiché.</summary>
+    private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
+        if (IsVisible && _recenterPending)
+            ScheduleRecenter();
+    }
+
+    private void ScheduleRecenter()
+    {
+        if (!IsVisible)
+        {
+            _recenterPending = true;
+            return;
+        }
+
+        _recenterPending = false;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
+            if (!IsVisible)
+            {
+                _recenterPending = true;
+                return;
+            }
             Scroller.UpdateLayout();
             Recenter();
             _navigationReady = true;
@@ -295,6 +327,11 @@ public partial class DiagramSurface : UserControl
 
     private void Diagram_RecenterRequested(object? sender, EventArgs e)
     {
+        if (!IsVisible)
+        {
+            _recenterPending = true;
+            return;
+        }
         Scroller.UpdateLayout();
         Recenter();
     }

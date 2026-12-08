@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace ArchiViewer.Presentation.Settings;
 
-/// <summary>Fenêtre des paramètres : thème par défaut, grille, polices.</summary>
+/// <summary>Fenêtre des paramètres : thème par défaut, grille, polices, position des onglets.</summary>
 public sealed class SettingsViewModel : ObservableObject
 {
     public const string MissingChoiceMessage = "Sélectionnez un thème et les deux polices avant d’enregistrer.";
@@ -14,6 +14,7 @@ public sealed class SettingsViewModel : ObservableObject
     private bool _showCanvasGrid;
     private string? _applicationFont;
     private string? _diagramFont;
+    private Option<DocumentTabPlacement>? _tabPlacement;
 
     public SettingsViewModel(UserSettings settings, IFontCatalog fonts)
     {
@@ -23,6 +24,7 @@ public sealed class SettingsViewModel : ObservableObject
         _showCanvasGrid = settings.ShowCanvasGrid;
         _applicationFont = FindFont(settings.ApplicationFontFamily);
         _diagramFont = FindFont(settings.DiagramFontFamily);
+        _tabPlacement = TabPlacementOptions.FirstOrDefault(option => option.Value == settings.TabPlacement);
     }
 
     public static IReadOnlyList<Option<AppTheme>> ThemeOptions { get; } =
@@ -57,6 +59,15 @@ public sealed class SettingsViewModel : ObservableObject
         set => SetProperty(ref _diagramFont, value);
     }
 
+    public static IReadOnlyList<Option<DocumentTabPlacement>> TabPlacementOptions => Labels.TabPlacements;
+
+    /// <summary>Position de la barre d’onglets.</summary>
+    public Option<DocumentTabPlacement>? TabPlacement
+    {
+        get => _tabPlacement;
+        set => SetProperty(ref _tabPlacement, value);
+    }
+
     /// <summary>Paramètres validés, renseignés par <see cref="TryAccept"/>.</summary>
     public UserSettings? Result { get; private set; }
 
@@ -71,7 +82,8 @@ public sealed class SettingsViewModel : ObservableObject
             DefaultTheme = Theme.Value,
             ApplicationFontFamily = ApplicationFont,
             DiagramFontFamily = DiagramFont,
-            ShowCanvasGrid = ShowCanvasGrid
+            ShowCanvasGrid = ShowCanvasGrid,
+            TabPlacement = TabPlacement?.Value ?? _initial.TabPlacement
         };
         return null;
     }
