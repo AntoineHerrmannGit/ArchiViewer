@@ -125,11 +125,12 @@
                 <ColumnDefinition Width="6"/>
                 <ColumnDefinition Width="250" MinWidth="220"/>
             </Grid.ColumnDefinitions>
-            <toolbox:ToolboxView Grid.Column="0" DataContext="{Binding Toolbox}"/>
+            <toolbox:ToolboxView Grid.Column="0" DataContext="{Binding Toolbox}" IsEnabled="{Binding Diagram.IsEditable}"/>
             <GridSplitter Grid.Column="1" Style="{StaticResource ColumnSplitter}"/>
             <documents:DocumentHostView Grid.Column="2"/>
             <GridSplitter Grid.Column="3" Style="{StaticResource ColumnSplitter}"/>
-            <properties:PropertiesView Grid.Column="4" DataContext="{Binding Properties}"/>
+            <properties:PropertiesView Grid.Column="4" DataContext="{Binding Properties}"
+                                      IsEnabled="{Binding DataContext.Diagram.IsEditable, RelativeSource={RelativeSource AncestorType=Window}}"/>
         </Grid>
         <Border Grid.Row="2" Background="{DynamicResource ThemeStatusBrush}">
             <DockPanel Margin="18,0">

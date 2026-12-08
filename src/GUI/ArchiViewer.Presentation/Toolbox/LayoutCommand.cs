@@ -6,8 +6,9 @@ using CommunityToolkit.Mvvm.Input;
 namespace ArchiViewer.Presentation.Toolbox;
 
 /// <summary>
-/// Commande « Optimiser le diagramme » : applique le moteur de mise en page par défaut,
-/// en une seule entrée d’historique. Elle reste désactivée si aucun moteur n’est enregistré.
+/// Commande « Optimiser le diagramme » : calcule la disposition en arrière-plan (l’interface reste réactive,
+/// le diagramme est grisé et immuable pendant le calcul), puis l’applique en une seule entrée d’historique.
+/// Elle reste désactivée si aucun moteur n’est enregistré ou si un traitement est déjà en cours.
 /// </summary>
 public sealed class LayoutCommand
 {
@@ -20,18 +21,26 @@ public sealed class LayoutCommand
         _diagram = diagram;
         _engines = engines;
         _dialogs = dialogs;
-        Command = new RelayCommand(Optimize, () => _engines.Default is not null);
+        Command = new AsyncRelayCommand(OptimizeAsync, () => _engines.Default is not null && !_diagram.IsBusy);
+        diagram.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DiagramViewModel.IsBusy))
+                Command.NotifyCanExecuteChanged();
+        };
     }
 
-    public RelayCommand Command { get; }
+    /// <summary>Nom du traitement, affiché sous l’animation d’attente.</summary>
+    public const string BusyTitle = "Optimisation du diagramme…";
+
+    public AsyncRelayCommand Command { get; }
 
     public string ToolTip => _engines.Default is null
         ? "Aucun moteur de mise en page n’est disponible"
         : "Réorganiser les formes : liens attractifs, formes et groupes bien séparés, croisements réduits";
 
-    public void Optimize()
+    public async Task OptimizeAsync()
     {
-        if (_engines.Default is not { } engine)
+        if (_engines.Default is not { } engine || _diagram.IsBusy)
             return;
 
         if (_diagram.Editor.Document.Nodes.Count < 2)
@@ -41,11 +50,21 @@ public sealed class LayoutCommand
         }
 
         _diagram.FinishTitleEdit(commit: true);
+        // Le calcul travaille sur une copie : le document vivant n’est jamais lu hors du fil de l’interface.
+        var snapshot = _diagram.Editor.Document.Clone();
         LayoutResult result;
         try
         {
-            result = engine.Compute(_diagram.Editor.Document.Clone());
+            result = await _diagram.RunExclusiveAsync(BusyTitle, token => engine.Compute(snapshot, token));
+            if (_diagram.IsReleased)
+                return;
             result.EnsureValidFor(_diagram.Editor.Document);
+        }
+        catch (OperationCanceledException)
+        {
+            if (!_diagram.IsReleased)
+                _diagram.Status.Message = "Optimisation annulée : le diagramme n’a pas été modifié";
+            return;
         }
         catch (LayoutException exception)
         {

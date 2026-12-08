@@ -62,7 +62,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key != Key.Delete || Keyboard.FocusedElement is TextBoxBase or ComboBox || _shell.Diagram.Selection.IsEmpty)
+        if (e.Key != Key.Delete || Keyboard.FocusedElement is TextBoxBase or ComboBox || _shell.Diagram.Selection.IsEmpty || _shell.Diagram.IsBusy)
             return;
 
         _shell.Diagram.DeleteSelection();

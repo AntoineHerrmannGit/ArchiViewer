@@ -15,7 +15,7 @@ public sealed class ToolboxViewModel(DiagramViewModel diagram, LayoutCommand lay
     public IReadOnlyList<Option<EdgeRouting>> RoutingOptions => Labels.Routings;
 
     /// <summary>« Optimiser le diagramme » : désactivée tant qu’aucun moteur de mise en page n’est enregistré.</summary>
-    public RelayCommand OptimizeCommand => layout.Command;
+    public AsyncRelayCommand OptimizeCommand => layout.Command;
 
     public string OptimizeToolTip => layout.ToolTip;
 }

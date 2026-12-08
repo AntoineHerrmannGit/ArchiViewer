@@ -65,8 +65,8 @@ public sealed class MainWindowViewModel : ObservableObject
         CloseCommand = new RelayCommand(() => Close(ActiveDocument));
         NextDocumentCommand = new RelayCommand(() => ActivateRelative(1));
         PreviousDocumentCommand = new RelayCommand(() => ActivateRelative(-1));
-        UndoCommand = new RelayCommand(() => Diagram.Undo(), () => Diagram.Editor.CanUndo);
-        RedoCommand = new RelayCommand(() => Diagram.Redo(), () => Diagram.Editor.CanRedo);
+        UndoCommand = new RelayCommand(() => Diagram.Undo(), () => Diagram.Editor.CanUndo && !Diagram.IsBusy);
+        RedoCommand = new RelayCommand(() => Diagram.Redo(), () => Diagram.Editor.CanRedo && !Diagram.IsBusy);
         ToggleDarkModeCommand = new RelayCommand(ToggleDarkMode);
         OpenSettingsCommand = new RelayCommand(OpenSettings);
         ShowTipsCommand = new RelayCommand(() => IsTipsOpen = true);
@@ -199,6 +199,13 @@ public sealed class MainWindowViewModel : ObservableObject
         document.Diagram.Editor.HistoryChanged += (_, _) =>
         {
             if (!ReferenceEquals(document, ActiveDocument))
+                return;
+            UndoCommand.NotifyCanExecuteChanged();
+            RedoCommand.NotifyCanExecuteChanged();
+        };
+        document.Diagram.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(DiagramViewModel.IsBusy) || !ReferenceEquals(document, ActiveDocument))
                 return;
             UndoCommand.NotifyCanExecuteChanged();
             RedoCommand.NotifyCanExecuteChanged();

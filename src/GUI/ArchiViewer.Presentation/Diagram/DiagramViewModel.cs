@@ -491,6 +491,8 @@ public sealed partial class DiagramViewModel : ObservableObject
     /// <summary>Document fermé : arrête la saisie en cours et se détache des services partagés.</summary>
     public void Release()
     {
+        IsReleased = true;
+        CancelBackgroundWork();
         CancelTitleEditWithoutHistory();
         TextInput.Stop();
         Appearance.PropertyChanged -= OnAppearanceChanged;

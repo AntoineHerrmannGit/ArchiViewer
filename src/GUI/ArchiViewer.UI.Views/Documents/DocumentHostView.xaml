@@ -125,6 +125,9 @@
                                 Margin="6,0,0,0" Padding="4,0" FontSize="13" Focusable="False"
                                 Background="Transparent" BorderThickness="0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
                                 VerticalAlignment="Center"/>
+                        <TextBlock DockPanel.Dock="Left" Text="⟳" Margin="0,0,5,0" VerticalAlignment="Center" FontSize="12"
+                                   Foreground="{DynamicResource Accent}" ToolTip="{Binding Diagram.BusyTitle}"
+                                   Visibility="{Binding Diagram.IsBusy, Converter={StaticResource Visibility}}"/>
                         <TextBlock Text="{Binding TabTitle}" TextTrimming="CharacterEllipsis" MaxWidth="200"
                                    VerticalAlignment="Center" FontSize="12"/>
                     </DockPanel>
@@ -142,7 +145,42 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Grid Visibility="{Binding IsActive, Converter={StaticResource Visibility}}">
-                        <diagram:DiagramSurface DataContext="{Binding Diagram}"/>
+                        <diagram:DiagramSurface DataContext="{Binding Diagram}" IsEnabled="{Binding IsEditable}"/>
+                        <!-- Traitement en arrière-plan : diagramme grisé et immuable, animation nommée, bouton Annuler. -->
+                        <Border Background="{DynamicResource ThemeCanvasSurfaceBrush}" Opacity="0.94" CornerRadius="14"
+                                Visibility="{Binding Diagram.IsBusy, Converter={StaticResource Visibility}}">
+                        </Border>
+                        <Border Visibility="{Binding Diagram.IsBusy, Converter={StaticResource Visibility}}"
+                                Background="{DynamicResource ThemeSurfaceBrush}" CornerRadius="14" Padding="28,22"
+                                HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <StackPanel>
+                                <Grid Width="56" Height="56" HorizontalAlignment="Center">
+                                    <Ellipse Stroke="{DynamicResource ThemeItemHoverBrush}" StrokeThickness="5"/>
+                                    <Path Stroke="{DynamicResource Accent}" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M 28,2.5 A 25.5,25.5 0 0 1 53.5,28" RenderTransformOrigin="0.5,0.5">
+                                        <Path.RenderTransform>
+                                            <RotateTransform x:Name="SpinnerRotation"/>
+                                        </Path.RenderTransform>
+                                        <Path.Triggers>
+                                            <EventTrigger RoutedEvent="Loaded">
+                                                <BeginStoryboard>
+                                                    <Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                                         From="0" To="360" Duration="0:0:1" RepeatBehavior="Forever"/>
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </EventTrigger>
+                                        </Path.Triggers>
+                                    </Path>
+                                </Grid>
+                                <TextBlock Text="{Binding Diagram.BusyTitle}" Margin="0,14,0,4" HorizontalAlignment="Center"
+                                           FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemePrimaryTextBrush}"/>
+                                <TextBlock Text="Vous pouvez continuer à travailler dans les autres onglets." HorizontalAlignment="Center"
+                                           FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
+                                <Button Content="Annuler" Command="{Binding Diagram.CancelBackgroundWorkCommand}"
+                                        HorizontalAlignment="Center" Margin="0,14,0,0" Padding="16,4"/>
+                            </StackPanel>
+                        </Border>
                     </Grid>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

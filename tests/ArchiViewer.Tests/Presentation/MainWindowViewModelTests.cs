@@ -201,14 +201,14 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Optimiser_AppliqueLeMoteurEnUneEntreeDHistorique()
+    public async Task Optimiser_AppliqueLeMoteurEnUneEntreeDHistorique()
     {
         using var fixture = new PresentationFixture(services => services.AddLayoutEngine<ShiftLayoutEngine>());
         fixture.Load([Node(100, 100), Node(400, 100)]);
         var command = fixture.Shell.Toolbox.OptimizeCommand;
         Assert.True(command.CanExecute(null));
 
-        command.Execute(null);
+        await command.ExecuteAsync(null);
 
         Assert.All(fixture.Diagram.Editor.Document.Nodes, node => Assert.Equal(500, node.Y));
         Assert.Equal("Diagramme optimisé — Ctrl+Z permet d’annuler", fixture.Status);
@@ -217,23 +217,23 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Optimiser_MoinsDeDeuxFormes()
+    public async Task Optimiser_MoinsDeDeuxFormes()
     {
         using var fixture = new PresentationFixture(services => services.AddLayoutEngine<ShiftLayoutEngine>());
         fixture.Load([Node()]);
 
-        fixture.Shell.Toolbox.OptimizeCommand.Execute(null);
+        await fixture.Shell.Toolbox.OptimizeCommand.ExecuteAsync(null);
 
         Assert.Equal("Ajoutez au moins deux formes pour optimiser le diagramme", fixture.Status);
     }
 
     [Fact]
-    public void Optimiser_AucuneAmelioration_NeModifieRien()
+    public async Task Optimiser_AucuneAmelioration_NeModifieRien()
     {
         using var fixture = new PresentationFixture(services => services.AddLayoutEngine<NoImprovementEngine>());
         fixture.Load([Node(100, 100), Node(400, 100)]);
 
-        fixture.Shell.Toolbox.OptimizeCommand.Execute(null);
+        await fixture.Shell.Toolbox.OptimizeCommand.ExecuteAsync(null);
 
         Assert.Equal("Aucune meilleure disposition trouvée : le diagramme n’a pas été modifié", fixture.Status);
         Assert.False(fixture.Diagram.Editor.CanUndo);
@@ -249,14 +249,14 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Optimiser_MoteurPhysique_AppliqueEnUneEntreeDHistorique()
+    public async Task Optimiser_MoteurPhysique_AppliqueEnUneEntreeDHistorique()
     {
         using var fixture = new PresentationFixture(services => ArchiViewer.Layout.Physics.PhysicsLayoutServiceCollectionExtensions.AddArchiViewerPhysicsLayout(services));
         var a = Node(100, 100);
         var b = Node(130, 120);
         fixture.Load([a, b], [Edge(a, b)]);
 
-        fixture.Shell.Toolbox.OptimizeCommand.Execute(null);
+        await fixture.Shell.Toolbox.OptimizeCommand.ExecuteAsync(null);
 
         Assert.StartsWith("Diagramme optimisé (croisements de liens : 0 → 0)", fixture.Status, StringComparison.Ordinal);
         Assert.All(fixture.Diagram.Editor.Document.Nodes, node => Assert.True(node.X >= 0 && node.Y >= 0));
