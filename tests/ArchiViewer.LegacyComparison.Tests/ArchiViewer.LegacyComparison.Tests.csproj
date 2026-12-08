@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Tests temporaires : comparent les nouveaux calculs à ceux de l'ancienne application
+    (appelés par réflexion). À supprimer avec l'ancien code.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>ArchiViewer.LegacyComparison.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\ArchiViewer.csproj" />
+    <ProjectReference Include="..\..\src\Domain\ArchiViewer.Domain\ArchiViewer.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Core\ArchiViewer.Geometry\ArchiViewer.Geometry.csproj" />
+  </ItemGroup>
+</Project>

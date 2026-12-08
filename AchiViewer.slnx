@@ -1,8 +1,13 @@
 <Solution>
+  <Folder Name="/Core/">
+    <Project Path="src/Core/ArchiViewer.Geometry/ArchiViewer.Geometry.csproj" />
+  </Folder>
   <Folder Name="/Domain/">
     <Project Path="src/Domain/ArchiViewer.Domain/ArchiViewer.Domain.csproj" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="ArchiViewer.csproj" />
+    <Project Path="tests/ArchiViewer.LegacyComparison.Tests/ArchiViewer.LegacyComparison.Tests.csproj" />
     <Project Path="tests/ArchiViewer.Tests/ArchiViewer.Tests.csproj" />
   </Folder>
 </Solution>

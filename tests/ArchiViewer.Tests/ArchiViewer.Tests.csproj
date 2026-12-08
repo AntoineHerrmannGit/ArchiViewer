@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Domain\ArchiViewer.Domain\ArchiViewer.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Core\ArchiViewer.Geometry\ArchiViewer.Geometry.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\Demo-Plateforme-Reservation.json" Link="TestData\Demo-Plateforme-Reservation.json" CopyToOutputDirectory="PreserveNewest" />
