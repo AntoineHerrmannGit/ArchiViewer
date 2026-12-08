@@ -19,8 +19,6 @@
     <Project Path="src/Services/ArchiViewer.Storage/ArchiViewer.Storage.csproj" />
   </Folder>
   <Folder Name="/Tests/">
-    <Project Path="ArchiViewer.csproj" />
-    <Project Path="tests/ArchiViewer.LegacyComparison.Tests/ArchiViewer.LegacyComparison.Tests.csproj" />
     <Project Path="tests/ArchiViewer.Tests/ArchiViewer.Tests.csproj" />
   </Folder>
 </Solution>

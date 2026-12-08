@@ -1,11 +1,5 @@
 <Project>
-  <!-- Ancienne application (ArchiViewer.csproj, à la racine) : elle ne doit pas compiler les nouveaux projets. -->
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'ArchiViewer'">
-    <DefaultItemExcludes>$(DefaultItemExcludes);src/**;tests/**;Claude outputs/**</DefaultItemExcludes>
-  </PropertyGroup>
-
-  <!-- Nouveaux projets. -->
-  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'ArchiViewer'">
+  <PropertyGroup>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
