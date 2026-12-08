@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\Services\ArchiViewer.Settings\ArchiViewer.Settings.csproj" />
     <ProjectReference Include="..\..\src\Core\ArchiViewer.Editing\ArchiViewer.Editing.csproj" />
     <ProjectReference Include="..\..\src\Core\ArchiViewer.Layout\ArchiViewer.Layout.csproj" />
+    <ProjectReference Include="..\..\src\GUI\ArchiViewer.Presentation\ArchiViewer.Presentation.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\Demo-Plateforme-Reservation.json" Link="TestData\Demo-Plateforme-Reservation.json" CopyToOutputDirectory="PreserveNewest" />

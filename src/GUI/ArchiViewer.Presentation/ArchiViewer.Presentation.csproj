@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ViewModels sans dépendance à WPF : testables sans interface graphique. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>ArchiViewer.Presentation</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Core\ArchiViewer.Editing\ArchiViewer.Editing.csproj" />
+    <ProjectReference Include="..\..\Core\ArchiViewer.Layout\ArchiViewer.Layout.csproj" />
+    <ProjectReference Include="..\..\Services\ArchiViewer.Persistence\ArchiViewer.Persistence.csproj" />
+    <ProjectReference Include="..\..\Services\ArchiViewer.Settings\ArchiViewer.Settings.csproj" />
+  </ItemGroup>
+</Project>
