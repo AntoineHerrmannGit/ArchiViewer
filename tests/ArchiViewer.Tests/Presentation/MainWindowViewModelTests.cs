@@ -227,6 +227,52 @@ public sealed class MainWindowViewModelTests : IDisposable
         Assert.Equal("Ajoutez au moins deux formes pour optimiser le diagramme", fixture.Status);
     }
 
+    [Fact]
+    public void Optimiser_AucuneAmelioration_NeModifieRien()
+    {
+        using var fixture = new PresentationFixture(services => services.AddLayoutEngine<NoImprovementEngine>());
+        fixture.Load([Node(100, 100), Node(400, 100)]);
+
+        fixture.Shell.Toolbox.OptimizeCommand.Execute(null);
+
+        Assert.Equal("Aucune meilleure disposition trouvée : le diagramme n’a pas été modifié", fixture.Status);
+        Assert.False(fixture.Diagram.Editor.CanUndo);
+    }
+
+    [Fact]
+    public void Optimiser_Bilan_CroisementsEtDefautsRestants()
+    {
+        Assert.Equal("Diagramme optimisé (croisements de liens : 4 → 1) — Ctrl+Z permet d’annuler",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 4, 1, 0, 0)));
+        Assert.Equal("Diagramme optimisé (croisements de liens : 2 → 2) ; 1 chevauchement subsiste ; 3 liens passent encore sous une forme — Ctrl+Z permet d’annuler",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 2, 2, 1, 3)));
+    }
+
+    [Fact]
+    public void Optimiser_MoteurPhysique_AppliqueEnUneEntreeDHistorique()
+    {
+        using var fixture = new PresentationFixture(services => ArchiViewer.Layout.Physics.PhysicsLayoutServiceCollectionExtensions.AddArchiViewerPhysicsLayout(services));
+        var a = Node(100, 100);
+        var b = Node(130, 120);
+        fixture.Load([a, b], [Edge(a, b)]);
+
+        fixture.Shell.Toolbox.OptimizeCommand.Execute(null);
+
+        Assert.StartsWith("Diagramme optimisé (croisements de liens : 0 → 0)", fixture.Status, StringComparison.Ordinal);
+        Assert.All(fixture.Diagram.Editor.Document.Nodes, node => Assert.True(node.X >= 0 && node.Y >= 0));
+        fixture.Diagram.Undo();
+        Assert.Equal((130.0, 120.0), (fixture.Diagram.Editor.Document.Nodes[1].X, fixture.Diagram.Editor.Document.Nodes[1].Y));
+    }
+
+    private sealed class NoImprovementEngine : ILayoutEngine
+    {
+        public string Id => "aucun";
+        public string DisplayName => "Aucun";
+
+        public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default) =>
+            new(new Dictionary<Guid, Point2D>(), new LayoutReport(false, 0, 0, 0, 0));
+    }
+
     private sealed class ShiftLayoutEngine : ILayoutEngine
     {
         public string Id => "test";

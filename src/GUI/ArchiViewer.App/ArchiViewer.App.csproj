@@ -13,5 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="..\ArchiViewer.UI.Views\ArchiViewer.UI.Views.csproj" />
     <ProjectReference Include="..\..\Services\ArchiViewer.Storage\ArchiViewer.Storage.csproj" />
+    <ProjectReference Include="..\..\Core\ArchiViewer.Layout.Physics\ArchiViewer.Layout.Physics.csproj" />
   </ItemGroup>
 </Project>

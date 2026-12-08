@@ -80,7 +80,7 @@
                             <TextBlock Text="Utilisez Grouper et Dégrouper pour déplacer ou modifier ensemble plusieurs formes. Le clic droit sur une forme ou un lien permet de le passer au premier plan ou à l’arrière-plan. Le panneau de propriétés permet aussi de choisir son plan. Suppr efface la sélection."
                                        TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}"
                                        Margin="0,0,0,10"/>
-                            <TextBlock Text="Le bouton Optimiser le diagramme réorganise automatiquement les formes lorsqu’un moteur de mise en page est installé ; sinon, il reste désactivé. Cette opération peut être annulée avec Ctrl+Z."
+                            <TextBlock Text="Le bouton Optimiser le diagramme réorganise les formes comme un système physique : les liens rapprochent les formes reliées, les formes trop proches se repoussent, les groupes restent groupés et distincts, et des formes sont échangées pour réduire les croisements de liens. Un texte relié à une forme reste collé à elle. La disposition reste proche de la vôtre. Cette opération peut être annulée avec Ctrl+Z."
                                        TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}"
                                        Margin="0,0,0,10"/>
 

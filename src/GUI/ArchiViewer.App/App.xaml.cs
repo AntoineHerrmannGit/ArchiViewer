@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Threading;
 using ArchiViewer.App.Services;
 using ArchiViewer.Editing.Text;
+using ArchiViewer.Layout.Physics;
 using ArchiViewer.Presentation;
 using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Presentation.Shell;
@@ -81,6 +82,7 @@ public static class AppServiceCollectionExtensions
     {
         services.AddArchiViewerStorage();
         services.AddArchiViewerPresentation();
+        services.AddArchiViewerPhysicsLayout();
         services.AddSingleton<INodeTextMeasurer, WpfTextMeasurer>();
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<IImageLoader, WpfImageLoader>();

@@ -27,7 +27,7 @@ public sealed class LayoutCommand
 
     public string ToolTip => _engines.Default is null
         ? "Aucun moteur de mise en page n’est disponible"
-        : "Réorganiser les formes pour réduire les croisements de liens";
+        : "Réorganiser les formes : liens attractifs, formes et groupes bien séparés, croisements réduits";
 
     public void Optimize()
     {
@@ -41,11 +41,11 @@ public sealed class LayoutCommand
         }
 
         _diagram.FinishTitleEdit(commit: true);
+        LayoutResult result;
         try
         {
-            var result = engine.Compute(_diagram.Editor.Document.Clone());
+            result = engine.Compute(_diagram.Editor.Document.Clone());
             result.EnsureValidFor(_diagram.Editor.Document);
-            _diagram.Editor.ApplyNodePositions(result.NodePositions);
         }
         catch (LayoutException exception)
         {
@@ -53,8 +53,31 @@ public sealed class LayoutCommand
             return;
         }
 
+        if (result.Report is { IsImproved: false })
+        {
+            _diagram.Status.Message = "Aucune meilleure disposition trouvée : le diagramme n’a pas été modifié";
+            return;
+        }
+
+        _diagram.Editor.ApplyNodePositions(result.NodePositions);
         _diagram.AfterEdit();
         _diagram.RequestRecenter();
-        _diagram.Status.Message = "Diagramme optimisé — Ctrl+Z permet d’annuler";
+        _diagram.Status.Message = Describe(result.Report);
+    }
+
+    /// <summary>Message de la barre d’état : croisements avant et après, défauts restants.</summary>
+    public static string Describe(LayoutReport? report)
+    {
+        if (report is null)
+            return "Diagramme optimisé — Ctrl+Z permet d’annuler";
+
+        var message = $"Diagramme optimisé (croisements de liens : {report.CrossingsBefore} → {report.CrossingsAfter})";
+        if (report.OverlapsAfter > 0)
+            message += report.OverlapsAfter == 1 ? " ; 1 chevauchement subsiste" : $" ; {report.OverlapsAfter} chevauchements subsistent";
+        if (report.EdgesThroughShapesAfter > 0)
+            message += report.EdgesThroughShapesAfter == 1
+                ? " ; 1 lien passe encore sous une forme"
+                : $" ; {report.EdgesThroughShapesAfter} liens passent encore sous une forme";
+        return message + " — Ctrl+Z permet d’annuler";
     }
 }
