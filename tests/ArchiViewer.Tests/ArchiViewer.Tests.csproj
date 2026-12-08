@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="xunit.runner.visualstudio" />
   </ItemGroup>
   <ItemGroup>
@@ -16,6 +17,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Domain\ArchiViewer.Domain\ArchiViewer.Domain.csproj" />
     <ProjectReference Include="..\..\src\Core\ArchiViewer.Geometry\ArchiViewer.Geometry.csproj" />
+    <ProjectReference Include="..\..\src\Services\ArchiViewer.Storage\ArchiViewer.Storage.csproj" />
+    <ProjectReference Include="..\..\src\Services\ArchiViewer.Persistence\ArchiViewer.Persistence.csproj" />
+    <ProjectReference Include="..\..\src\Services\ArchiViewer.Settings\ArchiViewer.Settings.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\Demo-Plateforme-Reservation.json" Link="TestData\Demo-Plateforme-Reservation.json" CopyToOutputDirectory="PreserveNewest" />

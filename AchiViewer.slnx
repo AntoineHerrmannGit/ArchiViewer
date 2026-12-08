@@ -5,6 +5,11 @@
   <Folder Name="/Domain/">
     <Project Path="src/Domain/ArchiViewer.Domain/ArchiViewer.Domain.csproj" />
   </Folder>
+  <Folder Name="/Services/">
+    <Project Path="src/Services/ArchiViewer.Persistence/ArchiViewer.Persistence.csproj" />
+    <Project Path="src/Services/ArchiViewer.Settings/ArchiViewer.Settings.csproj" />
+    <Project Path="src/Services/ArchiViewer.Storage/ArchiViewer.Storage.csproj" />
+  </Folder>
   <Folder Name="/Tests/">
     <Project Path="ArchiViewer.csproj" />
     <Project Path="tests/ArchiViewer.LegacyComparison.Tests/ArchiViewer.LegacyComparison.Tests.csproj" />
