@@ -1,0 +1,10 @@
+<!-- Point d’entrée des ressources : thème (clair par défaut), styles et convertisseurs. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/ArchiViewer.UI.Controls;component/Themes/Theme.xaml"/>
+        <ResourceDictionary Source="/ArchiViewer.UI.Controls;component/Themes/EditorStyles.xaml"/>
+        <ResourceDictionary Source="/ArchiViewer.UI.Controls;component/Themes/Converters.xaml"/>
+        <ResourceDictionary Source="/ArchiViewer.UI.Controls;component/Palette/PaletteStyles.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

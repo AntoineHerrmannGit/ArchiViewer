@@ -21,8 +21,12 @@ public sealed class PropertiesViewModel : ObservableObject
         Layer = new LayerPropertiesViewModel(diagram);
         diagram.SelectionChanged += (_, _) => Refresh();
         diagram.DocumentChanged += (_, _) => Refresh();
+        diagram.FocusTitleRequested += (_, _) => FocusTitleRequested?.Invoke(this, EventArgs.Empty);
         Refresh();
     }
+
+    /// <summary>La vue doit donner le focus au titre (menu « Modifier les propriétés… »).</summary>
+    public event EventHandler? FocusTitleRequested;
 
     public ShapePropertiesViewModel Shape { get; }
     public EdgePropertiesViewModel Edge { get; }

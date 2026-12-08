@@ -10,6 +10,11 @@ public abstract class CanvasItemViewModel : ObservableObject
 
     public abstract Guid Id { get; }
 
+    /// <summary>Position de l’élément sur le canevas (les liens sont dessinés en coordonnées absolues).</summary>
+    public virtual double Left => 0;
+
+    public virtual double Top => 0;
+
     public bool IsSelected
     {
         get => _isSelected;

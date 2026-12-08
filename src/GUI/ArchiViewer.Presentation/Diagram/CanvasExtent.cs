@@ -60,6 +60,19 @@ public static class CanvasExtent
             appendY ? GrowthHeight : 0);
     }
 
+    /// <summary>
+    /// Taille du canevas après « zoom à 100 % » : la vue courante (centrée au même endroit)
+    /// et les formes plus 180 de marge à droite et en bas, sans descendre sous la taille de la vue.
+    /// </summary>
+    public static Size2D FitSize(Point2D viewportCenter, Size2D viewport, Rect2D? content)
+    {
+        var contentRight = content is { } right ? right.Right + ExpansionThreshold : 0;
+        var contentBottom = content is { } bottom ? bottom.Bottom + ExpansionThreshold : 0;
+        var width = Math.Max(viewportCenter.X + viewport.Width / 2, contentRight);
+        var height = Math.Max(viewportCenter.Y + viewport.Height / 2, contentBottom);
+        return new Size2D(Math.Max(viewport.Width, width), Math.Max(viewport.Height, height));
+    }
+
     /// <summary>Rectangle englobant des formes, ou null s’il n’y en a pas.</summary>
     public static Rect2D? GetContentBounds(IEnumerable<Domain.Diagrams.DiagramNode> nodes)
     {

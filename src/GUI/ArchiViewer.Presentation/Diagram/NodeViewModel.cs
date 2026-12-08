@@ -16,6 +16,8 @@ public sealed class NodeViewModel(DiagramNode node, DiagramAppearance appearance
 
     public double X => Node.X;
     public double Y => Node.Y;
+    public override double Left => Node.X;
+    public override double Top => Node.Y;
     public double Width => Node.Width;
     public double Height => Node.Height;
     public string Title => Node.Title;

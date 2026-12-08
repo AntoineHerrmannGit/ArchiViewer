@@ -679,6 +679,8 @@ public sealed partial class DiagramViewModel : ObservableObject
         {
             foreach (var node in _nodes.Values)
                 node.Refresh();
+            foreach (var edge in _edges.Values)
+                edge.Refresh();
         }
     }
 }
