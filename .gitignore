@@ -422,3 +422,5 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+# Sorties de travail locales
+Claude outputs/
