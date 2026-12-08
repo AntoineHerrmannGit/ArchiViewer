@@ -23,7 +23,9 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Ctrl+Z annule, Ctrl+Y ou Ctrl+Maj+Z rétablit, Suppr efface la sélection hors des champs de saisie ;
-    /// Ctrl+Tab et Ctrl+Maj+Tab changent d’onglet, Ctrl+F4 ferme l’onglet actif.
+    /// Ctrl+Tab et Ctrl+Maj+Tab changent d’onglet, Ctrl+F4 ferme l’onglet actif ;
+    /// Ctrl+N ouvre un nouveau diagramme dans un nouvel onglet, Ctrl+S enregistre le diagramme de l’onglet actif
+    /// (dans son fichier, ou après le choix d’un fichier s’il n’a jamais été enregistré).
     /// </summary>
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -42,6 +44,13 @@ public partial class MainWindow : Window
         if (control && e.Key == Key.Tab)
         {
             (shift ? _shell.PreviousDocumentCommand : _shell.NextDocumentCommand).Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (control && !shift && e.Key is Key.N or Key.S)
+        {
+            (e.Key == Key.N ? _shell.NewCommand : _shell.SaveCommand).Execute(null);
             e.Handled = true;
             return;
         }

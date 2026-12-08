@@ -2,6 +2,7 @@ using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Presentation.Settings;
 using ArchiViewer.Settings;
 using ArchiViewer.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchiViewer.Tests.Presentation;
 
@@ -308,5 +309,36 @@ public sealed class DocumentTabsTests : IDisposable
 
         Assert.Equal(DocumentTabPlacement.Right, _fixture.Shell.TabPlacement);
         Assert.Equal(DocumentTabPlacement.Right, _fixture.SettingsStore.Load().TabPlacement);
+    }
+
+    [Fact]
+    public void Enregistrer_OngletIssuDUnFichier_EcritDansCeFichierSansDemander()
+    {
+        var path = CopyOfDemo("Source.json");
+        _fixture.Dialogs.OpenResults.Enqueue(path);
+        _fixture.Shell.OpenCommand.Execute(null);
+        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        var nodes = _fixture.Diagram.Editor.Document.Nodes.Count;
+
+        _fixture.Shell.SaveCommand.Execute(null);
+
+        Assert.Empty(_fixture.Dialogs.SaveRequests);
+        Assert.False(_fixture.Shell.ActiveDocument.IsDirty);
+        Assert.Equal("Source", _fixture.Shell.ActiveDocument.TabTitle);
+        Assert.Equal(nodes, TestServices.CreatePersistence().GetRequiredService<ArchiViewer.Persistence.Files.IDiagramFileService>().Load(path).Nodes.Count);
+    }
+
+    [Fact]
+    public void Enregistrer_NouvelOnglet_DemandeLeFichier()
+    {
+        _fixture.Shell.NewCommand.Execute(null);
+        var path = _fixture.Directory.File("Nouveau.json");
+        _fixture.Dialogs.SaveResults.Enqueue(path);
+
+        _fixture.Shell.SaveCommand.Execute(null);
+
+        Assert.Single(_fixture.Dialogs.SaveRequests);
+        Assert.True(File.Exists(path));
+        Assert.Equal("Nouveau", _fixture.Shell.ActiveDocument.TabTitle);
     }
 }

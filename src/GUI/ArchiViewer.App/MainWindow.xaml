@@ -18,10 +18,10 @@
                 BorderBrush="{DynamicResource ThemeSeparatorBrush}" BorderThickness="0,0,0,1">
             <Menu VerticalAlignment="Center" Background="Transparent" Margin="12,0">
                 <MenuItem x:Name="FileMenu" Header="_Fichier">
-                    <MenuItem Header="_Nouveau" Command="{Binding NewCommand}"/>
+                    <MenuItem Header="_Nouveau" InputGestureText="Ctrl+N" Command="{Binding NewCommand}"/>
                     <MenuItem Header="_Ouvrir…" Command="{Binding OpenCommand}"/>
                     <Separator/>
-                    <MenuItem Header="_Enregistrer" Command="{Binding SaveCommand}"/>
+                    <MenuItem Header="_Enregistrer" InputGestureText="Ctrl+S" Command="{Binding SaveCommand}"/>
                     <MenuItem Header="_Fermer" InputGestureText="Ctrl+F4" Command="{Binding CloseCommand}"/>
                     <Separator/>
                 </MenuItem>
