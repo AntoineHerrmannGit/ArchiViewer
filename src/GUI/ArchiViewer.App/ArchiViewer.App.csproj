@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Application : composition des services, fenêtre principale et services WPF. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>ArchiViewer.App</RootNamespace>
+    <AssemblyName>ArchiViewer</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ArchiViewer.UI.Views\ArchiViewer.UI.Views.csproj" />
+    <ProjectReference Include="..\..\Services\ArchiViewer.Storage\ArchiViewer.Storage.csproj" />
+  </ItemGroup>
+</Project>

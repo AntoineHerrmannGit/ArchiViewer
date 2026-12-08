@@ -8,7 +8,10 @@
     <Project Path="src/Domain/ArchiViewer.Domain/ArchiViewer.Domain.csproj" />
   </Folder>
   <Folder Name="/GUI/">
+    <Project Path="src/GUI/ArchiViewer.App/ArchiViewer.App.csproj" />
     <Project Path="src/GUI/ArchiViewer.Presentation/ArchiViewer.Presentation.csproj" />
+    <Project Path="src/GUI/ArchiViewer.UI.Controls/ArchiViewer.UI.Controls.csproj" />
+    <Project Path="src/GUI/ArchiViewer.UI.Views/ArchiViewer.UI.Views.csproj" />
   </Folder>
   <Folder Name="/Services/">
     <Project Path="src/Services/ArchiViewer.Persistence/ArchiViewer.Persistence.csproj" />
