@@ -40,8 +40,13 @@ Ajouter une forme depuis le menu ou un raccourci quitte aussi la page d’accuei
 
 - **Source** : la solution (`.sln` ou `.slnx`), saisie ou choisie avec **Parcourir…**. La dernière source analysée
   est proposée.
-- **Options .NET** : paquets NuGet (tous, sans `System.*` ni `Microsoft.*`, aucun), projets de tests, projets
-  référencés hors de la solution.
+- **Options .NET** :
+  - paquets NuGet (tous, sans `System.*` ni `Microsoft.*`, aucun) ;
+  - projets de tests ; projets référencés hors de la solution ;
+  - frameworks cibles sous le nom des projets ;
+  - grouper les projets par **dossier de solution** : les projets rangés dans un même dossier virtuel de la
+    solution (au moins deux) forment un groupe ;
+  - nombre maximal de formes par rangée (4, 6, 8 ou 12) avant de passer à la rangée suivante.
 - **Optimiser la disposition après l’analyse** : lance l’optimiseur sur le résultat (annulable par Ctrl+Z).
 
 Dans le diagramme, chaque projet est une forme qui liste ses paquets NuGet sous son nom ; les liens, en tracé

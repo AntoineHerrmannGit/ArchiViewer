@@ -30,8 +30,17 @@ var result = analyzer.Analyze(@"C:\Depot\MaSolution.slnx", AnalysisOptionValues.
 // result.Document : diagramme prêt à ouvrir ; result.Summary : « 15 projets, 3 paquets »
 ```
 
-Options de l’analyse .NET : `paquets` (`tous`, `sans-systeme` par défaut, `aucun`), `tests` et `externes` (vrai par
-défaut).
+Options de l’analyse .NET, toutes proposées dans le dialogue (un test vérifie que chaque propriété de
+`DependencyDiagramOptions` a la sienne) :
+
+| Clé | Libellé | Valeurs (défaut en gras) | Réglage du diagramme |
+|---|---|---|---|
+| `paquets` | Paquets NuGet | `tous`, **`sans-systeme`**, `aucun` | `IncludePackages`, `ExcludedPackagePrefixes` |
+| `tests` | Projets de tests | **vrai**, faux | `IncludeTestProjects` |
+| `externes` | Projets référencés hors de la solution | **vrai**, faux | `IncludeExternalProjects` |
+| `frameworks` | Frameworks cibles sous le nom des projets | **vrai**, faux | `ShowTargetFrameworks` |
+| `groupes` | Grouper les projets par dossier de solution | **vrai**, faux | `GroupBySolutionFolder` |
+| `rangee` | Formes par rangée, au plus | `4`, `6`, **`8`**, `12` | `MaximumNodesPerRow` |
 
 ## Intégration dans l’interface
 

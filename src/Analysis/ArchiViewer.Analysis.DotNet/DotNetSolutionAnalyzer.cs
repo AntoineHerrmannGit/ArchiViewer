@@ -1,3 +1,4 @@
+using System.Globalization;
 using ArchiViewer.Analysis.DotNet.Diagram;
 using ArchiViewer.Analysis.DotNet.Reading;
 using ArchiViewer.Analysis.DotNet.Model;
@@ -20,6 +21,18 @@ public sealed class DotNetSolutionAnalyzer(ISolutionAnalyzer analyzer, IDependen
 
     public static readonly ToggleOption ExternalProjects = new("externes", "Projets référencés hors de la solution", true);
 
+    public static readonly ToggleOption TargetFrameworks = new("frameworks", "Frameworks cibles sous le nom des projets", true);
+
+    public static readonly ToggleOption SolutionFolderGroups = new("groupes", "Grouper les projets par dossier de solution", true);
+
+    public static readonly ChoiceOption RowWidth = new("rangee", "Formes par rangée, au plus",
+    [
+        new AnalysisChoice("4", "4"),
+        new AnalysisChoice("6", "6"),
+        new AnalysisChoice("8", "8"),
+        new AnalysisChoice("12", "12"),
+    ], "8");
+
     /// <summary>Préfixes masqués par le choix « Sans System.* ni Microsoft.* ».</summary>
     public static readonly IReadOnlyList<string> SystemPackagePrefixes = ["System.", "Microsoft."];
 
@@ -33,7 +46,8 @@ public sealed class DotNetSolutionAnalyzer(ISolutionAnalyzer analyzer, IDependen
 
     public IReadOnlyList<string> FilePatterns { get; } = [".sln", ".slnx"];
 
-    public IReadOnlyList<AnalysisOption> Options { get; } = [Packages, TestProjects, ExternalProjects];
+    public IReadOnlyList<AnalysisOption> Options { get; } =
+        [Packages, TestProjects, ExternalProjects, TargetFrameworks, SolutionFolderGroups, RowWidth];
 
     public AnalysisResult Analyze(string sourcePath, AnalysisOptionValues options, CancellationToken cancellation = default)
     {
@@ -48,6 +62,9 @@ public sealed class DotNetSolutionAnalyzer(ISolutionAnalyzer analyzer, IDependen
             ExcludedPackagePrefixes = packages == "sans-systeme" ? SystemPackagePrefixes : [],
             IncludeTestProjects = options.Get(TestProjects),
             IncludeExternalProjects = options.Get(ExternalProjects),
+            ShowTargetFrameworks = options.Get(TargetFrameworks),
+            GroupBySolutionFolder = options.Get(SolutionFolderGroups),
+            MaximumNodesPerRow = int.Parse(options.Get(RowWidth), CultureInfo.InvariantCulture),
         };
 
         return new AnalysisResult(builder.Build(solution, diagramOptions), Summarize(solution, diagramOptions), solution.Warnings);
@@ -68,5 +85,6 @@ public sealed class DotNetSolutionAnalyzer(ISolutionAnalyzer analyzer, IDependen
         return $"{Count(projects.Count, "projet")}, {Count(packages, "paquet")}";
     }
 
-    private static string Count(int count, string noun) => count > 1 ? $"{count} {noun}s" : $"{count} {noun}";
+    private static string Count(int count, string noun) 
+        => count > 1 ? $"{count} {noun}s" : $"{count} {noun}";
 }

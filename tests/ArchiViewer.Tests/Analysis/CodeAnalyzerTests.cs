@@ -53,8 +53,61 @@ public sealed class CodeAnalyzerTests
         Assert.False(values.Get(DotNetSolutionAnalyzer.TestProjects));
         Assert.True(values.Get(DotNetSolutionAnalyzer.ExternalProjects));
         Assert.Equal(
-            new Dictionary<string, string> { ["paquets"] = "sans-systeme", ["tests"] = "false", ["externes"] = "true" },
+            new Dictionary<string, string>
+            {
+                ["paquets"] = "sans-systeme", ["tests"] = "false", ["externes"] = "true",
+                ["frameworks"] = "true", ["groupes"] = "true", ["rangee"] = "8",
+            },
             AnalysisOptionValues.Normalize(Catalog().Analyzers[0].Options, values));
+    }
+
+    /// <summary>
+    /// Chaque réglage du diagramme est proposé dans le dialogue : une propriété ajoutée à DependencyDiagramOptions
+    /// sans option correspondante fait échouer ce test.
+    /// </summary>
+    [Fact]
+    public void DotNet_ToutReglageDuDiagrammeEstUneOptionDuDialogue()
+    {
+        var settable = typeof(DependencyDiagramOptions).GetProperties()
+            .Where(property => property.SetMethod is not null)
+            .Select(property => property.Name)
+            .Order();
+        var exposed = new Dictionary<string, string>
+        {
+            [nameof(DependencyDiagramOptions.IncludePackages)] = "paquets",
+            [nameof(DependencyDiagramOptions.ExcludedPackagePrefixes)] = "paquets",
+            [nameof(DependencyDiagramOptions.IncludeTestProjects)] = "tests",
+            [nameof(DependencyDiagramOptions.IncludeExternalProjects)] = "externes",
+            [nameof(DependencyDiagramOptions.ShowTargetFrameworks)] = "frameworks",
+            [nameof(DependencyDiagramOptions.GroupBySolutionFolder)] = "groupes",
+            [nameof(DependencyDiagramOptions.MaximumNodesPerRow)] = "rangee",
+        };
+
+        Assert.Equal(settable, exposed.Keys.Order());
+        Assert.Equal(exposed.Values.Distinct().Order(), Catalog().Analyzers[0].Options.Select(option => option.Key).Order());
+        Assert.Equal(
+            ["Paquets NuGet", "Projets de tests", "Projets référencés hors de la solution",
+             "Frameworks cibles sous le nom des projets", "Grouper les projets par dossier de solution", "Formes par rangée, au plus"],
+            Catalog().Analyzers[0].Options.Select(option => option.Label));
+    }
+
+    [Fact]
+    public void DotNet_FrameworksGroupesEtLargeurDesRangees()
+    {
+        var analyzer = Catalog().Analyzers[0];
+        DiagramDocument Analyze(Dictionary<string, string> values) =>
+            analyzer.Analyze(RepositorySolution, new AnalysisOptionValues(values)).Document;
+
+        var standard = Analyze([]);
+        Assert.Contains(standard.Nodes, node => node.GroupId is not null);
+        Assert.All(standard.Nodes, node => Assert.Contains("\nnet", node.Title));
+        Assert.Contains(standard.Nodes.GroupBy(node => node.Y), row => row.Count() > 4);
+
+        var custom = Analyze(new() { ["frameworks"] = "false", ["groupes"] = "false", ["rangee"] = "4" });
+        Assert.All(custom.Nodes, node => Assert.Null(node.GroupId));
+        Assert.All(custom.Nodes, node => Assert.DoesNotContain('\n', node.Title));
+        Assert.All(custom.Nodes.GroupBy(node => node.Y), row => Assert.True(row.Count() <= 4));
+        DiagramAssert.NoOverlap(custom);
     }
 
     [Fact]
