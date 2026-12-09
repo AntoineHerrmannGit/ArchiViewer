@@ -92,6 +92,16 @@ public sealed class FakeDialogService : IDialogService
         return ConfirmResult;
     }
 
+    /// <summary>Réponse à « Oui / Non / Annuler » (null = Annuler).</summary>
+    public bool? YesNoCancelResult { get; set; }
+    public List<string> YesNoCancelQuestions { get; } = [];
+
+    public bool? AskYesNoCancel(string message, string caption)
+    {
+        YesNoCancelQuestions.Add(message);
+        return YesNoCancelResult;
+    }
+
     public void ShowError(string message, string caption) => Errors.Add(message);
 
     public void ShowWarning(string message, string caption) => Warnings.Add(message);

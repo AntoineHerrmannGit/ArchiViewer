@@ -344,14 +344,19 @@ public sealed class MainWindowViewModel : ObservableObject
         return document;
     }
 
-    public void Save()
+    public void Save() => Save(ActiveDocument);
+
+    /// <summary>
+    /// Enregistre un document dans son fichier, ou dans un fichier à choisir s’il n’a jamais été enregistré.
+    /// </summary>
+    /// <returns>Vrai si le document a été enregistré ; faux si l’utilisateur a renoncé ou si l’écriture a échoué.</returns>
+    private bool Save(DocumentViewModel document)
     {
-        var document = ActiveDocument;
         var diagram = document.Diagram;
         diagram.FinishTitleEdit(commit: true);
-        var path = document.FilePath ?? _dialogs.ShowSaveFile(DiagramFileFilter, ".json");
+        var path = document.FilePath ?? _dialogs.ShowSaveFile(DiagramFileFilter, ".json", document.Title);
         if (path is null)
-            return;
+            return false;
 
         var editor = diagram.Editor;
         var previousTitle = editor.PrepareTitleForSave(Path.GetFileNameWithoutExtension(path));
@@ -363,7 +368,7 @@ public sealed class MainWindowViewModel : ObservableObject
         {
             editor.RestoreTitle(previousTitle);
             _dialogs.ShowError($"Impossible d’enregistrer le diagramme : {exception.Message}", Caption);
-            return;
+            return false;
         }
 
         document.FilePath = path;
@@ -377,6 +382,46 @@ public sealed class MainWindowViewModel : ObservableObject
         editor.MarkSaved();
         RememberDocuments();
         Status.Message = $"Enregistré : {Path.GetFileName(path)}";
+        return true;
+    }
+
+    /// <summary>
+    /// Fermeture de l’application demandée. Si des onglets ont des modifications non enregistrées, propose de les
+    /// enregistrer (Oui), de les abandonner (Non) ou de rester dans l’application (Annuler). Un enregistrement
+    /// abandonné ou en échec annule la fermeture. Les traitements en arrière-plan sont arrêtés si l’on quitte.
+    /// </summary>
+    /// <returns>Vrai si l’application peut se fermer.</returns>
+    public bool ConfirmShutdown()
+    {
+        foreach (var document in Documents)
+            document.Diagram.FinishTitleEdit(commit: true);
+
+        var modified = Documents.Where(document => document.IsDirty).ToArray();
+        if (modified.Length > 0)
+        {
+            var message = modified.Length == 1
+                ? $"Enregistrer les modifications de « {modified[0].Title} » avant de quitter ?"
+                : "Enregistrer les modifications de ces diagrammes avant de quitter ?\n\n" +
+                  string.Join("\n", modified.Select(document => $"• {document.Title}"));
+            switch (_dialogs.AskYesNoCancel(message, Caption))
+            {
+                case null:
+                    return false;
+                case true:
+                    foreach (var document in modified)
+                    {
+                        // L’onglet est affiché : l’utilisateur voit quel diagramme il enregistre.
+                        ActiveDocument = document;
+                        if (!Save(document))
+                            return false;
+                    }
+                    break;
+            }
+        }
+
+        foreach (var document in Documents)
+            document.Diagram.CancelBackgroundWork();
+        return true;
     }
 
     private void Export(IDiagramExporter exporter)

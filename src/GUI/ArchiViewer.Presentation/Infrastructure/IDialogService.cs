@@ -12,6 +12,9 @@ public interface IDialogService
     /// <summary>Question Oui / Non.</summary>
     bool Confirm(string message, string caption);
 
+    /// <summary>Question Oui / Non / Annuler : vrai pour Oui, faux pour Non, null pour Annuler.</summary>
+    bool? AskYesNoCancel(string message, string caption);
+
     void ShowError(string message, string caption);
 
     void ShowWarning(string message, string caption);

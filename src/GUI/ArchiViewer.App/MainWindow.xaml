@@ -7,7 +7,7 @@
         Title="ArchiViewer" Height="820" Width="1360" MinHeight="620" MinWidth="980"
         Background="{DynamicResource ThemeWindowBrush}" WindowStartupLocation="CenterScreen"
         FontFamily="{Binding Appearance.ApplicationFontFamily, Converter={StaticResource FontFamily}}"
-        PreviewKeyDown="Window_PreviewKeyDown" Closed="Window_Closed">
+        PreviewKeyDown="Window_PreviewKeyDown" Closing="Window_Closing" Closed="Window_Closed">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="30"/>

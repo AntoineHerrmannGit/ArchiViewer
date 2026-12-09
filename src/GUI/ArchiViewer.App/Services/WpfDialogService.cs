@@ -30,6 +30,14 @@ public sealed class WpfDialogService : IDialogService
     public bool Confirm(string message, string caption) =>
         Show(message, caption, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
 
+    public bool? AskYesNoCancel(string message, string caption) =>
+        Show(message, caption, MessageBoxButton.YesNoCancel, MessageBoxImage.Question) switch
+        {
+            MessageBoxResult.Yes => true,
+            MessageBoxResult.No => false,
+            _ => null
+        };
+
     public void ShowError(string message, string caption) => Show(message, caption, MessageBoxButton.OK, MessageBoxImage.Error);
 
     public void ShowWarning(string message, string caption) => Show(message, caption, MessageBoxButton.OK, MessageBoxImage.Warning);

@@ -79,5 +79,12 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Mémorise l’onglet actif pour le rouvrir au prochain démarrage.</summary>
+    /// <summary>Propose d’enregistrer les diagrammes modifiés ; Annuler garde l’application ouverte.</summary>
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_shell.ConfirmShutdown())
+            e.Cancel = true;
+    }
+
     private void Window_Closed(object? sender, EventArgs e) => _shell.Shutdown();
 }
