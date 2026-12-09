@@ -164,7 +164,7 @@ public sealed class DependencyRulesTests
     }
 
     [Fact]
-    public void Deplacement_LesDeuxExtremites_LesPointsSuivent_UneSeule_IlsSontEffaces()
+    public void Deplacement_LesDeuxExtremites_LesPointsSuivent()
     {
         var (source, target, edge) = LoadRoutedLink();
         var editor = _fixture.Editor;
@@ -174,9 +174,37 @@ public sealed class DependencyRulesTests
         Assert.Equal([new DiagramPoint(160, 240), new DiagramPoint(460, 240)], edge.Waypoints);
         editor.PreviewMoveNodes(both, new Vector2D(0, 0));
         Assert.Equal([new DiagramPoint(150, 220), new DiagramPoint(450, 220)], edge.Waypoints);
+    }
 
-        editor.PreviewMoveNodes(new Dictionary<Guid, Point2D> { [target.Id] = new(400, 300) }, new Vector2D(5, 5));
-        Assert.Empty(edge.Waypoints);
+    [Fact]
+    public void Deplacement_SansDecalage_PointsIntacts()
+    {
+        var (source, _, edge) = LoadRoutedLink();
+
+        _fixture.Editor.PreviewMoveNodes(new Dictionary<Guid, Point2D> { [source.Id] = new(100, 100) }, new Vector2D(0, 0));
+
+        Assert.Equal([new DiagramPoint(150, 220), new DiagramPoint(450, 220)], edge.Waypoints);
+    }
+
+    [Fact]
+    public void Deplacement_UneSeuleExtremite_TraceGardeAvecUnCoude()
+    {
+        var (source, target, edge) = LoadRoutedLink();
+        var editor = _fixture.Editor;
+
+        // La cible glisse : un point la suit sur la piste horizontale (450, 220) → (455, 220), fusionné car aligné.
+        var targetOnly = new Dictionary<Guid, Point2D> { [target.Id] = new(400, 300) };
+        editor.PreviewMoveNodes(targetOnly, new Vector2D(5, 5));
+        Assert.Equal([new DiagramPoint(150, 220), new DiagramPoint(455, 220)], edge.Waypoints);
+
+        // La source glisse : son point de départ la suit, le reste du tracé est gardé.
+        var sourceOnly = new Dictionary<Guid, Point2D> { [source.Id] = new(100, 100) };
+        editor.PreviewMoveNodes(sourceOnly, new Vector2D(-30, 0));
+        Assert.Equal([new DiagramPoint(120, 220), new DiagramPoint(455, 220)], edge.Waypoints);
+
+        var builder = new EdgeShapeBuilder(EdgeRouterCatalog.CreateDefault());
+        var start = builder.Build(edge, source, target).Figure.Start;
+        Assert.Equal(new Point2D(120, 160), start);
     }
 
     [Fact]

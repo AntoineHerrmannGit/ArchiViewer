@@ -1,4 +1,5 @@
 using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Tests.Support;
 using static ArchiViewer.Tests.Support.PresentationFixture;
 
@@ -50,6 +51,31 @@ public sealed class DependencyPresentationTests : IDisposable
         Assert.Equal(DiagramKind.Drawing, panel.Kind);
         Assert.Equal(DiagramKind.Drawing, _fixture.Diagram.Editor.Document.Kind);
         Assert.Equal("Le diagramme reste un dessin : il contient une dépendance circulaire (A → B → C → A)", _fixture.Status);
+    }
+
+    [Fact]
+    public void ClicDeSelection_ApresOptimisation_TracesIntacts()
+    {
+        // Bogue corrigé : un clic sur une forme (geste de déplacement sans décalage) effaçait les points de passage
+        // des liens dont elle n’est qu’une extrémité, sans entrée d’historique.
+        var (a, b, _) = LoadChain(DiagramKind.Dependencies);
+        var editor = _fixture.Diagram.Editor;
+        editor.ApplyLayout(
+            new Dictionary<Guid, Point2D> { [a.Id] = new(100, 100), [b.Id] = new(100, 300) },
+            new Dictionary<Guid, IReadOnlyList<Point2D>>
+            {
+                [editor.Document.Edges[0].Id] = [new(150, 230)],
+                [editor.Document.Edges[1].Id] = [new(150, 430), new(750, 430)],
+            });
+        var before = editor.Document.Edges.Select(edge => edge.Waypoints.ToList()).ToList();
+
+        _fixture.Diagram.PointerDownOnNode(b.Id, new Point2D(150, 320), false, 1);
+        _fixture.Diagram.PointerMove(new Point2D(150, 320));
+        _fixture.Diagram.PointerUp(new Point2D(150, 320));
+
+        Assert.Equal([b.Id], _fixture.Diagram.Selection.NodeIds);
+        Assert.Equal(before, editor.Document.Edges.Select(edge => edge.Waypoints.ToList()));
+        Assert.All(editor.Document.Edges, edge => Assert.True(edge.HasWaypoints));
     }
 
     [Fact]

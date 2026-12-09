@@ -220,7 +220,7 @@ Chaque lien part du bas de son projet et arrive en haut de sa dépendance, à an
 étages. Aucun lien ne passe sur ou sous une forme. Ces tracés suivent des **points de passage** :
 
 - déplacer les deux formes d’un lien les déplace ;
-- déplacer une seule des deux les efface : le lien redevient un tracé Manhattan ordinaire ;
+- déplacer une seule des deux garde le tracé : un coude de plus rejoint la forme déplacée ;
 - changer le tracé du lien les efface aussi.
 
 Un diagramme qui contient une dépendance circulaire est refusé par ce moteur, avec la boucle citée.

@@ -120,8 +120,9 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 - **Diagrammes de dépendances** : aucun cycle (validateur, éditeur, analyse, moteur « arbre »). Un lien fléché ou
   sans flèche : la source dépend de la cible ; double flèche = cycle. Seul l’arbre refuse un dessin avec cycle.
-- **Points de passage** (`DiagramEdge.Waypoints`) : posés par une mise en page ; suivis si les deux extrémités
-  bougent, effacés sinon (et par tout changement de tracé).
+- **Points de passage** (`DiagramEdge.Waypoints`) : posés par une mise en page. Ils sont recalculés depuis le début
+  du geste (`WaypointMove`) : intacts sans décalage (clic de sélection), suivis si les deux extrémités bougent, avec
+  un coude si une seule bouge. Tout changement de tracé les efface.
 
 - **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur. Ne pas
   réintroduire `AdditionalTargetIds` sans revoir l’optimiseur. L’ancien code se trouve avant le commit qui les retire.

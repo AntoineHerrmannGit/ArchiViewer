@@ -77,8 +77,11 @@ sous une forme 17 → 0.
 ## Points de passage et édition
 
 - Un lien à points de passage n’a pas de poignée ; ses extrémités se raccrochent à angle droit aux formes.
-- Déplacer **les deux** extrémités d’un lien déplace ses points ; n’en déplacer qu’**une** les efface, et le lien
-  reprend un tracé Manhattan ordinaire.
+- Les points sont recalculés depuis ceux du début du geste (`Editing/Routes/WaypointMove`) :
+  - un clic sans déplacement (sélection) les laisse intacts ;
+  - déplacer **les deux** extrémités d’un lien déplace tous ses points ;
+  - n’en déplacer qu’**une** garde le tracé et ajoute un coude près de la forme déplacée. Sur la piste horizontale
+    voisine, un point suit la forme à l’horizontale.
 - Changer le tracé, le nombre d’angles, les extrémités du lien, ou « Réinitialiser » efface les points.
 - Une optimisation par le moteur physique les efface aussi.
 

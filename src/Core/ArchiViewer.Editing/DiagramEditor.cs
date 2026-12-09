@@ -4,6 +4,7 @@ using ArchiViewer.Editing.Changes;
 using ArchiViewer.Editing.History;
 using ArchiViewer.Editing.Indexing;
 using ArchiViewer.Editing.Layers;
+using ArchiViewer.Editing.Routes;
 using ArchiViewer.Editing.Text;
 using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
@@ -148,8 +149,9 @@ public sealed class DiagramEditor
     /// sans jamais passer en coordonnées négatives.
     /// </summary>
     /// <para>
-    /// Les points de passage d’un lien dont les deux extrémités bougent suivent le déplacement ; ceux d’un lien dont
-    /// une seule extrémité bouge sont effacés (le lien reprend un tracé Manhattan ordinaire).
+    /// Les points de passage sont recalculés depuis ceux du début du geste (<see cref="WaypointMove"/>) : intacts sans
+    /// décalage (un simple clic de sélection), décalés si les deux extrémités bougent, complétés d’un coude si une
+    /// seule bouge.
     /// </para>
     public void PreviewMoveNodes(IReadOnlyDictionary<Guid, Point2D> startPositions, Vector2D delta)
     {
@@ -181,9 +183,7 @@ public sealed class DiagramEditor
             if (!sourceMoves && !targetMoves)
                 continue;
 
-            edge.Waypoints = sourceMoves && targetMoves
-                ? waypoints.Select(point => new DiagramPoint(Math.Max(0, point.X + delta.X), Math.Max(0, point.Y + delta.Y))).ToList()
-                : [];
+            edge.Waypoints = WaypointMove.Apply(waypoints, sourceMoves, targetMoves, delta);
             _pending.Edges.Add(edge.Id);
         }
         Flush();
