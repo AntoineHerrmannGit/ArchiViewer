@@ -28,11 +28,10 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
      réutiliser tout le cœur.
 2. **Un seul point d’écriture.** Toute modification passe par `DiagramEditor`, qui garantit les invariants et
    alimente l’historique. Aucun ViewModel ne modifie le document directement.
-3. **Format strict, migrations explicites.**
+3. **Format unique et strict.**
    - On ne charge jamais un fichier à moitié.
    - On n’écrit jamais un document invalide.
-   - On ne lit jamais un format plus récent que soi.
-   - Chaque évolution du format a sa migration et son test.
+   - Un seul format est accepté, sans version ni conversion d’anciens fichiers.
 4. **L’automatisme respecte l’auteur.**
    - L’optimiseur déplace les formes en restant proche de la disposition d’origine.
    - Il garde les textes attachés et les groupes reconnaissables.
@@ -41,7 +40,7 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
    pseudo-aléatoire à graine fixe (recuit de l’optimiseur), et le budget est compté en
    itérations plutôt qu’en durée. Les résultats sont ainsi reproductibles d’une machine à l’autre, et les tests
    stables.
-6. **Extension par ajout.** Tracés de liens, exports, migrations et moteurs de mise en page sont des collections
+6. **Extension par ajout.** Tracés de liens, exports et moteurs de mise en page sont des collections
    injectées. Ajouter une variante ne modifie pas le code existant.
 7. **Français partout**, dans le code, les commentaires et l’interface. Le public et l’équipe sont francophones, et
    un vocabulaire unique évite les traductions approximatives entre le code et l’interface.
@@ -72,7 +71,10 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
 | Ajustements manuels des liens | effacés par l’optimisation | les conserver quand les extrémités bougent peu, ou les recalculer relativement |
 | Interface non testée automatiquement | vérification manuelle | tests d’interface (FlaUI) sur quelques parcours critiques |
 | Nom du fichier de solution | `AchiViewer.slnx` (faute de frappe historique) | le renommer en `ArchiViewer.slnx` (scripts et documentation à mettre à jour) |
-| Sélection d’un moteur de mise en page | le catalogue prend le moteur par défaut, et il n’existe pas de choix dans l’interface | menu ou paramètre quand un second moteur existera |
+| Taille des formes d’une analyse | estimée (9 px par caractère), sans la police réelle | passer une mesure de largeur du texte au langage d’analyse |
+| Analyses ouvertes à la sortie | mémorisées dans les récents, pas rouvertes en onglet | rouvrir aussi les onglets d’analyse au démarrage |
+| Groupes dans l’arbre de dépendances | ignorés : les membres d’un groupe peuvent être à des étages différents | rapprocher les membres d’un groupe dans chaque étage |
+| Étages très larges | un étage reste une seule ligne | replier un étage trop large, ou laisser le choix de l’orientation |
 
 ## Évolutions possibles
 
@@ -82,7 +84,7 @@ Elles sont classées par rapport effort/valeur estimé.
    seulement**, les autres formes restant fixes. C’est simple dans le modèle actuel : il suffit de marquer des
    corps comme immobiles.
 2. **Liens ancrés.** Points de connexion choisis par l’utilisateur (côtés, ports), utiles aux diagrammes
-   techniques. Cela demande une extension du format (version 2 et sa migration) et des routeurs.
+   techniques. Cela demande une extension du format et des routeurs.
 3. **Routage évitant les obstacles.** Aujourd’hui, l’optimiseur déplace les formes pour dégager les liens. Un
    routeur Manhattan capable de contourner les formes complèterait l’approche.
 4. **Bibliothèques de formes** (icônes cloud, bases de données, files de messages). Le modèle accueille déjà des

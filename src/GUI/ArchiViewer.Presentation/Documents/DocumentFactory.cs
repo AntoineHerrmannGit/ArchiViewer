@@ -5,12 +5,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchiViewer.Presentation.Documents;
 
-/// <summary>Crée les documents : chacun reçoit son propre éditeur et ses propres ViewModels.</summary>
-public interface IDocumentFactory
-{
-    DocumentViewModel Create();
-}
-
 /// <summary>Compose un document à partir du conteneur : éditeur et canevas neufs, panneaux liés à ce canevas.</summary>
 public sealed class DocumentFactory(IServiceProvider services) : IDocumentFactory
 {

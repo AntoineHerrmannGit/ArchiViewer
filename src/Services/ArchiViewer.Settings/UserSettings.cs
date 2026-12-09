@@ -19,7 +19,20 @@ public sealed record UserSettings
     /// <summary>Documents ouverts dans les onglets, dans l’ordre, rouverts au démarrage.</summary>
     public IReadOnlyList<string> OpenDocumentPaths { get; init; } = [];
 
-    /// <summary>Égalité par valeur, y compris le contenu de la liste des documents ouverts.</summary>
+    /// <summary>Fichiers récents de la page d’accueil, le plus récent en premier (au plus 10).</summary>
+    public IReadOnlyList<RecentItem> RecentItems { get; init; } = [];
+
+    /// <summary>Dernier langage choisi dans le dialogue d’analyse.</summary>
+    public string? LastAnalyzerId { get; init; }
+
+    /// <summary>Optimiser la disposition après une analyse.</summary>
+    public bool OptimizeAfterAnalysis { get; init; } = true;
+
+    /// <summary>Dernières options d’analyse, par langage.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> AnalysisOptions { get; init; } =
+        new Dictionary<string, IReadOnlyDictionary<string, string>>();
+
+    /// <summary>Égalité par valeur, y compris le contenu des listes et des options.</summary>
     public bool Equals(UserSettings? other) =>
         other is not null &&
         DefaultTheme == other.DefaultTheme &&
@@ -28,7 +41,11 @@ public sealed record UserSettings
         ShowCanvasGrid == other.ShowCanvasGrid &&
         LastDocumentPath == other.LastDocumentPath &&
         TabPlacement == other.TabPlacement &&
-        (OpenDocumentPaths ?? []).SequenceEqual(other.OpenDocumentPaths ?? []);
+        (OpenDocumentPaths ?? []).SequenceEqual(other.OpenDocumentPaths ?? []) &&
+        (RecentItems ?? []).SequenceEqual(other.RecentItems ?? []) &&
+        LastAnalyzerId == other.LastAnalyzerId &&
+        OptimizeAfterAnalysis == other.OptimizeAfterAnalysis &&
+        SettingsEquality.Equal(AnalysisOptions, other.AnalysisOptions);
 
     public override int GetHashCode() =>
         HashCode.Combine(DefaultTheme, ApplicationFontFamily, DiagramFontFamily, ShowCanvasGrid, LastDocumentPath, TabPlacement, OpenDocumentPaths?.Count ?? 0);

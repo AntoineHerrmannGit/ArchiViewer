@@ -1,16 +1,18 @@
 {
-  "Version": 2,
   "Title": "Demo - Plateforme de r\u00E9servation",
+  "Kind": "Drawing",
   "Nodes": [
     {
       "Id": "10000000-0000-4000-8000-000000000001",
       "Title": "Utilisateur",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 1920,
       "Y": 2153,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Sage200",
       "TextColor": "Graphite500",
       "BorderColor": "Sage500",
@@ -24,12 +26,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000002",
       "Title": "Portail web\n\u0026 mobile",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 2320,
       "Y": 2194,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Blue200",
       "TextColor": "Graphite500",
       "BorderColor": "Blue500",
@@ -43,12 +47,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000003",
       "Title": "API Gateway",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 2320,
       "Y": 1234,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Indigo300",
       "TextColor": "Graphite500",
       "BorderColor": "Indigo500",
@@ -62,12 +68,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000004",
       "Title": "Service\nd\u0027identite",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 2320,
       "Y": 2578,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Lavender300",
       "TextColor": "Graphite500",
       "BorderColor": "Purple500",
@@ -81,12 +89,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000005",
       "Title": "Session\nvalide ?",
+      "Body": "",
       "Shape": "Diamond",
       "X": 2320,
       "Y": 2770,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Amber200",
       "TextColor": "Graphite500",
       "BorderColor": "Amber500",
@@ -100,12 +110,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000006",
       "Title": "Identity Store",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 2660,
       "Y": 2674,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Graphite500",
       "TextColor": "White",
       "BorderColor": "Graphite200",
@@ -119,12 +131,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000007",
       "Title": "Catalogue API",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 2320,
       "Y": 2002,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Teal200",
       "TextColor": "Graphite500",
       "BorderColor": "Teal500",
@@ -138,12 +152,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000008",
       "Title": "Catalogue DB",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 2660,
       "Y": 2290,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Blue100",
       "TextColor": "Graphite500",
       "BorderColor": "Navy",
@@ -157,12 +173,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000009",
       "Title": "Orchestrateur\nde reservation",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 2320,
       "Y": 1810,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Terracotta200",
       "TextColor": "Graphite500",
       "BorderColor": "Terracotta500",
@@ -176,12 +194,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000010",
       "Title": "Service\nd\u0027inventaire",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 2660,
       "Y": 2098,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Sage300",
       "TextColor": "Graphite500",
       "BorderColor": "Sage500",
@@ -195,12 +215,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000011",
       "Title": "Regles de prix",
+      "Body": "",
       "Shape": "Diamond",
       "X": 3000,
       "Y": 2098,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Yellow200",
       "TextColor": "Graphite500",
       "BorderColor": "Orange500",
@@ -214,12 +236,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000012",
       "Title": "Reservation DB",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 2660,
       "Y": 1714,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Purple500",
       "TextColor": "White",
       "BorderColor": "Purple300",
@@ -233,12 +257,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000013",
       "Title": "Service de paiement",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 2660,
       "Y": 1906,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Rose300",
       "TextColor": "Graphite500",
       "BorderColor": "Rose500",
@@ -252,12 +278,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000014",
       "Title": "Prestataire\nde paiement",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 3000,
       "Y": 2290,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Blue500",
       "TextColor": "White",
       "BorderColor": "Blue300",
@@ -271,12 +299,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000015",
       "Title": "Bus d\u0027evenements",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 2320,
       "Y": 1426,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Amber300",
       "TextColor": "Graphite500",
       "BorderColor": "Amber500",
@@ -290,12 +320,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000016",
       "Title": "Worker de\nnotifications",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 2660,
       "Y": 1522,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Teal100",
       "TextColor": "Graphite500",
       "BorderColor": "Teal400",
@@ -309,12 +341,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000017",
       "Title": "Passerelle\nEmail / SMS",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 3000,
       "Y": 1906,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Rose200",
       "TextColor": "Graphite500",
       "BorderColor": "Rose500",
@@ -328,12 +362,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000018",
       "Title": "Controle\nde fraude",
+      "Body": "",
       "Shape": "Diamond",
       "X": 2660,
       "Y": 2482,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Red100",
       "TextColor": "Graphite500",
       "BorderColor": "Red500",
@@ -347,12 +383,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000019",
       "Title": "Journal d\u0027audit",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 2660,
       "Y": 1330,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Graphite200",
       "TextColor": "Graphite500",
       "BorderColor": "Graphite500",
@@ -366,12 +404,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000020",
       "Title": "Supervision\n\u0026 alertes",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 2320,
       "Y": 2386,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Lavender200",
       "TextColor": "Graphite500",
       "BorderColor": "Indigo500",
@@ -385,12 +425,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000021",
       "Title": "Entrepot\nanalytique",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 3000,
       "Y": 1714,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Sage400",
       "TextColor": "White",
       "BorderColor": "Sage500",
@@ -404,12 +446,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000022",
       "Title": "Console admin",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 1920,
       "Y": 1659,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Amber100",
       "TextColor": "Graphite500",
       "BorderColor": "Amber400",
@@ -423,12 +467,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000023",
       "Title": "Cache catalogue",
+      "Body": "",
       "Shape": "Ellipse",
       "X": 2320,
       "Y": 1618,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Cyan200",
       "TextColor": "Graphite500",
       "BorderColor": "Cyan500",
@@ -442,12 +488,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000024",
       "Title": "File de reprise",
+      "Body": "",
       "Shape": "Diamond",
       "X": 1920,
       "Y": 1851,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Orange200",
       "TextColor": "Graphite500",
       "BorderColor": "Terracotta500",
@@ -461,12 +509,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000025",
       "Title": "Console support",
+      "Body": "",
       "Shape": "Rectangle",
       "X": 1920,
       "Y": 2345,
       "Width": 220,
       "Height": 128,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Teal500",
       "TextColor": "White",
       "BorderColor": "Teal200",
@@ -480,12 +530,14 @@
     {
       "Id": "10000000-0000-4000-8000-000000000026",
       "Title": "Annotation libre\n(sans fond ni contour)",
+      "Body": "",
       "Shape": "Text",
       "X": 1920,
       "Y": 2043,
       "Width": 280,
       "Height": 46,
       "TextAlignment": "Left",
+      "ShowBodySeparator": true,
       "FillColor": "Transparent",
       "TextColor": "Graphite500",
       "BorderColor": "Transparent",
@@ -518,7 +570,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000002",
@@ -540,7 +593,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000003",
@@ -562,7 +616,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000004",
@@ -584,7 +639,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000005",
@@ -606,7 +662,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000006",
@@ -628,7 +685,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000007",
@@ -650,7 +708,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000008",
@@ -672,7 +731,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000009",
@@ -694,7 +754,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000010",
@@ -716,7 +777,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000011",
@@ -738,7 +800,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "b8dc31c7-9ae5-3a55-3989-0132a03691ae",
@@ -760,7 +823,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "f954e7ec-cf0a-5398-ae09-3cbc10c4ab0d",
@@ -782,7 +846,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000012",
@@ -804,7 +869,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000013",
@@ -826,7 +892,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000014",
@@ -848,7 +915,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000015",
@@ -870,7 +938,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000016",
@@ -892,7 +961,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000017",
@@ -914,7 +984,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000018",
@@ -936,7 +1007,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000019",
@@ -958,7 +1030,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000020",
@@ -980,7 +1053,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000021",
@@ -1002,7 +1076,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000022",
@@ -1024,7 +1099,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000023",
@@ -1046,7 +1122,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000024",
@@ -1068,7 +1145,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000025",
@@ -1090,7 +1168,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000026",
@@ -1112,7 +1191,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000027",
@@ -1134,7 +1214,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000028",
@@ -1156,7 +1237,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000029",
@@ -1178,7 +1260,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     }
   ]
 }

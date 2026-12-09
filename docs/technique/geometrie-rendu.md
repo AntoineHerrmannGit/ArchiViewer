@@ -28,7 +28,7 @@ le catalogue `IEdgeRouterCatalog` :
 | Routeur | Tracé | Ajustement manuel |
 |---|---|---|
 | `StraightEdgeRouter` | segment droit entre les deux points de connexion | — |
-| `ManhattanEdgeRouter` | segments horizontaux et verticaux, à 1 ou 2 angles | position de l’angle (ou du palier) |
+| `ManhattanEdgeRouter` | segments horizontaux et verticaux, à 1 ou 2 angles, ou suivant des points de passage calculés (`DiagramEdge.Waypoints`, raccords à angle droit sur les formes, sans poignée) | position de l’angle (ou du palier) |
 | `SplineEdgeRouter` | courbe de Bézier passant par un point milieu | point milieu (ou anciens points de contrôle) |
 
 `EdgeShapeBuilder` (`IEdgeShapeBuilder`) assemble le tracé complet d’un lien, l’`EdgeShape` :

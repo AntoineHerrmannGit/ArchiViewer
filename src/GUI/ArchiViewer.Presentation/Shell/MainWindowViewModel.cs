@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using ArchiViewer.Analysis;
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Persistence.Export;
 using ArchiViewer.Persistence.Files;
@@ -7,6 +8,7 @@ using ArchiViewer.Presentation.Documents;
 using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Presentation.Properties;
 using ArchiViewer.Presentation.Settings;
+using ArchiViewer.Presentation.Start;
 using ArchiViewer.Presentation.Toolbox;
 using ArchiViewer.Settings;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,14 +16,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ArchiViewer.Presentation.Shell;
 
-/// <summary>Élément du menu « Exporter ».</summary>
-public sealed record ExportMenuItem(string Header, RelayCommand Command);
-
 /// <summary>
 /// Fenêtre principale : documents ouverts dans des onglets, fichiers, historique, affichage, paramètres
 /// et barre d’état. Il y a toujours au moins un onglet ; les commandes portent sur l’onglet actif.
+/// Un onglet neuf affiche la page d’accueil (voir <c>MainWindowViewModel.Start.cs</c>) ; l’analyse du code est
+/// dans <c>MainWindowViewModel.Analysis.cs</c>.
 /// </summary>
-public sealed class MainWindowViewModel : ObservableObject
+public sealed partial class MainWindowViewModel : ObservableObject
 {
     public const string DiagramFileFilter = "Diagramme ArchiViewer (*.json)|*.json";
     public const string OpenFileFilter = "Diagramme ArchiViewer (*.json)|*.json|Tous les fichiers|*.*";
@@ -48,7 +49,10 @@ public sealed class MainWindowViewModel : ObservableObject
         IUserSettingsStore settingsStore,
         IDialogService dialogs,
         IThemeService theme,
-        IFontCatalog fonts)
+        IFontCatalog fonts,
+        IEnumerable<IStartAction> startActions,
+        ICodeAnalyzerCatalog analyzers,
+        IAnalysisSnapshotStore snapshots)
     {
         _documentFactory = documentFactory;
         Appearance = appearance;
@@ -58,10 +62,15 @@ public sealed class MainWindowViewModel : ObservableObject
         _dialogs = dialogs;
         _theme = theme;
         _fonts = fonts;
+        _analyzers = analyzers;
+        _snapshots = snapshots;
+        StartPage = new StartPageViewModel(this, startActions, analyzers);
 
         NewCommand = new RelayCommand(New);
         OpenCommand = new RelayCommand(Open);
-        SaveCommand = new RelayCommand(Save);
+        SaveCommand = new RelayCommand(Save, () => !IsStartPageActive);
+        AnalyzeCodeCommand = new AsyncRelayCommand(AnalyzeCodeAsync, () => _analyzers.Analyzers.Count > 0);
+        ShowStatusDetailsCommand = new RelayCommand(ShowStatusDetails);
         CloseCommand = new RelayCommand(() => Close(ActiveDocument));
         NextDocumentCommand = new RelayCommand(() => ActivateRelative(1));
         PreviousDocumentCommand = new RelayCommand(() => ActivateRelative(-1));
@@ -76,9 +85,9 @@ public sealed class MainWindowViewModel : ObservableObject
         ExportItems =
         [
             .. exporters.Exporters.Select(exporter => new ExportMenuItem(
-                $"Exporter en _{exporter.FormatName}…", new RelayCommand(() => Export(exporter)))),
+                $"Exporter en _{exporter.FormatName}…", new RelayCommand(() => Export(exporter), () => !IsStartPageActive))),
             .. imageExporters.Select(exporter => new ExportMenuItem(
-                $"Exporter en _{exporter.FormatName}…", new RelayCommand(() => ExportImage(exporter))))
+                $"Exporter en _{exporter.FormatName}…", new RelayCommand(() => ExportImage(exporter), () => !IsStartPageActive)))
         ];
 
         _activeDocument = AddDocument();
@@ -109,6 +118,7 @@ public sealed class MainWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(DocumentTitle));
             UndoCommand.NotifyCanExecuteChanged();
             RedoCommand.NotifyCanExecuteChanged();
+            RaiseStartPageChanged();
         }
     }
 
@@ -131,6 +141,8 @@ public sealed class MainWindowViewModel : ObservableObject
     public RelayCommand ShowTipsCommand { get; }
     public RelayCommand CloseTipsCommand { get; }
     public RelayCommand<DocumentTabPlacement> SetTabPlacementCommand { get; }
+    public AsyncRelayCommand AnalyzeCodeCommand { get; }
+    public RelayCommand ShowStatusDetailsCommand { get; }
 
     /// <summary>Positions proposées pour la barre d’onglets.</summary>
     public IReadOnlyList<Option<DocumentTabPlacement>> TabPlacementOptions => Labels.TabPlacements;
@@ -172,6 +184,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
         ApplySettings(_settings);
         OnPropertyChanged(nameof(TabPlacement));
+        StartPage.Refresh(_settings.RecentItems);
 
         var paths = _settings.OpenDocumentPaths.Count > 0
             ? _settings.OpenDocumentPaths
@@ -203,6 +216,15 @@ public sealed class MainWindowViewModel : ObservableObject
             UndoCommand.NotifyCanExecuteChanged();
             RedoCommand.NotifyCanExecuteChanged();
         };
+        document.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(DocumentViewModel.ShowsStartPage) or nameof(DocumentViewModel.Title) &&
+                ReferenceEquals(document, ActiveDocument))
+            {
+                RaiseStartPageChanged();
+                OnPropertyChanged(nameof(DocumentTitle));
+            }
+        };
         document.Diagram.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName != nameof(DiagramViewModel.IsBusy) || !ReferenceEquals(document, ActiveDocument))
@@ -226,6 +248,7 @@ public sealed class MainWindowViewModel : ObservableObject
             !_dialogs.Confirm($"Fermer « {document.Title} » sans enregistrer les modifications ?", Caption))
             return;
 
+        RememberAnalysisState(document, moveToTop: true);
         if (Documents.Count == 1)
             AddDocument();
         if (ReferenceEquals(document, ActiveDocument))
@@ -285,13 +308,13 @@ public sealed class MainWindowViewModel : ObservableObject
 
     // ----- Fichiers -----
 
-    /// <summary>Nouveau diagramme, dans un nouvel onglet.</summary>
+    /// <summary>Nouvel onglet, qui affiche la page d’accueil.</summary>
     public void New()
     {
         Diagram.FinishTitleEdit(commit: true);
         var document = AddDocument(Documents.IndexOf(ActiveDocument) + 1);
         ActiveDocument = document;
-        Status.Message = "Nouveau diagramme";
+        Status.Message = "Nouvel onglet";
     }
 
     /// <summary>
@@ -302,18 +325,26 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         Diagram.FinishTitleEdit(commit: true);
         var path = _dialogs.ShowOpenFile(OpenFileFilter);
-        if (path is null)
-            return;
+        if (path is not null)
+            OpenFile(path);
+    }
 
+    /// <summary>Ouvre un fichier de diagramme, ou affiche son onglet s’il est déjà ouvert.</summary>
+    private void OpenFile(string path)
+    {
         if (FindDocument(path) is { } existing)
         {
             ActiveDocument = existing;
             Status.Message = $"Déjà ouvert : {Path.GetFileName(path)}";
+            RememberRecent(RecentItem.ForDiagram(existing.FilePath!));
             return;
         }
 
         if (OpenInNewTab(path) is not null)
+        {
             RememberDocuments();
+            RememberRecent(RecentItem.ForDiagram(Path.GetFullPath(path)));
+        }
     }
 
     private DocumentViewModel? OpenInNewTab(string path)
@@ -332,6 +363,7 @@ public sealed class MainWindowViewModel : ObservableObject
         var replaced = ActiveDocument.IsPristine ? ActiveDocument : null;
         var document = AddDocument(Documents.IndexOf(ActiveDocument) + 1);
         document.Diagram.ShowDocument(content);
+        document.ShowsStartPage = false;
         document.FilePath = path;
         ActiveDocument = document;
         if (replaced is not null)
@@ -352,6 +384,9 @@ public sealed class MainWindowViewModel : ObservableObject
     /// <returns>Vrai si le document a été enregistré ; faux si l’utilisateur a renoncé ou si l’écriture a échoué.</returns>
     private bool Save(DocumentViewModel document)
     {
+        if (document.ShowsStartPage)
+            return false;
+
         var diagram = document.Diagram;
         diagram.FinishTitleEdit(commit: true);
         var path = document.FilePath ?? _dialogs.ShowSaveFile(DiagramFileFilter, ".json", document.Title);
@@ -371,6 +406,9 @@ public sealed class MainWindowViewModel : ObservableObject
             return false;
         }
 
+        // Une analyse enregistrée devient un diagramme ordinaire : son dernier état reste proposé par l’accueil.
+        RememberAnalysisState(document, moveToTop: false);
+        document.Analysis = null;
         document.FilePath = path;
         if (ReferenceEquals(document, ActiveDocument))
         {
@@ -381,6 +419,7 @@ public sealed class MainWindowViewModel : ObservableObject
         editor.EndTextInputCoalescing();
         editor.MarkSaved();
         RememberDocuments();
+        RememberRecent(RecentItem.ForDiagram(Path.GetFullPath(path)));
         Status.Message = $"Enregistré : {Path.GetFileName(path)}";
         return true;
     }
@@ -491,6 +530,8 @@ public sealed class MainWindowViewModel : ObservableObject
     /// <summary>Fermeture de l’application : mémorise l’onglet actif pour le rouvrir en premier.</summary>
     public void Shutdown()
     {
+        foreach (var document in Documents)
+            RememberAnalysisState(document, moveToTop: false, quiet: true);
         try
         {
             RememberDocumentsSilently();

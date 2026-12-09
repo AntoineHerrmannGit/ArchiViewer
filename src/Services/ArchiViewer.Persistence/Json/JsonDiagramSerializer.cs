@@ -2,23 +2,23 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using ArchiViewer.Domain.Diagrams;
-using ArchiViewer.Persistence.Migrations;
 using ArchiViewer.Persistence.Validation;
 
 namespace ArchiViewer.Persistence.Json;
 
 /// <summary>
-/// Format JSON ArchiViewer : JSON indenté, énumérations en texte, propriétés dans l’ordre
-/// de déclaration des modèles ; les propriétés calculées ne sont pas écrites. Les propriétés propres aux notes
-/// (<see cref="DiagramNode.Body"/>, <see cref="DiagramNode.ShowBodySeparator"/>) ne sont écrites que pour une note
-/// (et la zone de texte, aussi quand elle n’est pas vide, pour ne pas la perdre si la forme a changé).
+/// Format JSON ArchiViewer, unique et strict : JSON indenté, propriétés dans l’ordre de déclaration des modèles,
+/// énumérations écrites par leur nom. Toutes les propriétés modifiables sont écrites, et toutes sont exigées à la
+/// lecture ; une propriété inconnue, une énumération donnée par un nombre ou une casse différente font refuser le
+/// fichier. Les propriétés calculées ne sont pas écrites.
 /// </summary>
-public sealed class JsonDiagramSerializer(IDiagramValidator validator, IDiagramFormatConverter converter) : IDiagramSerializer
+public sealed class JsonDiagramSerializer(IDiagramValidator validator) : IDiagramSerializer
 {
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false) },
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { ApplyDiagramContract } }
     };
 
@@ -35,11 +35,11 @@ public sealed class JsonDiagramSerializer(IDiagramValidator validator, IDiagramF
         DiagramDocument? document;
         try
         {
-            document = JsonSerializer.Deserialize<DiagramDocument>(converter.Convert(content), Options);
+            document = JsonSerializer.Deserialize<DiagramDocument>(content, Options);
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException($"Le fichier n’est pas un JSON valide : {exception.Message}", exception);
+            throw new InvalidDataException($"Le fichier n’est pas un diagramme ArchiViewer valide : {exception.Message}", exception);
         }
 
         if (document is null)
@@ -55,23 +55,13 @@ public sealed class JsonDiagramSerializer(IDiagramValidator validator, IDiagramF
             typeInfo.Type.Namespace?.StartsWith("ArchiViewer.Domain", StringComparison.Ordinal) != true)
             return;
 
-        // Propriétés calculées (sans accesseur set) : jamais écrites.
         for (var index = typeInfo.Properties.Count - 1; index >= 0; index--)
         {
-            if (typeInfo.Properties[index].Set is null)
-                typeInfo.Properties.RemoveAt(index);
-        }
-
-        if (typeInfo.Type != typeof(DiagramNode))
-            return;
-        foreach (var property in typeInfo.Properties)
-        {
-            property.ShouldSerialize = property.Name switch
-            {
-                nameof(DiagramNode.Body) => (owner, _) => owner is DiagramNode node && (node.IsNote || node.Body.Length > 0),
-                nameof(DiagramNode.ShowBodySeparator) => (owner, _) => owner is DiagramNode { IsNote: true },
-                _ => property.ShouldSerialize
-            };
+            var property = typeInfo.Properties[index];
+            if (property.Set is null)
+                typeInfo.Properties.RemoveAt(index); // Propriété calculée : jamais écrite.
+            else
+                property.IsRequired = true;
         }
     }
 }

@@ -20,6 +20,7 @@
                 <MenuItem x:Name="FileMenu" Header="_Fichier">
                     <MenuItem Header="_Nouveau" InputGestureText="Ctrl+N" Command="{Binding NewCommand}"/>
                     <MenuItem Header="_Ouvrir…" Command="{Binding OpenCommand}"/>
+                    <MenuItem Header="_Analyser du code…" Command="{Binding AnalyzeCodeCommand}"/>
                     <Separator/>
                     <MenuItem Header="_Enregistrer" InputGestureText="Ctrl+S" Command="{Binding SaveCommand}"/>
                     <MenuItem Header="_Fermer" InputGestureText="Ctrl+F4" Command="{Binding CloseCommand}"/>
@@ -80,7 +81,7 @@
                             <TextBlock Text="Utilisez Grouper et Dégrouper pour déplacer ou modifier ensemble plusieurs formes. Le clic droit sur une forme ou un lien permet de le passer au premier plan ou à l’arrière-plan. Le panneau de propriétés permet aussi de choisir son plan. Suppr efface la sélection."
                                        TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}"
                                        Margin="0,0,0,10"/>
-                            <TextBlock Text="Le bouton Optimiser le diagramme réorganise les formes comme un système physique : les liens rapprochent les formes reliées, les formes trop proches se repoussent, les groupes restent groupés et distincts, et des formes sont échangées pour réduire les croisements de liens. Un texte relié à une forme reste collé à elle. La disposition reste proche de la vôtre. Le calcul se fait en arrière-plan : le diagramme est grisé et verrouillé, le bouton Annuler l’interrompt, et les autres onglets restent utilisables. Le résultat peut être annulé avec Ctrl+Z."
+                            <TextBlock Text="Le bouton Optimiser le diagramme propose deux moteurs ; celui qui convient à la nature du diagramme (panneau des propriétés, sans sélection) est marqué « conseillé ». L’arbre de dépendances range les projets par étages, ceux sans dépendance en bas, et trace les liens entre les étages, sans croiser de forme ; il refuse un diagramme qui contient une dépendance circulaire. La disposition physique réorganise les formes comme un système physique : les liens rapprochent les formes reliées, les formes trop proches se repoussent, les groupes restent groupés et distincts, et des formes sont échangées pour réduire les croisements de liens. Un texte relié à une forme reste collé à elle. La disposition reste proche de la vôtre. Le calcul se fait en arrière-plan : le diagramme est grisé et verrouillé, le bouton Annuler l’interrompt, et les autres onglets restent utilisables. Le résultat peut être annulé avec Ctrl+Z."
                                        TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}"
                                        Margin="0,0,0,10"/>
 
@@ -116,17 +117,17 @@
         </Popup>
         <Grid Grid.Row="1" Margin="14">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="190" MinWidth="155"/>
-                <ColumnDefinition Width="6"/>
+                <ColumnDefinition x:Name="ToolboxColumn" Width="190" MinWidth="155"/>
+                <ColumnDefinition x:Name="ToolboxSplitterColumn" Width="6"/>
                 <ColumnDefinition Width="*" MinWidth="350"/>
-                <ColumnDefinition Width="6"/>
-                <ColumnDefinition Width="250" MinWidth="220"/>
+                <ColumnDefinition x:Name="PropertiesSplitterColumn" Width="6"/>
+                <ColumnDefinition x:Name="PropertiesColumn" Width="250" MinWidth="220"/>
             </Grid.ColumnDefinitions>
-            <toolbox:ToolboxView Grid.Column="0" DataContext="{Binding Toolbox}" IsEnabled="{Binding Diagram.IsEditable}"/>
-            <GridSplitter Grid.Column="1" Style="{StaticResource ColumnSplitter}"/>
+            <toolbox:ToolboxView x:Name="ToolboxPanel" Grid.Column="0" DataContext="{Binding Toolbox}" IsEnabled="{Binding Diagram.IsEditable}"/>
+            <GridSplitter x:Name="ToolboxSplitter" Grid.Column="1" Style="{StaticResource ColumnSplitter}"/>
             <documents:DocumentHostView Grid.Column="2"/>
-            <GridSplitter Grid.Column="3" Style="{StaticResource ColumnSplitter}"/>
-            <properties:PropertiesView Grid.Column="4" DataContext="{Binding Properties}"
+            <GridSplitter x:Name="PropertiesSplitter" Grid.Column="3" Style="{StaticResource ColumnSplitter}"/>
+            <properties:PropertiesView x:Name="PropertiesPanel" Grid.Column="4" DataContext="{Binding Properties}"
                                       IsEnabled="{Binding DataContext.Diagram.IsEditable, RelativeSource={RelativeSource AncestorType=Window}}"/>
         </Grid>
         <Border Grid.Row="2" Background="{DynamicResource ThemeStatusBrush}">
@@ -134,7 +135,10 @@
                 <TextBlock Text="{Binding DocumentTitle}" DockPanel.Dock="Right"
                            VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
                 <TextBlock Text="{Binding Status.Message}" VerticalAlignment="Center" FontSize="11"
-                           Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
+                           Foreground="{DynamicResource ThemeSecondaryTextBrush}" TextTrimming="CharacterEllipsis">
+                    <!-- Détail du message (avertissements d’une analyse) : lien à la suite du message. -->
+                    <Run Text=" "/><Hyperlink Command="{Binding ShowStatusDetailsCommand}" Foreground="{DynamicResource Accent}"><Run Text="{Binding Status.DetailsLabel, Mode=OneWay}"/></Hyperlink>
+                </TextBlock>
             </DockPanel>
         </Border>
     </Grid>

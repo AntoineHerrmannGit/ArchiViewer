@@ -4,19 +4,20 @@
 
 Un diagramme est enregistré en JSON indenté, en UTF-8 :
 
-- **Énumérations** : écrites en texte (`"Shape": "Ellipse"`).
+- **Énumérations** : écrites par leur nom (`"Shape": "Ellipse"`) ; un nombre est refusé.
 - **Ordre des propriétés** : celui de leur déclaration dans les classes du domaine.
+- **Toutes les propriétés modifiables sont écrites**, pour toutes les formes (`Body` et `ShowBodySeparator` aussi,
+  même hors des notes), et **toutes sont exigées** à la lecture, avec leur casse exacte.
+- **Propriété inconnue** : le fichier est refusé.
 - **Propriétés calculées** (`IsText`, `HasImage`…) : jamais écrites.
 - **`ImageData`** : octets en Base64.
-- **Notes** : `Body` (zone de texte) et `ShowBodySeparator` ne sont écrits que pour une note. `Body` l’est aussi
-  pour une autre forme quand il n’est pas vide : c’est le texte d’une ancienne note, gardé si elle redevient une note.
 
 ```json
 {
-  "Version": 2,
   "Title": "Demo - Plateforme de réservation",
+  "Kind": "Drawing",
   "Nodes": [
-    { "Id": "10000000-…-0001", "Title": "Utilisateur", "Shape": "Ellipse",
+    { "Id": "10000000-…-0001", "Title": "Utilisateur", "Body": "", "Shape": "Ellipse",
       "X": 1920, "Y": 2153, "Width": 220, "Height": 128,
       "FillColor": "Sage200", "TextColor": "Graphite500", "BorderColor": "Sage500",
       "BorderStyle": "Solid", "BorderThickness": 2, "Filling": "Watercolor",
@@ -27,27 +28,31 @@ Un diagramme est enregistré en JSON indenté, en UTF-8 :
   "Edges": [
     { "Id": "…", "SourceId": "…", "TargetId": "…", "Label": "HTTPS",
       "Direction": "Forward", "Routing": "Spline", "StrokeColor": "Gray", "StrokeStyle": "Solid",
-      "ManhattanBendCount": 1, "SplinePointOffsetX": null, "SplinePointOffsetY": null }
+      "ManhattanBendCount": 1, "SplinePointOffsetX": null, "SplinePointOffsetY": null,
+      "Waypoints": [ { "X": 180, "Y": 240 }, { "X": 420, "Y": 240 } ] }
   ]
 }
 ```
 
 ### Chaîne de lecture
 
-`IDiagramFileService.Load(chemin)` enchaîne quatre étapes :
+`IDiagramFileService.Load(chemin)` enchaîne trois étapes :
 
 ```
 IFileStorage.ReadAllText
-   └─► IDiagramFormatConverter.Convert   migrations JSON → JSON, dans l’ordre d’enregistrement
-         └─► System.Text.Json             JSON invalide → InvalidDataException « Le fichier n’est pas un JSON valide : … »
-               └─► IDiagramValidator      règles ci-dessous → InvalidDataException (message destiné à l’utilisateur)
+   └─► System.Text.Json             JSON invalide ou écart au format → InvalidDataException
+         │                          « Le fichier n’est pas un diagramme ArchiViewer valide : … »
+         └─► IDiagramValidator      règles ci-dessous → InvalidDataException (message destiné à l’utilisateur)
 ```
 
 ### Validation (`DiagramValidator`)
 
 La validation est **stricte** : un fichier qui viole une règle est refusé en entier, rien n’est chargé à moitié.
 
-- **Document** : `Version` = `DiagramDocument.CurrentVersion` (2), titre non vide, listes présentes.
+- **Document** : titre non vide, nature (`Kind` : `Drawing` ou `Dependencies`) définie, listes présentes.
+- **Diagramme de dépendances** : aucune dépendance circulaire. Le message cite le cycle : « Le diagramme de
+  dépendances contient une dépendance circulaire : A → B → A. » Un lien fléché ou sans flèche fait dépendre sa
+  source de sa cible ; un lien à double flèche est une dépendance mutuelle. Un dessin peut contenir des cycles.
 - **Formes** :
   - identifiant non vide et unique ;
   - titre et texte (`Body`) présents ;
@@ -61,44 +66,25 @@ La validation est **stricte** : un fichier qui viole une règle est refusé en e
 - **Groupes** : `GroupId` non vide, au moins deux membres.
 - **Liens** :
   - identifiant unique ;
-  - source et cibles existantes ;
-  - cibles sans doublon ;
+  - source et cible existantes ;
   - décalages par paires (X et Y tous deux présents ou tous deux absents, et finis) ;
   - libellé décalé d’au plus 48 px le long du lien et 24 px perpendiculairement ;
-  - `ManhattanBendCount` ∈ {1, 2}.
+  - `ManhattanBendCount` ∈ {1, 2} ;
+  - points de passage (`Waypoints`, liste éventuellement vide) aux coordonnées finies et ≥ 0. Ils sont calculés
+    par une mise en page ; un lien Manhattan qui en a les suit au lieu de ses angles.
 
 L’enregistrement valide aussi le document avant d’écrire. Un état invalide ne peut donc jamais être écrit sur le
 disque.
 
-### Migrations
+### Un seul format
 
-Une migration (`IDiagramFormatMigration`) transforme le JSON brut (`JsonObject`) **avant** la désérialisation, puis
-indique si elle a changé quelque chose. Elle s’enregistre avec `TryAddEnumerable`.
+Il n’existe qu’**un** format de diagramme : pas de numéro de version, pas de conversion d’anciens fichiers. Un
+fichier écrit par une version antérieure d’ArchiViewer (avec `"Version"`, `AdditionalTargetIds` ou un remplissage
+`Transparent`) est refusé ; il faut le réécrire au format actuel.
 
-Il en existe trois aujourd’hui :
-
-- **`TransparentFillingMigration`** : l’ancien remplissage `Transparent` (ou `0`) devient un remplissage `Solid`
-  avec la couleur de fond `Transparent`.
-- **`MultiTargetEdgeMigration`** : les liens multi-cibles (`AdditionalTargetIds`) ont été retirés, car ils ne
-  respectaient pas les règles de l’optimiseur.
-  - Un ancien lien multi-cibles devient un lien simple par cible, inséré juste après l’original.
-  - Le style et le libellé sont conservés, et recopiés sur chaque lien.
-  - Les réglages manuels du tracé et la position du libellé sont réinitialisés.
-  - Les nouveaux identifiants sont déduits de l’ancien lien et de la cible : rouvrir le même fichier redonne les
-    mêmes.
-- **`FormatVersion2Migration`** : la version 2 ajoute la forme `Note` (`Body`, `ShowBodySeparator`). Un fichier de
-  version 1 n’en contient pas : seul son numéro de version passe à 2. Il est réécrit en version 2 au prochain
-  enregistrement, et une version antérieure d’ArchiViewer ne peut plus le lire.
-
-**Faire évoluer le format** :
-
-- **Ajout compatible** (nouvelle propriété avec valeur par défaut) : aucune migration n’est nécessaire.
-- **Changement incompatible** :
-  1. incrémenter `CurrentVersion` ;
-  2. écrire une migration qui convertit l’ancienne version et met à jour `Version` ;
-  3. ajouter un test de lecture d’un fichier ancien.
-
-  Un fichier d’une version **plus récente** reste refusé : ArchiViewer ne lit jamais un format qu’il ne connaît pas.
+**Faire évoluer le format** : modifier les classes du domaine, le validateur et les fichiers de démonstration, puis
+adapter les tests. Si un jour la compatibilité devient nécessaire, un fichier sans `Version` sera la première
+version du format.
 
 ### Écriture atomique (`ArchiViewer.Storage`)
 
@@ -145,6 +131,23 @@ par `with`) :
 | `TabPlacement` | `Top` | Barre d’onglets : `Top`, `Left`, `Right` |
 | `OpenDocumentPaths` | `[]` | Onglets associés à un fichier, rouverts au démarrage |
 | `LastDocumentPath` | `null` | Dernier document actif |
+| `RecentItems` | `[]` | Fichiers récents de la page d’accueil (`RecentItem`) |
+| `LastAnalyzerId` | `null` | Dernier langage d’analyse choisi |
+| `OptimizeAfterAnalysis` | `true` | Optimiser le résultat d’une analyse |
+| `AnalysisOptions` | `{}` | Options d’analyse par langage : identifiant → (clé d’option → valeur) |
+
+### Fichiers récents (`RecentItem`, `RecentItems`)
+
+- **Entrée** : `Kind` (`Diagram` ou `Analysis`), `Path` (fichier ou source analysée), et pour une analyse
+  `AnalyzerId`, `Options` et `SnapshotId`.
+- **Identité** : même genre, même langage et même chemin complet, casse ignorée. Repousser une entrée existante la
+  remonte en tête.
+- **Limite** : `RecentItems.MaximumCount` = 10. `Push` renvoie aussi les entrées évincées : la coquille supprime
+  l’état des analyses qui ne sont plus référencées.
+- **État d’une analyse** : le diagramme tel qu’à la dernière fermeture, au format JSON ordinaire, dans
+  `Analyses\{SnapshotId:N}.json` à côté de `settings.json` (`IAnalysisSnapshotStore`). Un état absent ou invalide
+  est ignoré : l’analyse est relancée.
+- **Au démarrage**, rouvrir les onglets ne change pas l’ordre des récents.
 
 `JsonUserSettingsStore` :
 

@@ -1,0 +1,63 @@
+<Window x:Class="ArchiViewer.UI.Views.CodeAnalysis.AnalysisWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:analysis="clr-namespace:ArchiViewer.Presentation.CodeAnalysis;assembly=ArchiViewer.Presentation"
+        Title="Analyser du code" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource ThemeWindowBrush}">
+    <!-- Dialogue d’analyse (lié à AnalysisDialogViewModel) : les options sont décrites par le langage choisi. -->
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type analysis:ToggleOptionViewModel}">
+            <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}" Margin="0,0,0,8"/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type analysis:ChoiceOptionViewModel}">
+            <StackPanel Margin="0,0,0,10">
+                <TextBlock Text="{Binding Label}" Margin="0,0,0,4"/>
+                <ItemsControl ItemsSource="{Binding Choices}" Focusable="False" Margin="12,0,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type analysis:ChoiceItemViewModel}">
+                            <RadioButton Content="{Binding Label}" IsChecked="{Binding IsSelected}" Margin="0,0,0,4"
+                                         GroupName="{Binding DataContext.Option.Key, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="Analyser du code" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <TextBlock Text="Le diagramme des dépendances s’ouvre dans un onglet ; il se modifie comme tout autre diagramme."
+                       Foreground="{DynamicResource ThemeSecondaryTextBrush}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+
+            <StackPanel Visibility="{Binding HasSeveralAnalyzers, Converter={StaticResource Visibility}}">
+                <TextBlock Text="Langage" Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
+                <ComboBox Padding="8,6" ItemsSource="{Binding Analyzers}" DisplayMemberPath="Name"
+                          SelectedItem="{Binding Analyzer}" Margin="0,0,0,14"/>
+            </StackPanel>
+
+            <TextBlock Text="Source" Style="{StaticResource SectionHeader}" Margin="0,0,0,6"/>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Parcourir…" Command="{Binding BrowseCommand}" Margin="8,0,0,0" MinWidth="96"/>
+                <TextBox x:Name="SourceBox" Text="{Binding SourcePath, UpdateSourceTrigger=PropertyChanged}" Padding="6,5"
+                         AutomationProperties.Name="Source"/>
+            </DockPanel>
+            <TextBlock Text="{Binding SourceHint}" FontSize="11" Margin="2,4,0,16"
+                       Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
+
+            <TextBlock Text="{Binding OptionsTitle}" Style="{StaticResource SectionHeader}" Margin="0,0,0,8"/>
+            <ItemsControl ItemsSource="{Binding Options}" Focusable="False" Margin="0,0,0,8"/>
+
+            <TextBlock Text="Commun" Style="{StaticResource SectionHeader}" Margin="0,0,0,8"/>
+            <CheckBox Content="Optimiser la disposition après l’analyse" IsChecked="{Binding OptimizeAfterAnalysis}"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+            <Button Content="Annuler" IsCancel="True" MinWidth="90" Margin="0,0,10,0"/>
+            <Button Content="Analyser" IsDefault="True" MinWidth="100" Click="Analyze_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

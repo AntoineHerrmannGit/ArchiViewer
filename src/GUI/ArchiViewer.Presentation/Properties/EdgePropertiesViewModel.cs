@@ -79,7 +79,12 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
     public EdgeDirection Direction
     {
         get => _direction;
-        set => Edit(ref _direction, value, direction => Apply(() => _diagram.Editor.SetEdgeDirection(_edgeId, direction)));
+        set => Edit(ref _direction, value, direction =>
+        {
+            if (_diagram.TrySetEdgeDirection(_edgeId, direction))
+                _diagram.AfterEdit();
+            Refresh();
+        });
     }
 
     public EdgeRouting Routing
@@ -129,10 +134,16 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
         if (_diagram.GetSelectedEdge() is not { } edge)
             return;
 
-        if (!_diagram.Editor.SetEdgeEndpoints(edge.Id, SourceId, TargetId))
+        var candidate = edge.Clone();
+        candidate.SourceId = SourceId;
+        candidate.TargetId = TargetId;
+        var cycle = SourceId == TargetId ? null : _diagram.Editor.FindCycleWith(candidate);
+        if (cycle is not null || !_diagram.Editor.SetEdgeEndpoints(edge.Id, SourceId, TargetId))
         {
             Refresh();
-            _diagram.Status.Message = "Un lien doit relier deux formes distinctes";
+            _diagram.Status.Message = cycle is not null
+                ? DiagramViewModel.CycleRefusedMessage(cycle)
+                : "Un lien doit relier deux formes distinctes";
             return;
         }
         _diagram.AfterEdit();

@@ -67,7 +67,17 @@ avec **Fichier › Ouvrir…**.
 
 ## Optimiser le diagramme
 
-**Optimiser le diagramme** réorganise les formes comme un système physique :
+**Optimiser le diagramme** propose deux moteurs ; celui qui convient à la nature du diagramme (dessin ou
+dépendances) est marqué « conseillé ».
+
+L’**arbre de dépendances**, conseillé pour l’analyse d’une solution, range les projets par étages :
+- ceux sans dépendance en bas ;
+- chaque projet juste au-dessus de sa dépendance la plus haute.
+
+Il réduit les croisements et trace les liens entre les étages, sans chevauchement ni lien sous une forme. Il refuse
+un diagramme qui contient une dépendance circulaire.
+
+La **disposition physique** réorganise les formes comme un système physique :
 
 - les liens rapprochent les formes reliées ;
 - les formes trop proches se repoussent ;

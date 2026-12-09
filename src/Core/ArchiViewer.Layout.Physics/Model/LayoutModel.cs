@@ -1,6 +1,7 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Geometry.Shapes;
 using ArchiViewer.Layout.Physics.Clustering;
 
 namespace ArchiViewer.Layout.Physics.Model;
@@ -293,16 +294,3 @@ internal sealed class LayoutModel
         return (owner, offsetX, offsetY);
     }
 }
-
-/// <summary>
-/// Un lien : sa copie (tracé réinitialisé), l’indice de sa source et celui de sa cible, et la taille du cadre
-/// de son libellé (null s’il n’en a pas).
-/// </summary>
-internal sealed record LayoutLink(DiagramEdge Edge, int Source, int Target, Size2D? LabelSize = null)
-{
-    /// <summary>Source puis cible (sans doublon).</summary>
-    public IEnumerable<int> Ends => Source == Target ? [Source] : [Source, Target];
-}
-
-/// <summary>Copie des positions et des ancrages, pour essayer un mouvement puis revenir en arrière.</summary>
-internal sealed record LayoutSnapshot(double[] CenterX, double[] CenterY, double[] AnchorX, double[] AnchorY);

@@ -209,37 +209,17 @@ public sealed partial class DiagramViewModel
         if (sourceId == node.Id)
             return;
 
+        var candidate = new DiagramEdge { SourceId = sourceId, TargetId = node.Id, Direction = NewEdgeDirection };
+        if (Editor.FindCycleWith(candidate) is { } cycle)
+        {
+            CancelConnection();
+            Status.Message = CycleRefusedMessage(cycle);
+            return;
+        }
+
         Editor.AddEdge(sourceId, node.Id, NewEdgeDirection, NewEdgeRouting);
         AfterEdit();
         CancelConnection();
         Status.Message = "Lien créé";
-    }
-
-    private enum GestureKind
-    {
-        None,
-        MoveNodes,
-        Marquee,
-        MoveLabel,
-        MoveEditHandle
-    }
-
-    /// <summary>Geste en cours ; ses points de départ suivent les décalages du canevas.</summary>
-    private readonly record struct Gesture(
-        GestureKind Kind,
-        Point2D Start,
-        IReadOnlyDictionary<Guid, Point2D>? NodeStarts = null,
-        Guid EdgeId = default,
-        double StartAlong = 0,
-        double StartPerpendicular = 0,
-        bool Moved = false)
-    {
-        public Gesture Translate(Vector2D shift) => Kind == GestureKind.None
-            ? this
-            : this with
-            {
-                Start = Start + shift,
-                NodeStarts = NodeStarts?.ToDictionary(pair => pair.Key, pair => pair.Value + shift)
-            };
     }
 }

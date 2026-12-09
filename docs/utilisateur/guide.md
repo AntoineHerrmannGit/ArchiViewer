@@ -1,8 +1,8 @@
 # Guide d’utilisation
 
 ArchiViewer sert à dessiner des diagrammes : des formes reliées par des liens, éventuellement regroupées et
-annotées de textes. Chaque diagramme est un fichier JSON. Plusieurs diagrammes peuvent être ouverts à la fois,
-chacun dans son onglet.
+annotées de textes. Il sait aussi **construire le diagramme des dépendances d’une solution .NET**. Chaque diagramme
+est un fichier JSON. Plusieurs diagrammes peuvent être ouverts à la fois, chacun dans son onglet.
 
 ![ArchiViewer](../images/archiviewer-diagramme.png)
 
@@ -20,6 +20,49 @@ chacun dans son onglet.
 - **Panneau des propriétés** (à droite) : réglages de l’élément sélectionné (forme, lien ou groupe).
 - **Barre d’onglets** : un onglet par diagramme ouvert.
 - **Barre d’état** (en bas) : titre du diagramme et dernier message (enregistrement, résultat d’une optimisation…).
+  Quand une analyse a rencontré des problèmes, un lien (« 2 avertissements ») suit le message et les détaille.
+
+## Page d’accueil
+
+Un nouvel onglet s’ouvre sur la page d’accueil ; la boîte à outils et les propriétés y sont masquées.
+
+- **Dessiner** : affiche un canevas vierge.
+- **Analyser du code** : ouvre le dialogue d’analyse (voir plus bas).
+- **Récents** : les 10 derniers éléments utilisés (diagrammes ouverts ou enregistrés, analyses), du plus récent au
+  plus ancien. Un clic rouvre l’élément ; **clic droit › Supprimer de la liste** le retire de la liste sans toucher au
+  fichier. Un fichier devenu introuvable est signalé, et ArchiViewer propose de le retirer.
+
+Ajouter une forme depuis le menu ou un raccourci quitte aussi la page d’accueil.
+
+## Analyser du code
+
+**Fichier › Analyser du code…** ou la tuile **Analyser du code** ouvre un dialogue unique :
+
+- **Source** : la solution (`.sln` ou `.slnx`), saisie ou choisie avec **Parcourir…**. La dernière source analysée
+  est proposée.
+- **Options .NET** :
+  - paquets NuGet (tous, sans `System.*` ni `Microsoft.*`, aucun) ;
+  - projets de tests ; projets référencés hors de la solution ;
+  - frameworks cibles sous le nom des projets ;
+  - grouper les projets par **dossier de solution** : les projets rangés dans un même dossier virtuel de la
+    solution (au moins deux) forment un groupe ;
+  - colorier les projets par **dossier de solution** : une couleur par dossier de premier niveau, de plus en plus
+    soutenue dans ses sous-dossiers (5 niveaux) ; un projet à la racine reste bleu ;
+  - nombre maximal de formes par rangée (4, 6, 8 ou 12) avant de passer à la rangée suivante.
+- **Optimiser la disposition après l’analyse** : lance l’optimiseur sur le résultat (annulable par Ctrl+Z).
+
+Dans le diagramme, chaque projet est une forme qui liste ses paquets NuGet sous son nom ; les liens, en tracé
+Manhattan, vont d’un projet vers ceux dont il dépend.
+
+Les choix sont mémorisés. L’analyse tourne en arrière-plan, comme l’optimisation ; **Annuler** la stoppe. Le
+diagramme s’ouvre dans l’onglet de la page d’accueil, ou dans un nouvel onglet si l’onglet actif contient déjà un
+diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s’exporte.
+
+- **Reprendre une analyse** : fermer l’onglet (ou quitter l’application) mémorise son état, retouches comprises.
+  La rouvrir depuis les récents reprend cet état sans relire la solution. Si l’état a été perdu, l’analyse est
+  relancée avec les mêmes options.
+- **Analyser de nouveau** une source déjà ouverte demande s’il faut remplacer son diagramme.
+- **Enregistrer** une analyse en fait un fichier JSON ordinaire ; l’analyse reste dans les récents.
 
 ## Formes et textes
 
@@ -77,7 +120,7 @@ Ajustements possibles :
 
 | Action | Comment |
 |---|---|
-| Nouveau diagramme dans un nouvel onglet | **Ctrl+N** ou **Fichier › Nouveau** |
+| Nouvel onglet sur la page d’accueil | **Ctrl+N** ou **Fichier › Nouveau** |
 | Ouvrir un fichier | **Fichier › Ouvrir…** |
 | Changer d’onglet | clic, **Ctrl+Tab**, **Ctrl+Maj+Tab** |
 | Fermer un onglet | **×** de l’onglet, clic molette, **Ctrl+F4**, **Fichier › Fermer** |
@@ -88,13 +131,37 @@ Comportements à connaître :
 - **Fichier déjà ouvert** : ouvrir un fichier déjà ouvert active simplement son onglet.
 - **Onglet vierge** : ouvrir un fichier depuis un onglet « vierge » (nouveau, jamais modifié) remplace cet onglet.
 - **Modifications non enregistrées** : un astérisque (`Titre*`) les signale. Fermer un tel onglet demande confirmation.
-- **Toujours un onglet** : il reste au moins un onglet ouvert. Fermer le dernier ouvre un diagramme vierge.
+- **Toujours un onglet** : il reste au moins un onglet ouvert. Fermer le dernier rouvre la page d’accueil.
 - **Placement de la barre** : en haut de la vue, ou sur une barre verticale à gauche ou à droite, comme dans Visual Studio.
-- **Au redémarrage** : les onglets associés à un fichier sont rouverts.
+- **Au redémarrage** : les onglets associés à un fichier sont rouverts. Les analyses restent accessibles depuis les
+  récents.
+
+## Nature du diagramme
+
+Quand rien n’est sélectionné, le panneau des propriétés montre la **nature du diagramme** :
+
+- **Dessin** : formes et liens libres, boucles comprises ;
+- **Dépendances** : chaque lien va d’un projet vers un projet dont il dépend. Aucune dépendance circulaire n’est
+  admise. Un lien qui en fermerait une est refusé, que ce soit à sa création ou en changeant son sens ou ses
+  extrémités. La barre d’état cite alors la boucle, par exemple « Lien refusé : il créerait une dépendance
+  circulaire (A → B → C → A) ».
+
+Une analyse de solution produit un diagramme de dépendances. Passer un dessin en dépendances est refusé s’il
+contient une boucle. Un fichier de dépendances qui contient une boucle est refusé à l’ouverture.
 
 ## Optimiser le diagramme
 
-Le bouton **Optimiser le diagramme** réorganise les formes automatiquement. Il cherche, dans cet ordre de priorité :
+Le bouton **Optimiser le diagramme** propose deux moteurs dans un menu. Celui qui convient à la nature du diagramme
+est marqué « (conseillé) » :
+
+- **Disposition physique**, conseillée pour un dessin (ci-dessous) ;
+- **Arbre de dépendances**, conseillé pour un diagramme de dépendances (voir plus bas).
+
+L’optimisation après une analyse utilise le moteur conseillé.
+
+### Disposition physique
+
+Elle réorganise les formes automatiquement. Elle cherche, dans cet ordre de priorité :
 
 1. **Aucune forme qui en chevauche une autre**, et aucun libellé de lien posé sur une forme (ou caché par elle).
 2. **Aucun lien qui passe sous une forme.**
@@ -130,12 +197,33 @@ Ce qu’il faut savoir :
 - **Annulation en cours de calcul** : le bouton **Annuler** de l’animation arrête le calcul sans rien modifier.
   Fermer l’onglet arrête aussi le calcul.
 - **Un seul Ctrl+Z** : l’optimisation compte pour une seule action ; **Ctrl+Z** l’annule entièrement.
-- **Tracés manuels** : les ajustements manuels des tracés (points de spline, angles Manhattan) sont réinitialisés.
+- **Tracés manuels** : les ajustements manuels des tracés (points de spline, angles Manhattan, points de passage)
+  sont réinitialisés.
 - **En arrière-plan** : le calcul dure environ une seconde pour une trentaine de formes, et l’application reste
   utilisable pendant ce temps.
   - Le diagramme concerné est **grisé et verrouillé** : ni modification, ni annulation, ni suppression.
   - Une animation nommée « Optimisation du diagramme… » s’affiche au centre, avec un bouton **Annuler**.
   - L’onglet affiche le symbole ⟳.
+
+### Arbre de dépendances
+
+Il range les projets par **étages** :
+
+- en bas, les projets qui ne dépendent de rien ;
+- chaque projet juste au-dessus de la plus haute de ses dépendances ;
+- en haut, les projets dont personne ne dépend.
+
+Deux projets qui dépendent l’un de l’autre, même indirectement, ne sont jamais au même étage. Dans chaque étage,
+l’ordre des projets réduit au mieux les croisements. Les formes ne se chevauchent pas.
+
+Chaque lien part du bas de son projet et arrive en haut de sa dépendance, à angles droits, en passant entre les
+étages. Aucun lien ne passe sur ou sous une forme. Ces tracés suivent des **points de passage** :
+
+- déplacer les deux formes d’un lien les déplace ;
+- déplacer une seule des deux garde le tracé : un coude de plus rejoint la forme déplacée ;
+- changer le tracé du lien les efface aussi.
+
+Un diagramme qui contient une dépendance circulaire est refusé par ce moteur, avec la boucle citée.
   - Les menus, les autres onglets et les nouveaux diagrammes restent utilisables.
 - **Déterministe** : le même diagramme donne toujours le même résultat.
 
@@ -150,7 +238,7 @@ Ce qu’il faut savoir :
 
 | Commande | Effet |
 |---|---|
-| **Enregistrer** (**Ctrl+S**) | Enregistre dans le fichier d’origine. Pour un nouveau diagramme, demande un emplacement. |
+| **Enregistrer** (**Ctrl+S**) | Enregistre dans le fichier d’origine. Pour un nouveau diagramme, demande un emplacement. Indisponible sur la page d’accueil, comme les exports. |
 | **Exporter en JSON…** | Écrit une copie JSON (même format que l’enregistrement). |
 | **Exporter en DOT…** | Format Graphviz (`dot -Tsvg fichier.dot`). |
 | **Exporter en PNG…** | Image du diagramme entier, éléments hors écran compris. |
@@ -175,13 +263,14 @@ Le menu **Paramètres** permet de choisir :
 - l’affichage de la grille ;
 - la position des onglets.
 
-Ces choix sont enregistrés dans `%AppData%\ArchiViewer\settings.json`.
+Ces choix sont enregistrés dans `%AppData%\ArchiViewer\settings.json`, avec les fichiers récents et les options
+d’analyse. L’état des analyses récentes est conservé dans `%AppData%\ArchiViewer\Analyses\`.
 
 ## Raccourcis
 
 | Raccourci | Action |
 |---|---|
-| Ctrl+N | Nouveau diagramme (nouvel onglet) |
+| Ctrl+N | Nouvel onglet (page d’accueil) |
 | Ctrl+S | Enregistrer le diagramme actif |
 | Ctrl+F4 | Fermer l’onglet actif |
 | Ctrl+Tab / Ctrl+Maj+Tab | Onglet suivant / précédent |

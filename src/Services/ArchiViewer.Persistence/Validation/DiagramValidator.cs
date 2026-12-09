@@ -6,20 +6,22 @@ namespace ArchiViewer.Persistence.Validation;
 /// <summary>
 /// Validation stricte du format : identifiants uniques, énumérations définies, nombres finis,
 /// coordonnées positives, paires de décalages cohérentes, groupes d’au moins deux formes,
-/// liens entre formes existantes, décalages de libellé bornés.
+/// liens entre formes existantes, décalages de libellé bornés, points de passage positifs. Un diagramme de
+/// dépendances ne contient aucune dépendance circulaire.
 /// </summary>
 public sealed class DiagramValidator : IDiagramValidator
 {
     public const string InvalidDocumentMessage =
-        "Le fichier ne contient pas un diagramme ArchiViewer valide ou utilise une version non prise en charge.";
+        "Le fichier ne contient pas un diagramme ArchiViewer valide.";
     public const string InvalidNodeMessage = "Le diagramme contient une forme invalide.";
     public const string InvalidGroupMessage = "Le diagramme contient un groupe invalide.";
     public const string InvalidEdgeMessage = "Le diagramme contient un lien invalide.";
+    public const string DependencyCycleMessage = "Le diagramme de dépendances contient une dépendance circulaire : {0}.";
 
     public void Validate(DiagramDocument document)
     {
-        if (document is null || document.Version != DiagramDocument.CurrentVersion ||
-            string.IsNullOrWhiteSpace(document.Title) || document.Nodes is null || document.Edges is null)
+        if (document is null || string.IsNullOrWhiteSpace(document.Title) || !Enum.IsDefined(document.Kind) ||
+            document.Nodes is null || document.Edges is null)
         {
             throw new InvalidDataException(InvalidDocumentMessage);
         }
@@ -45,6 +47,9 @@ public sealed class DiagramValidator : IDiagramValidator
             if (edge is null || edge.Id == Guid.Empty || !edgeIds.Add(edge.Id) || !IsValidEdge(edge, nodeIds))
                 throw new InvalidDataException(InvalidEdgeMessage);
         }
+
+        if (document.Kind == DiagramKind.Dependencies && DependencyGraph.FindCycle(document) is { } cycle)
+            throw new InvalidDataException(string.Format(DependencyCycleMessage, cycle.Description));
     }
 
     private static bool IsValidNode(DiagramNode node) =>
@@ -77,7 +82,9 @@ public sealed class DiagramValidator : IDiagramValidator
         Math.Abs(edge.LabelOffsetAlong) <= DiagramEdge.MaximumLabelAlongOffset &&
         double.IsFinite(edge.LabelOffsetPerpendicular) &&
         Math.Abs(edge.LabelOffsetPerpendicular) <= DiagramEdge.MaximumLabelPerpendicularOffset &&
-        edge.ManhattanBendCount is 1 or 2;
+        edge.ManhattanBendCount is 1 or 2 &&
+        edge.Waypoints is not null &&
+        edge.Waypoints.All(point => double.IsFinite(point.X) && double.IsFinite(point.Y) && point.X >= 0 && point.Y >= 0);
 
     private static bool IsValidLayerOrder(int layerOrder) => layerOrder >= 0 && layerOrder <= int.MaxValue / 2;
 

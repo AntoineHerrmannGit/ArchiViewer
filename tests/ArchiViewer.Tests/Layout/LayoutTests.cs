@@ -2,18 +2,12 @@ using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Layout;
 using Microsoft.Extensions.DependencyInjection;
+using ArchiViewer.Tests.Support;
 
 namespace ArchiViewer.Tests.Layout;
 
 public sealed class LayoutTests
 {
-    private sealed class FakeEngine(string id) : ILayoutEngine
-    {
-        public string Id => id;
-        public string DisplayName => id;
-        public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default) =>
-            new(document.Nodes.ToDictionary(node => node.Id, _ => new Point2D(0, 0)));
-    }
 
     [Fact]
     public void Catalogue_VideParDefaut()
@@ -26,9 +20,9 @@ public sealed class LayoutTests
     [Fact]
     public void Catalogue_LePremierMoteurEnregistreEstLeMoteurParDefaut()
     {
-        var catalog = new LayoutEngineCatalog([new FakeEngine("a"), new FakeEngine("b")]);
+        var catalog = new LayoutEngineCatalog([new FakeLayoutEngine("a"), new FakeLayoutEngine("b")]);
         Assert.Equal("a", catalog.Default?.Id);
-        Assert.Throws<ArgumentException>(() => new LayoutEngineCatalog([new FakeEngine("a"), new FakeEngine("A")]));
+        Assert.Throws<ArgumentException>(() => new LayoutEngineCatalog([new FakeLayoutEngine("a"), new FakeLayoutEngine("A")]));
     }
 
     [Fact]

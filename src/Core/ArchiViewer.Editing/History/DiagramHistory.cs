@@ -96,6 +96,8 @@ public sealed class DiagramHistory
                 node.X += offsetX;
                 node.Y += offsetY;
             }
+            foreach (var edge in snapshot.Edges)
+                edge.Waypoints = edge.Waypoints.Select(point => new DiagramPoint(point.X + offsetX, point.Y + offsetY)).ToList();
         }
     }
 

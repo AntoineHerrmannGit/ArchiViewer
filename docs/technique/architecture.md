@@ -2,7 +2,7 @@
 
 ## Vue d’ensemble
 
-La solution `AchiViewer.slnx` (le nom du fichier est historique) regroupe ses projets en quatre familles. Chaque
+La solution `AchiViewer.slnx` (le nom du fichier est historique) regroupe ses projets en cinq familles. Chaque
 projet a une responsabilité unique. Les dépendances vont toujours **vers le bas** du schéma ci-dessous.
 
 ```
@@ -23,20 +23,27 @@ Domain                       ▼        ▼
                         ArchiViewer.Domain (aucune dépendance)
 ```
 
+La famille **Analysis** produit des `DiagramDocument` à partir d’une source extérieure (une solution .NET). Le
+contrat commun (`ArchiViewer.Analysis`) ne dépend que de Domain ; Presentation l’utilise sans connaître aucun
+langage. Chaque langage est un projet à part, enregistré par l’application.
+
 | Projet | Famille | Rôle | Dépend de |
 |---|---|---|---|
 | `ArchiViewer.Domain` | Domain | Modèle de données : `DiagramDocument`, `DiagramNode`, `DiagramEdge`, couleurs et styles, contrat `IDiagramSerializer` | — |
 | `ArchiViewer.Geometry` | Core | Primitives 2D, contours des formes, tracés des liens (droit, Manhattan, spline), Bézier | Domain |
 | `ArchiViewer.Editing` | Core | `DiagramEditor` : toutes les modifications, l’historique, l’index, les plans, la mesure du texte | Domain, Geometry |
 | `ArchiViewer.Layout` | Core | Contrat des moteurs de mise en page (`ILayoutEngine`, `LayoutResult`, `LayoutReport`) et catalogue | Domain, Geometry |
-| `ArchiViewer.Layout.Physics` | Core | Moteur physique d’« Optimiser le diagramme » | Layout, Geometry |
+| `ArchiViewer.Layout.Physics` | Core | Moteur physique d’« Optimiser le diagramme », conseillé pour les dessins | Layout, Geometry |
+| `ArchiViewer.Layout.Layered` | Core | Moteur « Arbre de dépendances », conseillé pour les diagrammes de dépendances | Layout, Geometry |
+| `ArchiViewer.Analysis` | Analysis | Contrat des langages d’analyse (`ICodeAnalyzer`, options, catalogue) | Domain |
+| `ArchiViewer.Analysis.DotNet` | Analysis | Analyse d’une solution .NET (`.sln`, `.slnx`, projets) et diagramme de ses dépendances ; voir [Analyse des solutions](analyse-solutions.md) | Analysis |
 | `ArchiViewer.Storage` | Services | Écriture atomique de fichiers (`IFileStorage`) | — |
-| `ArchiViewer.Persistence` | Services | JSON (sérialisation, validation, migrations), exports JSON et DOT, `IDiagramFileService` | Domain, Storage |
+| `ArchiViewer.Persistence` | Services | JSON (sérialisation stricte, validation), exports JSON et DOT, `IDiagramFileService` | Domain, Storage |
 | `ArchiViewer.Settings` | Services | Paramètres utilisateur (`UserSettings`, `IUserSettingsStore`) | Storage |
-| `ArchiViewer.Presentation` | GUI | ViewModels MVVM **sans référence à WPF** : coquille, onglets, diagramme, propriétés, boîte à outils | Editing, Layout, Persistence, Settings |
+| `ArchiViewer.Presentation` | GUI | ViewModels MVVM **sans référence à WPF** : coquille, page d’accueil, analyse, onglets, diagramme, propriétés, boîte à outils | Editing, Layout, Persistence, Settings, Analysis |
 | `ArchiViewer.UI.Controls` | GUI | Briques WPF réutilisables : thèmes, convertisseurs, palette, rendu des remplissages | Domain |
 | `ArchiViewer.UI.Views` | GUI | Vues XAML et code-behind de vue | Presentation, UI.Controls |
-| `ArchiViewer.App` | GUI | Point d’entrée : composition des services, fenêtre principale, implémentations WPF des services d’interface | UI.Views, Storage, Layout.Physics |
+| `ArchiViewer.App` | GUI | Point d’entrée : composition des services, fenêtre principale, implémentations WPF des services d’interface | UI.Views, Storage, Layout.Physics, Analysis.DotNet |
 | `ArchiViewer.Tests` | Tests | Tests xUnit de tous les projets non visuels | tout sauf App et UI |
 
 ### Pourquoi cette séparation
@@ -68,7 +75,9 @@ fois, et un test peut remplacer un service en l’enregistrant d’abord.
 // App.xaml.cs — composition de l’application
 services.AddArchiViewerStorage();
 services.AddArchiViewerPresentation();        // Editing, Layout, Persistence, Settings…
-services.AddArchiViewerPhysicsLayout();       // moteur « physique » ajouté au catalogue
+services.AddArchiViewerPhysicsLayout();       // moteur « physique » ajouté au catalogue (moteur par défaut)
+services.AddArchiViewerLayeredLayout();       // moteur « arbre de dépendances »
+services.AddArchiViewerDotNetAnalysis();      // langage d’analyse .NET ajouté au catalogue
 services.AddSingleton<INodeTextMeasurer, WpfTextMeasurer>();
 services.AddSingleton<IDialogService, WpfDialogService>();
 // … autres implémentations WPF
@@ -89,11 +98,12 @@ Durées de vie à retenir :
 |---|---|
 | `IEdgeRouter` | `IEdgeRouterCatalog` |
 | `IDiagramExporter` | `IDiagramExporterCatalog` |
-| `IDiagramFormatMigration` | — |
-| `ILayoutEngine` | `ILayoutEngineCatalog` (via `AddLayoutEngine<T>()`) |
+| `ILayoutEngine` | `ILayoutEngineCatalog` (via `AddLayoutEngine<T>()`) ; `RecommendedFor(kind)` choisit le moteur conseillé (`IsRecommendedFor`) |
+| `ICodeAnalyzer` | `ICodeAnalyzerCatalog` (via `AddCodeAnalyzer<T>()`) |
+| `IStartAction` | tuiles de la page d’accueil (`StartPageViewModel`, triées par `Order`) |
 
-Ajouter un format d’export, un tracé de lien ou un moteur de mise en page revient à écrire une classe et à
-l’enregistrer. Aucune autre classe n’est modifiée.
+Ajouter un format d’export, un tracé de lien, un moteur de mise en page, un langage d’analyse ou une tuile
+d’accueil revient à écrire une classe et à l’enregistrer. Aucune autre classe n’est modifiée.
 
 ## MVVM
 

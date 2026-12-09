@@ -6,6 +6,9 @@ public interface IDialogService
     /// <summary>Chemin choisi, ou null si l’utilisateur annule.</summary>
     string? ShowOpenFile(string filter, string? title = null);
 
+    /// <summary>Dossier choisi, ou null si l’utilisateur annule.</summary>
+    string? ShowOpenFolder(string title);
+
     /// <summary>Chemin choisi, ou null si l’utilisateur annule.</summary>
     string? ShowSaveFile(string filter, string defaultExtension, string? suggestedFileName = null);
 
@@ -21,4 +24,7 @@ public interface IDialogService
 
     /// <summary>Affiche la fenêtre des paramètres ; vrai si l’utilisateur a enregistré.</summary>
     bool ShowSettings(Settings.SettingsViewModel settings);
+
+    /// <summary>Affiche le dialogue d’analyse du code ; vrai si l’utilisateur a lancé l’analyse.</summary>
+    bool ShowAnalysis(CodeAnalysis.AnalysisDialogViewModel analysis);
 }

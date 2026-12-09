@@ -4,16 +4,6 @@ using ArchiViewer.Layout.Physics.Simulation;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
-/// <summary>Transformation d’un bloc autour de son centre.</summary>
-internal enum BlockTransform
-{
-    MirrorHorizontally,
-    MirrorVertically,
-    RotateQuarter,
-    RotateHalf,
-    RotateThreeQuarters
-}
-
 /// <summary>
 /// Déplacements de blocs : un groupe ou une famille (matrice d’adjacence) est retourné, tourné ou échangé
 /// avec un autre bloc, d’un seul coup. Pièce par pièce, ces mouvements passeraient par des dispositions où

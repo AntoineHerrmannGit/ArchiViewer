@@ -1,0 +1,122 @@
+using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Geometry.Edges;
+using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Layout.Layered.Evaluation;
+using ArchiViewer.Layout.Layered.Model;
+using ArchiViewer.Layout.Layered.Ordering;
+using ArchiViewer.Layout.Layered.Placement;
+using ArchiViewer.Layout.Layered.Ranking;
+using ArchiViewer.Layout.Layered.Routing;
+
+namespace ArchiViewer.Layout.Layered;
+
+/// <summary>
+/// « Arbre de dépendances » : moteur conseillé pour les diagrammes de dépendances (solutions .NET, C++…). Les projets
+/// sont rangés par étages : en bas ceux qui ne dépendent de rien, chaque projet juste au-dessus de sa dépendance la
+/// plus haute, en haut ceux dont personne ne dépend. L’ordre de chaque étage réduit les croisements, les formes ne se
+/// chevauchent pas, et chaque lien suit un tracé orthogonal calculé, entre les étages, sans passer sous une forme.
+/// Un diagramme qui contient une dépendance circulaire est refusé.
+/// </summary>
+public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLayoutOptions options) : ILayoutEngine
+{
+    public const string EngineId = "arbre";
+
+    /// <summary>Message de refus ; {0} décrit la dépendance circulaire (« A → B → A »).</summary>
+    public const string CycleMessage = "le diagramme contient une dépendance circulaire ({0})";
+
+    public string Id => EngineId;
+
+    public string DisplayName => "Arbre de dépendances";
+
+    public bool IsRecommendedFor(DiagramKind kind) => kind == DiagramKind.Dependencies;
+
+    public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (DependencyGraph.FindCycle(document) is { } cycle)
+            throw new LayoutException(string.Format(CycleMessage, cycle.Description));
+
+        var graph = LayeredGraph.Build(document, FloorAssignment.Compute(document));
+        var nodes = document.Nodes.ToDictionary(node => node.Id);
+        var initialX = graph.Vertices
+            .Select(vertex => vertex.NodeId is { } id ? nodes[id].X + nodes[id].Width / 2 : double.MaxValue)
+            .ToArray();
+        var reduction = new CrossingReduction(graph, options);
+
+        // Chaque ordre candidat est disposé et tracé ; le tracé final qui croise le moins l’emporte (à égalité, le
+        // premier, donc le moins croisé entre étages).
+        (Dictionary<Guid, Point2D> Positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>> Routes, DiagramDocument Arranged, QualityMeasure Quality)? best = null;
+        foreach (var order in reduction.Candidates(initialX, cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            reduction.Use(order);
+            var (positions, routes) = Place(graph);
+            var arranged = Arrange(document, positions, routes);
+            var quality = LayoutQuality.Measure(arranged, edgeShapes);
+            if (best is null || IsBetter(quality, best.Value.Quality))
+                best = (positions, routes, arranged, quality);
+        }
+
+        var before = LayoutQuality.Measure(document, edgeShapes);
+        var (bestPositions, bestRoutes, bestArranged, after) = best!.Value;
+        var report = new LayoutReport(
+            !SameLayout(document, bestArranged),
+            before.Crossings, after.Crossings, after.Overlaps, after.EdgesThroughShapes,
+            before.Overlaps, before.EdgesThroughShapes);
+        return new LayoutResult(bestPositions, report, bestRoutes);
+    }
+
+    /// <summary>Positions des formes et tracés des liens pour l’ordre actuel des étages.</summary>
+    private (Dictionary<Guid, Point2D> Positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>> Routes) Place(LayeredGraph graph)
+    {
+        var centers = HorizontalPlacement.Compute(graph, options);
+        var router = new ChannelRouter(graph, centers, options);
+        var routes = router.Route();
+
+        var positions = new Dictionary<Guid, Point2D>();
+        for (var index = 0; index < graph.Vertices.Count; index++)
+        {
+            var vertex = graph.Vertices[index];
+            if (vertex.NodeId is { } id)
+                positions[id] = new Point2D(centers[index] - vertex.Width / 2, router.RankTops[vertex.Rank]);
+        }
+        return (positions, routes);
+    }
+
+    private static bool IsBetter(QualityMeasure candidate, QualityMeasure current) =>
+        (candidate.Overlaps + candidate.EdgesThroughShapes, candidate.Crossings)
+            .CompareTo((current.Overlaps + current.EdgesThroughShapes, current.Crossings)) < 0;
+
+    /// <summary>Copie du document avec la disposition calculée, telle que l’éditeur l’appliquera.</summary>
+    internal static DiagramDocument Arrange(
+        DiagramDocument document, IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>> routes)
+    {
+        var copy = document.Clone();
+        foreach (var node in copy.Nodes)
+        {
+            if (positions.TryGetValue(node.Id, out var position))
+                (node.X, node.Y) = (position.X, position.Y);
+        }
+        foreach (var edge in copy.Edges)
+        {
+            edge.ClearRouteOffsets();
+            if (routes.TryGetValue(edge.Id, out var route) && route.Count > 0)
+            {
+                edge.Routing = EdgeRouting.Manhattan;
+                edge.ManhattanBendCount = 1;
+                edge.Waypoints = route.Select(point => new DiagramPoint(point.X, point.Y)).ToList();
+            }
+        }
+        return copy;
+    }
+
+    private static bool SameLayout(DiagramDocument first, DiagramDocument second) =>
+        first.Nodes.Zip(second.Nodes).All(pair => Close(pair.First.X, pair.Second.X) && Close(pair.First.Y, pair.Second.Y)) &&
+        first.Edges.Zip(second.Edges).All(pair =>
+            pair.First.Routing == pair.Second.Routing &&
+            pair.First.Waypoints.Count == pair.Second.Waypoints.Count &&
+            pair.First.Waypoints.Zip(pair.Second.Waypoints).All(points =>
+                Close(points.First.X, points.Second.X) && Close(points.First.Y, points.Second.Y)));
+
+    private static bool Close(double first, double second) => Math.Abs(first - second) < 0.5;
+}

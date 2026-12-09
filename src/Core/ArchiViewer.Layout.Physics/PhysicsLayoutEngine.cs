@@ -176,9 +176,6 @@ public sealed class PhysicsLayoutEngine(
         model.Restore(best);
     }
 
-    /// <summary>Un départ : ses réglages et sa disposition initiale.</summary>
-    internal sealed record StartPlan(PhysicsLayoutOptions Options, StartKind Kind);
-
     /// <summary>
     /// Vrai si la disposition trouvée corrige des fautes prioritaires (chevauchements, liens sous une forme),
     /// ou, à fautes égales, réduit le coût pondéré d’au moins <see cref="PhysicsLayoutOptions.MinimumImprovement"/>.

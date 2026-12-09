@@ -10,8 +10,7 @@ public static class DiagramDocumentComparer
         if (ReferenceEquals(first, second))
             return true;
 
-        return first.Version == second.Version &&
-               first.Title == second.Title &&
+        return first.Title == second.Title && first.Kind == second.Kind &&
                first.Nodes.Count == second.Nodes.Count &&
                first.Edges.Count == second.Edges.Count &&
                first.Nodes.Zip(second.Nodes).All(pair => AreEqual(pair.First, pair.Second)) &&
@@ -45,5 +44,6 @@ public static class DiagramDocumentComparer
         first.SplinePointOffsetX == second.SplinePointOffsetX && first.SplinePointOffsetY == second.SplinePointOffsetY &&
         first.ManhattanBendCount == second.ManhattanBendCount &&
         first.ManhattanPointOffsetX == second.ManhattanPointOffsetX &&
-        first.ManhattanPointOffsetY == second.ManhattanPointOffsetY;
+        first.ManhattanPointOffsetY == second.ManhattanPointOffsetY &&
+        first.Waypoints.SequenceEqual(second.Waypoints);
 }

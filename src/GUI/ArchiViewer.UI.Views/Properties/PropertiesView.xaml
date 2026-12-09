@@ -27,6 +27,16 @@
                            Foreground="{DynamicResource ThemeSecondaryTextBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
                            Visibility="{Binding IsEmpty, Converter={StaticResource Visibility}}"/>
 
+                <!-- Diagramme (rien n’est sélectionné) -->
+                <StackPanel DataContext="{Binding Diagram}" Margin="0,16,0,12"
+                            Visibility="{Binding IsVisible, Converter={StaticResource Visibility}}">
+                    <TextBlock Text="NATURE DU DIAGRAMME" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Padding="7" ItemsSource="{Binding KindOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                              SelectedValue="{Binding Kind}" AutomationProperties.Name="Nature du diagramme"/>
+                    <TextBlock Text="Un diagramme de dépendances n’admet aucune dépendance circulaire ; l’optimiseur conseillé le range en arbre."
+                               Foreground="{DynamicResource ThemeSecondaryTextBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                </StackPanel>
+
                 <!-- Plan -->
                 <StackPanel DataContext="{Binding Layer}" Margin="0,0,0,12"
                             Visibility="{Binding IsVisible, Converter={StaticResource Visibility}}">

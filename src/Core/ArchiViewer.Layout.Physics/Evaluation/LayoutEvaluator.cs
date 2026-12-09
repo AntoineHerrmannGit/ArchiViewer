@@ -2,37 +2,10 @@ using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Paths;
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Geometry.Shapes;
 using ArchiViewer.Layout.Physics.Model;
 
 namespace ArchiViewer.Layout.Physics.Evaluation;
-
-/// <summary>
-/// Note d’une disposition. Deux fautes sont éliminées en priorité (comparaison dans cet ordre) :
-/// les chevauchements (deux formes, ou un libellé de lien et une forme), puis les liens qui passent sous une forme. À égalité, c’est le coût pondéré
-/// qui départage : croisements, espacement, groupes, familles et éloignement de la position de départ.
-/// </summary>
-internal readonly record struct LayoutScore(
-    int Overlaps,
-    int EdgesThroughShapes,
-    int Crossings,
-    double Weighted) : IComparable<LayoutScore>
-{
-    /// <summary>Écart de coût pondéré en dessous duquel deux dispositions sont jugées équivalentes.</summary>
-    public const double Tolerance = 1e-6;
-
-    public int CompareTo(LayoutScore other)
-    {
-        if (Overlaps != other.Overlaps)
-            return Overlaps.CompareTo(other.Overlaps);
-        if (EdgesThroughShapes != other.EdgesThroughShapes)
-            return EdgesThroughShapes.CompareTo(other.EdgesThroughShapes);
-        if (Math.Abs(Weighted - other.Weighted) <= Tolerance)
-            return 0;
-        return Weighted.CompareTo(other.Weighted);
-    }
-
-    public bool IsBetterThan(LayoutScore other) => CompareTo(other) < 0;
-}
 
 /// <summary>
 /// Évaluation exacte d’une disposition, avec le vrai tracé des liens (<see cref="IEdgeShapeBuilder"/>, comme à l’écran),
@@ -41,7 +14,7 @@ internal readonly record struct LayoutScore(
 internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeShapes, PhysicsLayoutOptions options)
 {
     /// <summary>Points calculés le long d’une courbe de Bézier pour la remplacer par une ligne brisée.</summary>
-    public const int CurveSamples = 12;
+    public const int CurveSamples = PathFlattening.CurveSamples;
 
     /// <summary>Réduction des formes (pixels) pour ne pas compter un lien qui frôle un bord.</summary>
     public const double ShapeInset = 2;
@@ -102,7 +75,7 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
                 result[index] = [];
                 continue;
             }
-            result[index] = Flatten(shape.Figure);
+            result[index] = PathFlattening.Flatten(shape.Figure);
             if (link.LabelSize is { } size)
             {
                 labels[index] = new Rect2D(
@@ -141,41 +114,6 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
             }
         }
         return found;
-    }
-
-    private static List<Point2D> Flatten(PathFigure2D figure)
-    {
-        var points = new List<Point2D> { figure.Start };
-        var current = figure.Start;
-        foreach (var segment in figure.Segments)
-        {
-            switch (segment)
-            {
-                case CubicBezierSegment2D cubic:
-                    for (var sample = 1; sample <= CurveSamples; sample++)
-                    {
-                        var (position, _) = BezierMath.GetCubicPointAndTangent(
-                            current, cubic.Control1, cubic.Control2, cubic.End, (double)sample / CurveSamples);
-                        points.Add(position);
-                    }
-                    break;
-                case QuadraticBezierSegment2D quadratic:
-                    for (var sample = 1; sample <= CurveSamples; sample++)
-                    {
-                        var t = (double)sample / CurveSamples;
-                        var inverse = 1 - t;
-                        points.Add(new Point2D(
-                            inverse * inverse * current.X + 2 * inverse * t * quadratic.Control.X + t * t * quadratic.End.X,
-                            inverse * inverse * current.Y + 2 * inverse * t * quadratic.Control.Y + t * t * quadratic.End.Y));
-                    }
-                    break;
-                default:
-                    points.Add(segment.End);
-                    break;
-            }
-            current = segment.End;
-        }
-        return points;
     }
 
     /// <summary>Chevauchements (paires de formes qui se recouvrent) et pixels manquants sous la marge.</summary>
@@ -393,6 +331,3 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         return bounds;
     }
 }
-
-/// <summary>Tracés des liens (lignes brisées) et cadres de leurs libellés, dans l’ordre de <see cref="LayoutModel.Links"/>.</summary>
-internal sealed record LinkRoutes(List<Point2D>[] Polylines, Rect2D?[] Labels);

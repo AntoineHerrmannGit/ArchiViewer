@@ -5,7 +5,6 @@ using ArchiViewer.Presentation;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Presentation.Properties;
-using ArchiViewer.Presentation.Settings;
 using ArchiViewer.Presentation.Shell;
 using ArchiViewer.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -61,97 +60,4 @@ public sealed class PresentationFixture : IDisposable
         _services.Dispose();
         Directory.Dispose();
     }
-}
-
-public sealed class FakeDialogService : IDialogService
-{
-    public Queue<string?> OpenResults { get; } = new();
-    public Queue<string?> SaveResults { get; } = new();
-    public bool ConfirmResult { get; set; } = true;
-    public List<string> Confirmations { get; } = [];
-    public List<string> Errors { get; } = [];
-    public List<string> Warnings { get; } = [];
-    public List<(string Filter, string Extension, string? Name)> SaveRequests { get; } = [];
-    public Func<SettingsViewModel, bool>? SettingsHandler { get; set; }
-
-    public string? ShowOpenFile(string filter, string? title = null) => OpenResults.Count > 0 ? OpenResults.Dequeue() : null;
-
-    public string? ShowSaveFile(string filter, string defaultExtension, string? suggestedFileName = null)
-    {
-        SaveRequests.Add((filter, defaultExtension, suggestedFileName));
-        return SaveResults.Count > 0 ? SaveResults.Dequeue() : null;
-    }
-
-    public bool Confirm(string message, string caption)
-    {
-        Confirmations.Add(message);
-        return ConfirmResult;
-    }
-
-    /// <summary>Réponse à « Oui / Non / Annuler » (null = Annuler).</summary>
-    public bool? YesNoCancelResult { get; set; }
-    public List<string> YesNoCancelQuestions { get; } = [];
-
-    public bool? AskYesNoCancel(string message, string caption)
-    {
-        YesNoCancelQuestions.Add(message);
-        return YesNoCancelResult;
-    }
-
-    public void ShowError(string message, string caption) => Errors.Add(message);
-
-    public void ShowWarning(string message, string caption) => Warnings.Add(message);
-
-    public bool ShowSettings(SettingsViewModel settings) => SettingsHandler?.Invoke(settings) ?? false;
-}
-
-public sealed class FakeTimerFactory : IUiTimerFactory
-{
-    public List<FakeTimer> Timers { get; } = [];
-
-    public IUiTimer Create(TimeSpan interval)
-    {
-        var timer = new FakeTimer(interval);
-        Timers.Add(timer);
-        return timer;
-    }
-}
-
-public sealed class FakeTimer(TimeSpan interval) : IUiTimer
-{
-    public TimeSpan Interval { get; } = interval;
-    public bool IsRunning { get; private set; }
-
-    public event EventHandler? Tick;
-
-    public void Restart() => IsRunning = true;
-
-    public void Stop() => IsRunning = false;
-
-    /// <summary>Simule l’écoulement du délai.</summary>
-    public void Fire()
-    {
-        if (IsRunning)
-            Tick?.Invoke(this, EventArgs.Empty);
-    }
-}
-
-public sealed class FakeImageLoader : IImageLoader
-{
-    public byte[] Data { get; set; } = [1, 2, 3];
-    public Exception? Failure { get; set; }
-
-    public byte[] Load(string path) => Failure is { } failure ? throw failure : Data;
-}
-
-public sealed class FakeThemeService : IThemeService
-{
-    public List<AppTheme> Applied { get; } = [];
-
-    public void Apply(AppTheme theme) => Applied.Add(theme);
-}
-
-public sealed class FakeFontCatalog : IFontCatalog
-{
-    public IReadOnlyList<string> FontFamilies { get; } = ["Arial", "Consolas", "Segoe UI"];
 }
