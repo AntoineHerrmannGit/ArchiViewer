@@ -124,6 +124,23 @@ par `with`) :
 | `TabPlacement` | `Top` | Barre d’onglets : `Top`, `Left`, `Right` |
 | `OpenDocumentPaths` | `[]` | Onglets associés à un fichier, rouverts au démarrage |
 | `LastDocumentPath` | `null` | Dernier document actif |
+| `RecentItems` | `[]` | Fichiers récents de la page d’accueil (`RecentItem`) |
+| `LastAnalyzerId` | `null` | Dernier langage d’analyse choisi |
+| `OptimizeAfterAnalysis` | `true` | Optimiser le résultat d’une analyse |
+| `AnalysisOptions` | `{}` | Options d’analyse par langage : identifiant → (clé d’option → valeur) |
+
+### Fichiers récents (`RecentItem`, `RecentItems`)
+
+- **Entrée** : `Kind` (`Diagram` ou `Analysis`), `Path` (fichier ou source analysée), et pour une analyse
+  `AnalyzerId`, `Options` et `SnapshotId`.
+- **Identité** : même genre, même langage et même chemin complet, casse ignorée. Repousser une entrée existante la
+  remonte en tête.
+- **Limite** : `RecentItems.MaximumCount` = 10. `Push` renvoie aussi les entrées évincées : la coquille supprime
+  l’état des analyses qui ne sont plus référencées.
+- **État d’une analyse** : le diagramme tel qu’à la dernière fermeture, au format JSON ordinaire, dans
+  `Analyses\{SnapshotId:N}.json` à côté de `settings.json` (`IAnalysisSnapshotStore`). Un état absent ou invalide
+  est ignoré : l’analyse est relancée.
+- **Au démarrage**, rouvrir les onglets ne change pas l’ordre des récents.
 
 `JsonUserSettingsStore` :
 
