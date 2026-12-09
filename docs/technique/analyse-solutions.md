@@ -5,24 +5,50 @@ Le module `ArchiViewer.Analysis.DotNet` lit une solution .NET (`.sln` ou `.slnx`
 `DiagramDocument` ordinaire : il se modifie, s’optimise, s’enregistre et s’exporte comme un diagramme dessiné à la
 main.
 
-Le module ne dépend que de `ArchiViewer.Domain`. Il n’est pas encore branché dans l’interface.
+Le module dépend de `ArchiViewer.Domain` et du contrat commun `ArchiViewer.Analysis`.
 
-## Utilisation
+## Contrat commun des langages (`ArchiViewer.Analysis`)
+
+Chaque langage est un `ICodeAnalyzer`, enregistré par `services.AddCodeAnalyzer<T>()` (`TryAddEnumerable`). Le
+catalogue `ICodeAnalyzerCatalog` les liste. L’interface n’a aucune connaissance d’un langage particulier.
+
+| Membre | Rôle |
+|---|---|
+| `Id`, `Name` | identifiant stable (mémorisé dans les paramètres) et nom affiché (« .NET ») |
+| `SourceKind`, `FilePatterns`, `SourceDescription` | fichier (extensions ou noms exacts) ou dossier ; filtre du dialogue |
+| `Options` | descripteurs `ToggleOption` (case à cocher) et `ChoiceOption` (boutons radio), rendus génériquement |
+| `Analyze(source, AnalysisOptionValues, ct)` | **synchrone**, vérifie l’annulation ; renvoie `AnalysisResult` (diagramme, bilan, avertissements) |
+
+Ajouter un langage (C++, Python…) : un projet `ArchiViewer.Analysis.Xxx` avec son `ICodeAnalyzer`, son extension
+`AddArchiViewerXxxAnalysis()`, et son appel dans `App.xaml.cs`. Le dialogue affiche alors un choix de langage.
 
 ```csharp
 services.AddArchiViewerDotNetAnalysis();
 
-var generator = provider.GetRequiredService<ISolutionDiagramGenerator>();
-var result = generator.Generate(@"C:\Depot\MaSolution.slnx",
-    new DependencyDiagramOptions { ExcludedPackagePrefixes = ["System.", "Microsoft."] },
-    cancellation);
-
-DiagramDocument diagram = result.Document;            // diagramme prêt à ouvrir
-IReadOnlyList<AnalysisWarning> warnings = result.Solution.Warnings;
+var analyzer = provider.GetRequiredService<ICodeAnalyzerCatalog>().Find(DotNetSolutionAnalyzer.AnalyzerId)!;
+var result = analyzer.Analyze(@"C:\Depot\MaSolution.slnx", AnalysisOptionValues.Empty, cancellation);
+// result.Document : diagramme prêt à ouvrir ; result.Summary : « 15 projets, 3 paquets »
 ```
 
-`Generate` est **synchrone** et vérifie l’annulation entre deux projets. Il est fait pour
-`DiagramViewModel.RunExclusiveAsync`, qui le lancera en arrière-plan.
+Options de l’analyse .NET : `paquets` (`tous`, `sans-systeme` par défaut, `aucun`), `tests` et `externes` (vrai par
+défaut).
+
+## Intégration dans l’interface
+
+- **Entrées** : tuile « Analyser du code » de la page d’accueil (`AnalyzeStartAction`, point d’extension
+  `IStartAction`) et menu **Fichier › Analyser du code…** (`MainWindowViewModel.AnalyzeCodeCommand`).
+- **Dialogue** : `AnalysisDialogViewModel` (vue `AnalysisWindow`). Il reprend le dernier langage, la dernière source
+  et les options mémorisées, change de langage si la source saisie appartient à un autre, et valide la source
+  (`TryAccept`, messages exacts testés).
+- **Exécution** (`MainWindowViewModel.Analysis.cs`) : `RunExclusiveAsync` sur l’onglet cible (onglet vierge actif,
+  sinon nouvel onglet), puis optimisation facultative. Le résultat est marqué enregistré (pas d’astérisque),
+  l’optimisation reste annulable.
+- **Origine** : `DocumentViewModel.Analysis` (`AnalysisOrigin` : langage, source, options, `SnapshotId`). Le titre
+  de l’onglet est le nom de la source. Enregistrer le diagramme retire l’origine.
+- **Avertissements** : la barre d’état les annonce (`StatusBarViewModel.Show(message, détails, libellé)`) ; le lien
+  ouvre leur liste (30 au plus).
+- **Reprise** : à la fermeture de l’onglet et à la sortie, l’état est écrit par `IAnalysisSnapshotStore` ; voir
+  [Fichiers et paramètres](fichiers-parametres.md).
 
 ## Chaîne de traitement
 
@@ -103,6 +129,9 @@ le diagramme, marqué « (introuvable) ». Seul un fichier de solution illisible
 | `MaximumNodesPerRow` | 8 | largeur maximale d’une rangée |
 
 ## Tests
+
+`tests/ArchiViewer.Tests/Presentation/` : `CodeAnalysisTests` (parcours complet avec un faux langage
+`FakeCodeAnalyzer`, et une vraie solution), `AnalysisDialogTests`, `StartPageTests`.
 
 `tests/ArchiViewer.Tests/Analysis/` : lecteurs de solution et de projet sur des fichiers écrits dans un dossier
 temporaire (`SolutionWorkspace`), analyse et diagramme de la solution ArchiViewer elle-même (aucun avertissement,

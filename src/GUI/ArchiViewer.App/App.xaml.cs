@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using ArchiViewer.Analysis.DotNet;
 using ArchiViewer.App.Services;
 using ArchiViewer.Editing.Text;
 using ArchiViewer.Geometry.Edges;
@@ -85,6 +86,7 @@ public static class AppServiceCollectionExtensions
         services.AddArchiViewerStorage();
         services.AddArchiViewerPresentation();
         services.AddArchiViewerPhysicsLayout();
+        services.AddArchiViewerDotNetAnalysis();
         services.AddSingleton<INodeTextMeasurer, WpfTextMeasurer>();
         services.Replace(ServiceDescriptor.Singleton<IEdgeLabelMeasurer, WpfEdgeLabelMeasurer>());
         services.AddSingleton<IDialogService, WpfDialogService>();

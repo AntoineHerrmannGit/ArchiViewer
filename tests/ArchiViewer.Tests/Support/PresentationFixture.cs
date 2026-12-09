@@ -2,6 +2,7 @@ using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Editing.Text;
 using ArchiViewer.Layout;
 using ArchiViewer.Presentation;
+using ArchiViewer.Presentation.CodeAnalysis;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Presentation.Properties;
@@ -73,8 +74,26 @@ public sealed class FakeDialogService : IDialogService
     public List<string> Warnings { get; } = [];
     public List<(string Filter, string Extension, string? Name)> SaveRequests { get; } = [];
     public Func<SettingsViewModel, bool>? SettingsHandler { get; set; }
+    public Queue<string?> OpenFolderResults { get; } = new();
 
-    public string? ShowOpenFile(string filter, string? title = null) => OpenResults.Count > 0 ? OpenResults.Dequeue() : null;
+    /// <summary>Réponse au dialogue d’analyse : remplit le ViewModel, renvoie vrai pour « Analyser ».</summary>
+    public Func<AnalysisDialogViewModel, bool>? AnalysisHandler { get; set; }
+    public List<AnalysisDialogViewModel> AnalysisDialogs { get; } = [];
+    public List<string> OpenFileFilters { get; } = [];
+
+    public string? ShowOpenFile(string filter, string? title = null)
+    {
+        OpenFileFilters.Add(filter);
+        return OpenResults.Count > 0 ? OpenResults.Dequeue() : null;
+    }
+
+    public string? ShowOpenFolder(string title) => OpenFolderResults.Count > 0 ? OpenFolderResults.Dequeue() : null;
+
+    public bool ShowAnalysis(AnalysisDialogViewModel analysis)
+    {
+        AnalysisDialogs.Add(analysis);
+        return AnalysisHandler?.Invoke(analysis) ?? false;
+    }
 
     public string? ShowSaveFile(string filter, string defaultExtension, string? suggestedFileName = null)
     {

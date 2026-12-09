@@ -1,8 +1,8 @@
 # Guide d’utilisation
 
 ArchiViewer sert à dessiner des diagrammes : des formes reliées par des liens, éventuellement regroupées et
-annotées de textes. Chaque diagramme est un fichier JSON. Plusieurs diagrammes peuvent être ouverts à la fois,
-chacun dans son onglet.
+annotées de textes. Il sait aussi **construire le diagramme des dépendances d’une solution .NET**. Chaque diagramme
+est un fichier JSON. Plusieurs diagrammes peuvent être ouverts à la fois, chacun dans son onglet.
 
 ![ArchiViewer](../images/archiviewer-diagramme.png)
 
@@ -20,6 +20,39 @@ chacun dans son onglet.
 - **Panneau des propriétés** (à droite) : réglages de l’élément sélectionné (forme, lien ou groupe).
 - **Barre d’onglets** : un onglet par diagramme ouvert.
 - **Barre d’état** (en bas) : titre du diagramme et dernier message (enregistrement, résultat d’une optimisation…).
+  Quand une analyse a rencontré des problèmes, un lien (« 2 avertissements ») suit le message et les détaille.
+
+## Page d’accueil
+
+Un nouvel onglet s’ouvre sur la page d’accueil ; la boîte à outils et les propriétés y sont masquées.
+
+- **Dessiner** : affiche un canevas vierge.
+- **Analyser du code** : ouvre le dialogue d’analyse (voir plus bas).
+- **Récents** : les 10 derniers éléments utilisés (diagrammes ouverts ou enregistrés, analyses), du plus récent au
+  plus ancien. Un clic rouvre l’élément ; **clic droit › Supprimer de la liste** le retire de la liste sans toucher au
+  fichier. Un fichier devenu introuvable est signalé, et ArchiViewer propose de le retirer.
+
+Ajouter une forme depuis le menu ou un raccourci quitte aussi la page d’accueil.
+
+## Analyser du code
+
+**Fichier › Analyser du code…** ou la tuile **Analyser du code** ouvre un dialogue unique :
+
+- **Source** : la solution (`.sln` ou `.slnx`), saisie ou choisie avec **Parcourir…**. La dernière source analysée
+  est proposée.
+- **Options .NET** : paquets NuGet (tous, sans `System.*` ni `Microsoft.*`, aucun), projets de tests, projets
+  référencés hors de la solution.
+- **Optimiser la disposition après l’analyse** : lance l’optimiseur sur le résultat (annulable par Ctrl+Z).
+
+Les choix sont mémorisés. L’analyse tourne en arrière-plan, comme l’optimisation ; **Annuler** la stoppe. Le
+diagramme s’ouvre dans l’onglet de la page d’accueil, ou dans un nouvel onglet si l’onglet actif contient déjà un
+diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s’exporte.
+
+- **Reprendre une analyse** : fermer l’onglet (ou quitter l’application) mémorise son état, retouches comprises.
+  La rouvrir depuis les récents reprend cet état sans relire la solution. Si l’état a été perdu, l’analyse est
+  relancée avec les mêmes options.
+- **Analyser de nouveau** une source déjà ouverte demande s’il faut remplacer son diagramme.
+- **Enregistrer** une analyse en fait un fichier JSON ordinaire ; l’analyse reste dans les récents.
 
 ## Formes et textes
 
@@ -77,7 +110,7 @@ Ajustements possibles :
 
 | Action | Comment |
 |---|---|
-| Nouveau diagramme dans un nouvel onglet | **Ctrl+N** ou **Fichier › Nouveau** |
+| Nouvel onglet sur la page d’accueil | **Ctrl+N** ou **Fichier › Nouveau** |
 | Ouvrir un fichier | **Fichier › Ouvrir…** |
 | Changer d’onglet | clic, **Ctrl+Tab**, **Ctrl+Maj+Tab** |
 | Fermer un onglet | **×** de l’onglet, clic molette, **Ctrl+F4**, **Fichier › Fermer** |
@@ -88,9 +121,10 @@ Comportements à connaître :
 - **Fichier déjà ouvert** : ouvrir un fichier déjà ouvert active simplement son onglet.
 - **Onglet vierge** : ouvrir un fichier depuis un onglet « vierge » (nouveau, jamais modifié) remplace cet onglet.
 - **Modifications non enregistrées** : un astérisque (`Titre*`) les signale. Fermer un tel onglet demande confirmation.
-- **Toujours un onglet** : il reste au moins un onglet ouvert. Fermer le dernier ouvre un diagramme vierge.
+- **Toujours un onglet** : il reste au moins un onglet ouvert. Fermer le dernier rouvre la page d’accueil.
 - **Placement de la barre** : en haut de la vue, ou sur une barre verticale à gauche ou à droite, comme dans Visual Studio.
-- **Au redémarrage** : les onglets associés à un fichier sont rouverts.
+- **Au redémarrage** : les onglets associés à un fichier sont rouverts. Les analyses restent accessibles depuis les
+  récents.
 
 ## Optimiser le diagramme
 
@@ -150,7 +184,7 @@ Ce qu’il faut savoir :
 
 | Commande | Effet |
 |---|---|
-| **Enregistrer** (**Ctrl+S**) | Enregistre dans le fichier d’origine. Pour un nouveau diagramme, demande un emplacement. |
+| **Enregistrer** (**Ctrl+S**) | Enregistre dans le fichier d’origine. Pour un nouveau diagramme, demande un emplacement. Indisponible sur la page d’accueil, comme les exports. |
 | **Exporter en JSON…** | Écrit une copie JSON (même format que l’enregistrement). |
 | **Exporter en DOT…** | Format Graphviz (`dot -Tsvg fichier.dot`). |
 | **Exporter en PNG…** | Image du diagramme entier, éléments hors écran compris. |
@@ -175,13 +209,14 @@ Le menu **Paramètres** permet de choisir :
 - l’affichage de la grille ;
 - la position des onglets.
 
-Ces choix sont enregistrés dans `%AppData%\ArchiViewer\settings.json`.
+Ces choix sont enregistrés dans `%AppData%\ArchiViewer\settings.json`, avec les fichiers récents et les options
+d’analyse. L’état des analyses récentes est conservé dans `%AppData%\ArchiViewer\Analyses\`.
 
 ## Raccourcis
 
 | Raccourci | Action |
 |---|---|
-| Ctrl+N | Nouveau diagramme (nouvel onglet) |
+| Ctrl+N | Nouvel onglet (page d’accueil) |
 | Ctrl+S | Enregistrer le diagramme actif |
 | Ctrl+F4 | Fermer l’onglet actif |
 | Ctrl+Tab / Ctrl+Maj+Tab | Onglet suivant / précédent |

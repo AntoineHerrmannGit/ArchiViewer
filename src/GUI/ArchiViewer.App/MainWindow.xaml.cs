@@ -19,12 +19,55 @@ public partial class MainWindow : Window
         DataContext = shell;
         foreach (var item in shell.ExportItems)
             FileMenu.Items.Add(new MenuItem { Header = item.Header, Command = item.Command });
+        shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.IsStartPageActive))
+                UpdateSidePanels();
+        };
+        UpdateSidePanels();
+    }
+
+    private (GridLength Toolbox, GridLength Properties)? _panelWidths;
+
+    /// <summary>
+    /// La page d’accueil occupe toute la largeur : la boîte à outils et les propriétés, sans objet, sont masquées,
+    /// puis retrouvent leur largeur (même réglée à la souris) quand l’onglet affiche un diagramme.
+    /// </summary>
+    private void UpdateSidePanels()
+    {
+        var hide = _shell.IsStartPageActive;
+        if (hide == _panelWidths.HasValue)
+            return;
+
+        var visibility = hide ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var element in new UIElement[] { ToolboxPanel, ToolboxSplitter, PropertiesSplitter, PropertiesPanel })
+            element.Visibility = visibility;
+
+        if (hide)
+        {
+            _panelWidths = (ToolboxColumn.Width, PropertiesColumn.Width);
+            foreach (var column in new[] { ToolboxColumn, ToolboxSplitterColumn, PropertiesSplitterColumn, PropertiesColumn })
+            {
+                column.MinWidth = 0;
+                column.Width = new GridLength(0);
+            }
+        }
+        else if (_panelWidths is { } widths)
+        {
+            ToolboxColumn.Width = widths.Toolbox;
+            ToolboxColumn.MinWidth = 155;
+            ToolboxSplitterColumn.Width = new GridLength(6);
+            PropertiesSplitterColumn.Width = new GridLength(6);
+            PropertiesColumn.Width = widths.Properties;
+            PropertiesColumn.MinWidth = 220;
+            _panelWidths = null;
+        }
     }
 
     /// <summary>
     /// Ctrl+Z annule, Ctrl+Y ou Ctrl+Maj+Z rétablit, Suppr efface la sélection hors des champs de saisie ;
     /// Ctrl+Tab et Ctrl+Maj+Tab changent d’onglet, Ctrl+F4 ferme l’onglet actif ;
-    /// Ctrl+N ouvre un nouveau diagramme dans un nouvel onglet, Ctrl+S enregistre le diagramme de l’onglet actif
+    /// Ctrl+N ouvre un nouvel onglet sur la page d’accueil, Ctrl+S enregistre le diagramme de l’onglet actif
     /// (dans son fichier, ou après le choix d’un fichier s’il n’a jamais été enregistré).
     /// </summary>
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -62,7 +105,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (e.Key != Key.Delete || Keyboard.FocusedElement is TextBoxBase or ComboBox || _shell.Diagram.Selection.IsEmpty || _shell.Diagram.IsBusy)
+        if (e.Key != Key.Delete || Keyboard.FocusedElement is TextBoxBase or ComboBox || _shell.Diagram.Selection.IsEmpty ||
+            _shell.Diagram.IsBusy || _shell.IsStartPageActive)
             return;
 
         _shell.Diagram.DeleteSelection();

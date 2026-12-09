@@ -2,7 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:settings="clr-namespace:ArchiViewer.Settings;assembly=ArchiViewer.Settings"
-             xmlns:diagram="clr-namespace:ArchiViewer.UI.Views.Diagram">
+             xmlns:diagram="clr-namespace:ArchiViewer.UI.Views.Diagram"
+             xmlns:start="clr-namespace:ArchiViewer.UI.Views.Start"
+             xmlns:local="clr-namespace:ArchiViewer.UI.Views.Documents">
     <!-- Onglets des documents (en haut, à gauche ou à droite) et canevas de l’onglet actif. -->
     <DockPanel LastChildFill="True">
         <Border CornerRadius="14">
@@ -145,7 +147,13 @@
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Grid Visibility="{Binding IsActive, Converter={StaticResource Visibility}}">
-                        <diagram:DiagramSurface DataContext="{Binding Diagram}" IsEnabled="{Binding IsEditable}"/>
+                        <Grid Visibility="{Binding ShowsStartPage, Converter={StaticResource Visibility}, ConverterParameter=Inverse}">
+                            <diagram:DiagramSurface DataContext="{Binding Diagram}" IsEnabled="{Binding IsEditable}"/>
+                        </Grid>
+                        <!-- Page d’accueil d’un onglet neuf, partagée par les onglets. -->
+                        <Grid Visibility="{Binding ShowsStartPage, Converter={StaticResource Visibility}}">
+                            <start:StartPageView DataContext="{Binding DataContext.StartPage, RelativeSource={RelativeSource AncestorType={x:Type local:DocumentHostView}}}"/>
+                        </Grid>
                         <!-- Traitement en arrière-plan : diagramme grisé et immuable, animation nommée, bouton Annuler. -->
                         <Border Background="{DynamicResource ThemeCanvasSurfaceBrush}" Opacity="0.94" CornerRadius="14"
                                 Visibility="{Binding Diagram.IsBusy, Converter={StaticResource Visibility}}">

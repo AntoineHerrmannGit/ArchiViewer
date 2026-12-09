@@ -23,8 +23,9 @@ Domain                       ▼        ▼
                         ArchiViewer.Domain (aucune dépendance)
 ```
 
-La famille **Analysis** (`ArchiViewer.Analysis.DotNet`) ne dépend que de Domain : elle produit des
-`DiagramDocument` à partir d’une source extérieure (une solution .NET) et n’est pas encore utilisée par l’interface.
+La famille **Analysis** produit des `DiagramDocument` à partir d’une source extérieure (une solution .NET). Le
+contrat commun (`ArchiViewer.Analysis`) ne dépend que de Domain ; Presentation l’utilise sans connaître aucun
+langage. Chaque langage est un projet à part, enregistré par l’application.
 
 | Projet | Famille | Rôle | Dépend de |
 |---|---|---|---|
@@ -33,14 +34,15 @@ La famille **Analysis** (`ArchiViewer.Analysis.DotNet`) ne dépend que de Domain
 | `ArchiViewer.Editing` | Core | `DiagramEditor` : toutes les modifications, l’historique, l’index, les plans, la mesure du texte | Domain, Geometry |
 | `ArchiViewer.Layout` | Core | Contrat des moteurs de mise en page (`ILayoutEngine`, `LayoutResult`, `LayoutReport`) et catalogue | Domain, Geometry |
 | `ArchiViewer.Layout.Physics` | Core | Moteur physique d’« Optimiser le diagramme » | Layout, Geometry |
-| `ArchiViewer.Analysis.DotNet` | Analysis | Analyse d’une solution .NET (`.sln`, `.slnx`, projets) et diagramme de ses dépendances ; voir [Analyse des solutions](analyse-solutions.md) | Domain |
+| `ArchiViewer.Analysis` | Analysis | Contrat des langages d’analyse (`ICodeAnalyzer`, options, catalogue) | Domain |
+| `ArchiViewer.Analysis.DotNet` | Analysis | Analyse d’une solution .NET (`.sln`, `.slnx`, projets) et diagramme de ses dépendances ; voir [Analyse des solutions](analyse-solutions.md) | Analysis |
 | `ArchiViewer.Storage` | Services | Écriture atomique de fichiers (`IFileStorage`) | — |
 | `ArchiViewer.Persistence` | Services | JSON (sérialisation stricte, validation), exports JSON et DOT, `IDiagramFileService` | Domain, Storage |
 | `ArchiViewer.Settings` | Services | Paramètres utilisateur (`UserSettings`, `IUserSettingsStore`) | Storage |
-| `ArchiViewer.Presentation` | GUI | ViewModels MVVM **sans référence à WPF** : coquille, onglets, diagramme, propriétés, boîte à outils | Editing, Layout, Persistence, Settings |
+| `ArchiViewer.Presentation` | GUI | ViewModels MVVM **sans référence à WPF** : coquille, page d’accueil, analyse, onglets, diagramme, propriétés, boîte à outils | Editing, Layout, Persistence, Settings, Analysis |
 | `ArchiViewer.UI.Controls` | GUI | Briques WPF réutilisables : thèmes, convertisseurs, palette, rendu des remplissages | Domain |
 | `ArchiViewer.UI.Views` | GUI | Vues XAML et code-behind de vue | Presentation, UI.Controls |
-| `ArchiViewer.App` | GUI | Point d’entrée : composition des services, fenêtre principale, implémentations WPF des services d’interface | UI.Views, Storage, Layout.Physics |
+| `ArchiViewer.App` | GUI | Point d’entrée : composition des services, fenêtre principale, implémentations WPF des services d’interface | UI.Views, Storage, Layout.Physics, Analysis.DotNet |
 | `ArchiViewer.Tests` | Tests | Tests xUnit de tous les projets non visuels | tout sauf App et UI |
 
 ### Pourquoi cette séparation
@@ -73,6 +75,7 @@ fois, et un test peut remplacer un service en l’enregistrant d’abord.
 services.AddArchiViewerStorage();
 services.AddArchiViewerPresentation();        // Editing, Layout, Persistence, Settings…
 services.AddArchiViewerPhysicsLayout();       // moteur « physique » ajouté au catalogue
+services.AddArchiViewerDotNetAnalysis();      // langage d’analyse .NET ajouté au catalogue
 services.AddSingleton<INodeTextMeasurer, WpfTextMeasurer>();
 services.AddSingleton<IDialogService, WpfDialogService>();
 // … autres implémentations WPF
@@ -94,9 +97,11 @@ Durées de vie à retenir :
 | `IEdgeRouter` | `IEdgeRouterCatalog` |
 | `IDiagramExporter` | `IDiagramExporterCatalog` |
 | `ILayoutEngine` | `ILayoutEngineCatalog` (via `AddLayoutEngine<T>()`) |
+| `ICodeAnalyzer` | `ICodeAnalyzerCatalog` (via `AddCodeAnalyzer<T>()`) |
+| `IStartAction` | tuiles de la page d’accueil (`StartPageViewModel`, triées par `Order`) |
 
-Ajouter un format d’export, un tracé de lien ou un moteur de mise en page revient à écrire une classe et à
-l’enregistrer. Aucune autre classe n’est modifiée.
+Ajouter un format d’export, un tracé de lien, un moteur de mise en page, un langage d’analyse ou une tuile
+d’accueil revient à écrire une classe et à l’enregistrer. Aucune autre classe n’est modifiée.
 
 ## MVVM
 

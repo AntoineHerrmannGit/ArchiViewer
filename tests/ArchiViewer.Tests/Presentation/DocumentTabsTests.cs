@@ -21,12 +21,14 @@ public sealed class DocumentTabsTests : IDisposable
     }
 
     [Fact]
-    public void Demarrage_UnOngletVide()
+    public void Demarrage_UnOngletSurLAccueil()
     {
         var document = Assert.Single(_fixture.Shell.Documents);
         Assert.Same(document, _fixture.Shell.ActiveDocument);
         Assert.True(document.IsActive);
-        Assert.Equal("Diagramme sans titre", document.TabTitle);
+        Assert.True(document.ShowsStartPage);
+        Assert.True(_fixture.Shell.IsStartPageActive);
+        Assert.Equal("Accueil", document.TabTitle);
     }
 
     [Fact]
@@ -44,7 +46,9 @@ public sealed class DocumentTabsTests : IDisposable
         Assert.Empty(_fixture.Diagram.Editor.Document.Nodes);
         Assert.NotSame(first.Diagram.Editor, _fixture.Diagram.Editor);
         Assert.Empty(_fixture.Dialogs.Confirmations);
-        Assert.Equal("Nouveau diagramme", _fixture.Status);
+        Assert.False(first.ShowsStartPage);
+        Assert.True(_fixture.Shell.ActiveDocument.ShowsStartPage);
+        Assert.Equal("Nouvel onglet", _fixture.Status);
     }
 
     [Fact]
@@ -332,9 +336,15 @@ public sealed class DocumentTabsTests : IDisposable
     public void Enregistrer_NouvelOnglet_DemandeLeFichier()
     {
         _fixture.Shell.NewCommand.Execute(null);
+        Assert.False(_fixture.Shell.SaveCommand.CanExecute(null));
+        _fixture.Shell.SaveCommand.Execute(null);
+        Assert.Empty(_fixture.Dialogs.SaveRequests);
+
+        _fixture.Shell.StartDrawing();
         var path = _fixture.Directory.File("Nouveau.json");
         _fixture.Dialogs.SaveResults.Enqueue(path);
 
+        Assert.True(_fixture.Shell.SaveCommand.CanExecute(null));
         _fixture.Shell.SaveCommand.Execute(null);
 
         Assert.Single(_fixture.Dialogs.SaveRequests);
