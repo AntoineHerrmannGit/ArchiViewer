@@ -22,12 +22,8 @@ public sealed class EditorFixture
 
     public DiagramNode Node(double x = 100, double y = 100, Guid? group = null) => new() { X = x, Y = y, GroupId = group };
 
-    public DiagramEdge Edge(DiagramNode source, params DiagramNode[] targets)
-    {
-        var edge = new DiagramEdge { SourceId = source.Id };
-        edge.SetTargetIds(targets.Select(target => target.Id).ToList());
-        return edge;
-    }
+    public DiagramEdge Edge(DiagramNode source, DiagramNode target) =>
+        new() { SourceId = source.Id, TargetId = target.Id };
 
     /// <summary>Charge un document et oublie les événements de chargement.</summary>
     public void Load(IEnumerable<DiagramNode> nodes, IEnumerable<DiagramEdge>? edges = null)

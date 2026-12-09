@@ -67,33 +67,26 @@ public sealed class DotDiagramExporter : IDiagramExporter
 
         foreach (var edge in document.Edges)
         {
-            var sourceExists = document.Nodes.Any(node => node.Id == edge.SourceId);
-            if (sourceExists)
-            {
-                foreach (var targetId in edge.GetTargetIds())
-                {
-                    if (!document.Nodes.Any(node => node.Id == targetId))
-                        continue;
+            if (!document.Nodes.Any(node => node.Id == edge.SourceId) || !document.Nodes.Any(node => node.Id == edge.TargetId))
+                continue;
 
-                    var color = edge.StrokeStyle == LineStyle.Transparent ? "transparent" : edge.StrokeColor.ToHex();
-                    builder.Append("  \"").Append(edge.SourceId).Append("\" -> \"")
-                        .Append(targetId).Append("\"");
-                    builder.Append(" [dir=").Append(edge.Direction switch
-                    {
-                        EdgeDirection.None => "none",
-                        EdgeDirection.Both => "both",
-                        _ => "forward"
-                    })
-                    .Append(", color=\"").Append(color).Append("\"")
-                    .Append(", archiviewer_routing=\"").Append(edge.Routing.ToString().ToLowerInvariant()).Append("\"");
-                    var lineStyle = GetDotLineStyle(edge.StrokeStyle);
-                    if (lineStyle is not null)
-                        builder.Append(", style=\"").Append(lineStyle).Append("\"");
-                    if (!string.IsNullOrWhiteSpace(edge.Label))
-                        builder.Append(", label=\"").Append(Escape(edge.Label)).Append("\"");
-                    builder.AppendLine("];");
-                }
-            }
+            var color = edge.StrokeStyle == LineStyle.Transparent ? "transparent" : edge.StrokeColor.ToHex();
+            builder.Append("  \"").Append(edge.SourceId).Append("\" -> \"")
+                .Append(edge.TargetId).Append("\"");
+            builder.Append(" [dir=").Append(edge.Direction switch
+            {
+                EdgeDirection.None => "none",
+                EdgeDirection.Both => "both",
+                _ => "forward"
+            })
+            .Append(", color=\"").Append(color).Append("\"")
+            .Append(", archiviewer_routing=\"").Append(edge.Routing.ToString().ToLowerInvariant()).Append("\"");
+            var lineStyle = GetDotLineStyle(edge.StrokeStyle);
+            if (lineStyle is not null)
+                builder.Append(", style=\"").Append(lineStyle).Append("\"");
+            if (!string.IsNullOrWhiteSpace(edge.Label))
+                builder.Append(", label=\"").Append(Escape(edge.Label)).Append("\"");
+            builder.AppendLine("];");
         }
 
         builder.AppendLine("}");

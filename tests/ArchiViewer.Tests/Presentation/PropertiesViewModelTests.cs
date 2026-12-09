@@ -165,7 +165,6 @@ public sealed class PropertiesViewModelTests : IDisposable
 
         Assert.Equal("PROPRIÉTÉS DU LIEN", Properties.Header);
         Assert.Equal(["A", "B"], Properties.Edge.NodeOptions.Select(option => option.Label));
-        Assert.Equal("Cible", Properties.Edge.TargetTitle);
         Assert.False(Properties.Edge.ShowSplineTools);
 
         Properties.Edge.Routing = EdgeRouting.Spline;
@@ -194,22 +193,6 @@ public sealed class PropertiesViewModelTests : IDisposable
         Assert.Equal(a.Id, Properties.Edge.SourceId);
         Assert.Equal(a.Id, _fixture.Diagram.Editor.Document.Edges[0].SourceId);
         Assert.Equal("Un lien doit relier deux formes distinctes", _fixture.Status);
-    }
-
-    [Fact]
-    public void LienMultiCibles_ResumeDesCibles()
-    {
-        var a = Node(title: "A");
-        var b = Node(400, title: "B");
-        var c = Node(800, title: "C");
-        var edge = Edge(a, b, c);
-        _fixture.Load([a, b, c], [edge]);
-        _fixture.Diagram.SelectEdge(edge.Id);
-
-        Assert.True(Properties.Edge.HasMultipleTargets);
-        Assert.Equal("Cibles (2)", Properties.Edge.TargetTitle);
-        Assert.Equal("B, C", Properties.Edge.TargetsSummary);
-        Assert.False(Properties.Edge.ShowManhattanTools);
     }
 
     [Fact]

@@ -84,15 +84,8 @@
                     <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding StrokeStyleOptions}" SelectedValue="{Binding StrokeStyle}"/>
                     <TextBlock Text="Source" Style="{StaticResource SectionHeader}"/>
                     <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding NodeOptions}" SelectedValue="{Binding SourceId}"/>
-                    <TextBlock Text="{Binding TargetTitle}" Style="{StaticResource SectionHeader}"/>
-                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding NodeOptions}" SelectedValue="{Binding TargetId}"
-                              Visibility="{Binding HasSingleTarget, Converter={StaticResource Visibility}}"/>
-                    <TextBlock Text="{Binding TargetsSummary}" Foreground="{DynamicResource ThemeSecondaryTextBrush}" FontSize="12"
-                               TextWrapping="Wrap" Margin="2,0,0,6"
-                               Visibility="{Binding HasMultipleTargets, Converter={StaticResource Visibility}}"/>
-                    <TextBlock Text="Les cibles partagent la même direction, le même tracé et la même couleur."
-                               Foreground="{DynamicResource ThemeSecondaryTextBrush}" FontSize="11" TextWrapping="Wrap" Margin="2,0,0,6"
-                               Visibility="{Binding HasMultipleTargets, Converter={StaticResource Visibility}}"/>
+                    <TextBlock Text="Cible" Style="{StaticResource SectionHeader}"/>
+                    <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding NodeOptions}" SelectedValue="{Binding TargetId}"/>
                     <TextBlock Text="Sens" Style="{StaticResource SectionHeader}"/>
                     <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding DirectionOptions}" SelectedValue="{Binding Direction}"/>
                     <TextBlock Text="Tracé" Style="{StaticResource SectionHeader}"/>

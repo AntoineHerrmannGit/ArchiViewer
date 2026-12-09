@@ -26,7 +26,7 @@ Domain                       ▼        ▼
 | Projet | Famille | Rôle | Dépend de |
 |---|---|---|---|
 | `ArchiViewer.Domain` | Domain | Modèle de données : `DiagramDocument`, `DiagramNode`, `DiagramEdge`, couleurs et styles, contrat `IDiagramSerializer` | — |
-| `ArchiViewer.Geometry` | Core | Primitives 2D, contours des formes, tracés des liens (droit, Manhattan, spline, multi-cibles), Bézier | Domain |
+| `ArchiViewer.Geometry` | Core | Primitives 2D, contours des formes, tracés des liens (droit, Manhattan, spline), Bézier | Domain |
 | `ArchiViewer.Editing` | Core | `DiagramEditor` : toutes les modifications, l’historique, l’index, les plans, la mesure du texte | Domain, Geometry |
 | `ArchiViewer.Layout` | Core | Contrat des moteurs de mise en page (`ILayoutEngine`, `LayoutResult`, `LayoutReport`) et catalogue | Domain, Geometry |
 | `ArchiViewer.Layout.Physics` | Core | Moteur physique d’« Optimiser le diagramme » | Layout, Geometry |

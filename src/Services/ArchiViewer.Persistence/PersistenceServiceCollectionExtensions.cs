@@ -23,6 +23,7 @@ public static class PersistenceServiceCollectionExtensions
 
         services.TryAddSingleton<IDiagramValidator, DiagramValidator>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IDiagramFormatMigration, TransparentFillingMigration>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IDiagramFormatMigration, MultiTargetEdgeMigration>());
         services.TryAddSingleton<IDiagramFormatConverter, DiagramFormatConverter>();
         services.TryAddSingleton<IDiagramSerializer, JsonDiagramSerializer>();
 

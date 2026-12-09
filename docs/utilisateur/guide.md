@@ -60,7 +60,10 @@ Ajustements possibles :
 - **Libellé** : faites-le glisser pour le déplacer autour du lien.
 - **Spline** : déplacez le point milieu ; la courbe passe toujours par ce point.
 - **Manhattan** : choisissez un ou deux angles. Déplacer la poignée d’un tracé à un angle le fait passer à deux angles.
-- **Fusion** : le clic droit sur un lien propose de fusionner les liens compatibles qui partent de la même source. Le lien devient un lien **multi-cibles** : un tronc qui se divise en branches.
+- **Une cible par lien** : un lien relie toujours une source à une seule cible.
+  - Les liens multi-cibles (un tronc qui se divise en branches) ont été retirés.
+  - Un ancien fichier qui en contient est converti à l’ouverture : chaque ancien lien multi-cibles devient un lien
+    simple par cible, avec le même style et le même libellé.
 
 ## Onglets
 

@@ -14,12 +14,8 @@ public sealed class GeometryTests
     private static DiagramNode Node(double x, double y, double width = 100, double height = 50) =>
         new() { X = x, Y = y, Width = width, Height = height };
 
-    private static DiagramEdge Edge(DiagramNode source, params DiagramNode[] targets)
-    {
-        var edge = new DiagramEdge { SourceId = source.Id };
-        edge.SetTargetIds(targets.Select(target => target.Id).ToList());
-        return edge;
-    }
+    private static DiagramEdge Edge(DiagramNode source, DiagramNode target) =>
+        new() { SourceId = source.Id, TargetId = target.Id };
 
     [Fact]
     public void PointDeConnexion_SurLeBordDuRectangleEnglobant()
@@ -34,8 +30,8 @@ public sealed class GeometryTests
     public void LienDroit_RelieLesBordsEtPlaceLeLibelleAuMilieu()
     {
         var (a, b) = (Node(0, 0), Node(300, 0));
-        var shape = Builder.Build(Edge(a, b), a, [b]);
-        var figure = Assert.Single(shape.Figures);
+        var shape = Builder.Build(Edge(a, b), a, b);
+        var figure = shape.Figure;
         Assert.Equal(new Point2D(100, 25), figure.Start);
         Assert.Equal(new Point2D(300, 25), Assert.IsType<LineSegment2D>(Assert.Single(figure.Segments)).End);
         Assert.Equal(new Point2D(200, 25), shape.LabelCenter);
@@ -97,37 +93,9 @@ public sealed class GeometryTests
         Assert.Null(edge.Control1OffsetX);
 
         // Le point milieu de la courbe passe exactement par la poignée.
-        var handle = Builder.Build(edge, a, [b]).EditHandle!.Value;
+        var handle = Builder.Build(edge, a, b).EditHandle!.Value;
         Assert.Equal(200, handle.X, 9);
         Assert.Equal(65, handle.Y, 9);
-    }
-
-    [Fact]
-    public void MultiCibles_JonctionA45PourcentEtUneBrancheParCible()
-    {
-        var source = Node(0, 0);
-        var (b, c) = (Node(400, -100), Node(400, 100));
-        var junction = MultiTargetGeometry.GetJunction(source, [b, c]);
-        Assert.Equal(100 + (450 - 100) * 0.45, junction.X, 9);
-        Assert.Equal(25, junction.Y, 9);
-
-        var shape = Builder.Build(Edge(source, b, c), source, [b, c]);
-        Assert.Equal(3, shape.Figures.Count);
-        Assert.Equal(2, shape.EndArrows.Count);
-        Assert.Equal(junction, shape.LabelAnchor);
-        Assert.Null(shape.EditHandle);
-    }
-
-    [Fact]
-    public void MultiCibles_SplineALaCourbureAlternee()
-    {
-        var (start, end) = (new Point2D(0, 0), new Point2D(100, 0));
-        var odd = SplineEdgeRouter.GetBranchControls(start, end, 1);
-        var even = SplineEdgeRouter.GetBranchControls(start, end, 2);
-        var trunk = SplineEdgeRouter.GetBranchControls(start, end, 0);
-        Assert.Equal(12, odd.First.Y, 9);
-        Assert.Equal(-12, even.First.Y, 9);
-        Assert.Equal(0, trunk.First.Y, 9);
     }
 
     [Fact]
@@ -150,9 +118,9 @@ public sealed class GeometryTests
         var edge = Edge(a, b);
         edge.Direction = direction;
         edge.StrokeStyle = style;
-        var shape = Builder.Build(edge, a, [b]);
+        var shape = Builder.Build(edge, a, b);
         Assert.Equal(start, shape.IsStartArrowVisible);
-        Assert.Equal(end, shape.AreEndArrowsVisible);
+        Assert.Equal(end, shape.IsEndArrowVisible);
     }
 
     [Fact]

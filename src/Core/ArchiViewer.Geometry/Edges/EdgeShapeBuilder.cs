@@ -9,17 +9,12 @@ namespace ArchiViewer.Geometry.Edges;
 /// <summary>Calcul des liens : extrémités, tracé, flèches, libellé et poignée, délégués au tracé du lien.</summary>
 public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBuilder
 {
-    public EdgeShape Build(DiagramEdge edge, DiagramNode source, IReadOnlyList<DiagramNode> targets)
+    public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target)
     {
         ArgumentNullException.ThrowIfNull(edge);
         ArgumentNullException.ThrowIfNull(source);
-        if (targets.Count == 0)
-            throw new ArgumentException("Un lien doit avoir au moins une cible.", nameof(targets));
-
-        var router = routers.Get(edge.Routing);
-        return targets.Count > 1
-            ? BuildMultiTarget(router, edge, source, targets)
-            : BuildSingleTarget(router, edge, source, targets[0]);
+        ArgumentNullException.ThrowIfNull(target);
+        return BuildShape(routers.Get(edge.Routing), edge, source, target);
     }
 
     public EdgeRouteAdjustment? DragEditHandle(DiagramEdge edge, DiagramNode source, DiagramNode target, Point2D point) =>
@@ -30,63 +25,22 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
             NodeGeometry.GetConnectionPoint(source, target),
             NodeGeometry.GetConnectionPoint(target, source));
 
-    private static EdgeShape BuildSingleTarget(IEdgeRouter router, DiagramEdge edge, DiagramNode source, DiagramNode target)
+    private static EdgeShape BuildShape(IEdgeRouter router, DiagramEdge edge, DiagramNode source, DiagramNode target)
     {
         var route = CreateRoute(edge, source, target);
         var figure = new PathFigure2D(route.Start, router.BuildSegments(route));
         var (anchor, tangent) = router.GetLabelAnchor(route);
         var (first, last) = router.GetArrowTangentPoints(route);
-        return CreateShape(
-            edge, [figure], anchor, tangent,
-            ArrowHead.Create(route.Start, first),
-            [ArrowHead.Create(route.End, last)],
-            router.GetEditHandle(route));
-    }
-
-    private static EdgeShape BuildMultiTarget(
-        IEdgeRouter router, DiagramEdge edge, DiagramNode source, IReadOnlyList<DiagramNode> targets)
-    {
-        var junction = MultiTargetGeometry.GetJunction(source, targets);
-        var trunk = new BranchRoute(edge, NodeGeometry.GetConnectionPoint(source, junction), junction, 0);
-        var figures = new List<PathFigure2D> { new(trunk.Start, router.BuildBranchSegments(trunk)) };
-        var endArrows = new List<ArrowHead>(targets.Count);
-        for (var index = 0; index < targets.Count; index++)
-        {
-            var branch = new BranchRoute(edge, junction, NodeGeometry.GetConnectionPoint(targets[index], junction), index + 1);
-            figures.Add(new PathFigure2D(branch.Start, router.BuildBranchSegments(branch)));
-            endArrows.Add(ArrowHead.Create(branch.End, router.GetBranchArrowTangentPoints(branch).Last));
-        }
-
-        var tangent = router.GetBranchTangentAtEnd(trunk);
-        if (tangent.LengthSquared < 0.001)
-            tangent = Vector2D.UnitX;
-
-        return CreateShape(
-            edge, figures, junction, tangent.Normalized(),
-            ArrowHead.Create(trunk.Start, router.GetBranchArrowTangentPoints(trunk).First),
-            endArrows,
-            editHandle: null);
-    }
-
-    private static EdgeShape CreateShape(
-        DiagramEdge edge,
-        IReadOnlyList<PathFigure2D> figures,
-        Point2D anchor,
-        Vector2D tangent,
-        ArrowHead startArrow,
-        IReadOnlyList<ArrowHead> endArrows,
-        Point2D? editHandle)
-    {
         var isStroked = edge.StrokeStyle != LineStyle.Transparent;
         return new EdgeShape(
-            figures,
+            figure,
             anchor,
             tangent,
             EdgeLabelPlacement.GetCenter(anchor, tangent, edge.LabelOffsetAlong, edge.LabelOffsetPerpendicular),
-            startArrow,
+            ArrowHead.Create(route.Start, first),
             isStroked && edge.Direction == EdgeDirection.Both,
-            endArrows,
+            ArrowHead.Create(route.End, last),
             isStroked && edge.Direction is EdgeDirection.Forward or EdgeDirection.Both,
-            editHandle);
+            router.GetEditHandle(route));
     }
 }

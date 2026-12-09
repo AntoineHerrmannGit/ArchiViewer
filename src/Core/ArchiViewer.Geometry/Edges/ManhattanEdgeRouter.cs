@@ -64,25 +64,6 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
     public (Point2D First, Point2D Last) GetArrowTangentPoints(SingleTargetRoute route) =>
         GetTangentPoints(route.Edge, route.Start, route.End);
 
-    public IReadOnlyList<PathSegment2D> BuildBranchSegments(BranchRoute branch) =>
-        ToLineSegments(GetRoutePoints(branch.Edge, branch.Start, branch.End));
-
-    public (Point2D First, Point2D Last) GetBranchArrowTangentPoints(BranchRoute branch) =>
-        GetTangentPoints(branch.Edge, branch.Start, branch.End);
-
-    public Vector2D GetBranchTangentAtEnd(BranchRoute branch)
-    {
-        var points = GetRoutePoints(branch.Edge, branch.Start, branch.End);
-        var tangent = new Vector2D();
-        for (var index = points.Length - 1; index > 0; index--)
-        {
-            tangent = points[index] - points[index - 1];
-            if (tangent.LengthSquared >= 0.001)
-                break;
-        }
-        return tangent;
-    }
-
     public Point2D? GetEditHandle(SingleTargetRoute route)
     {
         var points = GetRoutePoints(route.Edge, route.Start, route.End);

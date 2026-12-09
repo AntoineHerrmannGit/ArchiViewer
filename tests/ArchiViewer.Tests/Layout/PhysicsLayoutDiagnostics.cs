@@ -78,8 +78,8 @@ public sealed class PhysicsLayoutDiagnostics(ITestOutputHelper output)
         var nodes = document.Nodes.ToDictionary(n => n.Id);
         foreach (var edge in document.Edges)
         {
-            var shape = builder.Build(edge, nodes[edge.SourceId], edge.GetTargetIds().Select(id => nodes[id]).ToArray());
-            foreach (var figure in shape.Figures)
+            var shape = builder.Build(edge, nodes[edge.SourceId], nodes[edge.TargetId]);
+            var figure = shape.Figure;
             {
                 var d = new StringBuilder($"M{F(figure.Start.X)},{F(figure.Start.Y)}");
                 foreach (var s in figure.Segments)

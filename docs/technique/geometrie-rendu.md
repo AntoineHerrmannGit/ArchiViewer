@@ -7,7 +7,7 @@ Toute la géométrie est calculée dans ce projet, avec ses propres primitives :
 
 | Composant | Ce qu’il en fait |
 |---|---|
-| l’éditeur | déplacements de poignées, fusion de liens |
+| l’éditeur | déplacements de poignées |
 | la vue | conversion en `System.Windows.Media.Geometry` par `WpfGeometry` |
 | le moteur de mise en page | évaluation des croisements et des liens sous une forme |
 
@@ -37,8 +37,8 @@ le catalogue `IEdgeRouterCatalog` :
 - les pointes de flèche (`ArrowHead`) ;
 - la position du libellé.
 
-Pour un **lien multi-cibles**, la première figure est le tronc, de la source au point de jonction calculé par
-`MultiTargetGeometry`. Les figures suivantes sont les branches : une par cible, dans l’ordre de `GetTargetIds()`.
+Un lien relie toujours **une** source à **une** cible : l’`EdgeShape` contient une figure, une flèche de départ et
+une flèche d’arrivée.
 
 `EdgeRouteAdjustment` traduit le glisser d’une poignée en nouveaux décalages. `BezierMath` et `PolylineMath`
 calculent les points, les longueurs, les tangentes, le point le plus proche et l’échantillonnage.

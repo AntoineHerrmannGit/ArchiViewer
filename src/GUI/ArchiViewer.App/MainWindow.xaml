@@ -94,9 +94,6 @@
                             <TextBlock Text="Sur un lien spline, déplacez le point milieu : la courbe passe par ce point. Sur un lien Manhattan, choisissez un angle ou deux dans les propriétés ; déplacer la poignée d’un tracé à un angle le fait passer à deux angles. Le clic droit permet aussi de modifier le sens, le tracé et le style du trait."
                                        TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}"
                                        Margin="0,0,0,7"/>
-                            <TextBlock Text="Le clic droit sur un lien peut fusionner les liens sortants compatibles de sa source en une branche commune."
-                                       TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}"
-                                       Margin="0,0,0,10"/>
 
                             <TextBlock Text="VUE ET NAVIGATION" Style="{StaticResource SectionHeader}"/>
                             <TextBlock Text="Ctrl+molette zoome autour du pointeur ; Maj+molette fait défiler horizontalement. Les boutons en bas à droite permettent de zoomer, dézoomer, recentrer sur les formes ou ajuster la vue à 100 %."

@@ -18,9 +18,6 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
     private EdgeDirection _direction;
     private EdgeRouting _routing;
     private int _bendCount = 1;
-    private bool _hasMultipleTargets;
-    private string _targetTitle = "Cible";
-    private string _targetsSummary = string.Empty;
     private IReadOnlyList<Option<Guid>> _nodeOptions = [];
 
     public EdgePropertiesViewModel(DiagramViewModel diagram)
@@ -72,7 +69,7 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
         set => Edit(ref _sourceId, value, _ => ChangeEndpoints());
     }
 
-    /// <summary>Cible d’un lien simple (non modifiable pour un lien multi-cibles).</summary>
+    /// <summary>Cible du lien.</summary>
     public Guid TargetId
     {
         get => _targetId;
@@ -97,36 +94,11 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
         set => Edit(ref _bendCount, value, count => Apply(() => _diagram.Editor.SetManhattanBendCount(_edgeId, count)));
     }
 
-    public bool HasMultipleTargets
-    {
-        get => _hasMultipleTargets;
-        private set
-        {
-            if (SetProperty(ref _hasMultipleTargets, value))
-                OnPropertyChanged(nameof(HasSingleTarget));
-        }
-    }
+    /// <summary>Outils de la spline (lien en courbe spline).</summary>
+    public bool ShowSplineTools => Routing == EdgeRouting.Spline;
 
-    public bool HasSingleTarget => !HasMultipleTargets;
-
-    public string TargetTitle
-    {
-        get => _targetTitle;
-        private set => SetProperty(ref _targetTitle, value);
-    }
-
-    /// <summary>Titres des cibles d’un lien multi-cibles.</summary>
-    public string TargetsSummary
-    {
-        get => _targetsSummary;
-        private set => SetProperty(ref _targetsSummary, value);
-    }
-
-    /// <summary>Outils de la spline (lien simple en courbe spline).</summary>
-    public bool ShowSplineTools => !HasMultipleTargets && Routing == EdgeRouting.Spline;
-
-    /// <summary>Outils Manhattan (lien simple en tracé Manhattan).</summary>
-    public bool ShowManhattanTools => !HasMultipleTargets && Routing == EdgeRouting.Manhattan;
+    /// <summary>Outils Manhattan (lien en tracé Manhattan).</summary>
+    public bool ShowManhattanTools => Routing == EdgeRouting.Manhattan;
 
     protected override void OnRefresh()
     {
@@ -141,7 +113,6 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
         if (!options.SequenceEqual(NodeOptions))
             NodeOptions = options;
 
-        var targets = _diagram.Editor.Index.GetTargets(edge);
         Label = edge.Label;
         StrokeStyle = edge.StrokeStyle;
         SourceId = edge.SourceId;
@@ -149,9 +120,6 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
         Direction = edge.Direction;
         Routing = edge.Routing;
         ManhattanBendCount = edge.ManhattanBendCount;
-        HasMultipleTargets = edge.HasMultipleTargets;
-        TargetTitle = edge.HasMultipleTargets ? $"Cibles ({targets.Count})" : "Cible";
-        TargetsSummary = string.Join(", ", targets.Select(target => target.Title));
         OnPropertyChanged(nameof(ShowSplineTools));
         OnPropertyChanged(nameof(ShowManhattanTools));
     }
@@ -161,8 +129,7 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
         if (_diagram.GetSelectedEdge() is not { } edge)
             return;
 
-        IReadOnlyList<Guid> targetIds = edge.HasMultipleTargets ? edge.GetTargetIds().ToList() : [TargetId];
-        if (!_diagram.Editor.SetEdgeEndpoints(edge.Id, SourceId, targetIds))
+        if (!_diagram.Editor.SetEdgeEndpoints(edge.Id, SourceId, TargetId))
         {
             Refresh();
             _diagram.Status.Message = "Un lien doit relier deux formes distinctes";

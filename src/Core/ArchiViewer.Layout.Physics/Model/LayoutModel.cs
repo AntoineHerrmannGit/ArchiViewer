@@ -48,32 +48,26 @@ internal sealed class LayoutModel
         {
             if (!Index.TryGetValue(edge.SourceId, out var source))
                 continue;
-            var targets = edge.GetTargetIds()
-                .Where(Index.ContainsKey)
-                .Select(id => Index[id])
-                .ToArray();
-            if (targets.Length == 0)
+            if (!Index.TryGetValue(edge.TargetId, out var target))
                 continue;
             var copy = edge.Clone();
             copy.ClearRouteOffsets();
-            links.Add(new LayoutLink(copy, source, targets));
+            links.Add(new LayoutLink(copy, source, target));
         }
         Links = links;
 
-        // Voisinage non orienté (un lien multi-cibles relie la source à chaque cible).
+        // Voisinage non orienté.
         _linked = new bool[Count * Count];
         var neighbors = Enumerable.Range(0, Count).Select(_ => new SortedSet<int>()).ToArray();
         foreach (var link in Links)
         {
-            foreach (var target in link.Targets)
-            {
-                if (target == link.Source)
-                    continue;
-                neighbors[link.Source].Add(target);
-                neighbors[target].Add(link.Source);
-                _linked[link.Source * Count + target] = true;
-                _linked[target * Count + link.Source] = true;
-            }
+            var target = link.Target;
+            if (target == link.Source)
+                continue;
+            neighbors[link.Source].Add(target);
+            neighbors[target].Add(link.Source);
+            _linked[link.Source * Count + target] = true;
+            _linked[target * Count + link.Source] = true;
         }
         Neighbors = neighbors.Select(set => (IReadOnlyList<int>)set.ToArray()).ToArray();
 
@@ -237,11 +231,11 @@ internal sealed class LayoutModel
     }
 }
 
-/// <summary>Un lien : sa copie (tracé réinitialisé), l’indice de sa source et ceux de ses cibles.</summary>
-internal sealed record LayoutLink(DiagramEdge Edge, int Source, int[] Targets)
+/// <summary>Un lien : sa copie (tracé réinitialisé), l’indice de sa source et celui de sa cible.</summary>
+internal sealed record LayoutLink(DiagramEdge Edge, int Source, int Target)
 {
-    /// <summary>Source puis cibles (sans doublon).</summary>
-    public IEnumerable<int> Ends => Targets.Prepend(Source).Distinct();
+    /// <summary>Source puis cible (sans doublon).</summary>
+    public IEnumerable<int> Ends => Source == Target ? [Source] : [Source, Target];
 }
 
 /// <summary>Copie des positions et des ancrages, pour essayer un mouvement puis revenir en arrière.</summary>

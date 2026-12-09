@@ -9,8 +9,7 @@ namespace ArchiViewer.Persistence.Json;
 
 /// <summary>
 /// Format JSON ArchiViewer : JSON indenté, énumérations en texte, propriétés dans l’ordre
-/// de déclaration des modèles ; les propriétés calculées ne sont pas écrites et
-/// <see cref="DiagramEdge.AdditionalTargetIds"/> n’est écrit que s’il existe.
+/// de déclaration des modèles ; les propriétés calculées ne sont pas écrites.
 /// </summary>
 public sealed class JsonDiagramSerializer(IDiagramValidator validator, IDiagramFormatConverter converter) : IDiagramSerializer
 {
@@ -59,12 +58,6 @@ public sealed class JsonDiagramSerializer(IDiagramValidator validator, IDiagramF
         {
             if (typeInfo.Properties[index].Set is null)
                 typeInfo.Properties.RemoveAt(index);
-        }
-
-        if (typeInfo.Type == typeof(DiagramEdge))
-        {
-            var additionalTargets = typeInfo.Properties.Single(property => property.Name == nameof(DiagramEdge.AdditionalTargetIds));
-            additionalTargets.ShouldSerialize = (_, value) => value is not null;
         }
     }
 }

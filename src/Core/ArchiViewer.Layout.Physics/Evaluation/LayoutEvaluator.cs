@@ -75,26 +75,26 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         return new LayoutScore(overlaps, edgesThroughShapes, pairs.Count, weighted);
     }
 
-    /// <summary>Tracé exact de chaque lien, sous forme de lignes brisées (une par figure : tronc et branches).</summary>
-    public List<Point2D>[][] BuildPolylines()
+    /// <summary>Tracé exact de chaque lien, sous forme de ligne brisée (vide si le tracé est impossible).</summary>
+    public List<Point2D>[] BuildPolylines()
     {
-        var result = new List<Point2D>[model.Links.Count][];
+        var result = new List<Point2D>[model.Links.Count];
         for (var index = 0; index < model.Links.Count; index++)
         {
             var link = model.Links[index];
             var source = model.PlacedNode(link.Source);
-            var targets = link.Targets.Select(model.PlacedNode).ToArray();
+            var target = model.PlacedNode(link.Target);
             EdgeShape shape;
             try
             {
-                shape = edgeShapes.Build(link.Edge, source, targets);
+                shape = edgeShapes.Build(link.Edge, source, target);
             }
             catch (ArgumentException)
             {
                 result[index] = [];
                 continue;
             }
-            result[index] = shape.Figures.Select(Flatten).ToArray();
+            result[index] = Flatten(shape.Figure);
         }
         return result;
     }
@@ -159,7 +159,7 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     /// Paires (lien, forme) où le lien entre dans une forme qui n’est ni sa source, ni une de ses cibles,
     /// ni un texte collé à l’une d’elles (un titre peut être traversé par le départ de son lien).
     /// </summary>
-    private int CountEdgesThroughShapes(Rect2D[] rects, List<Point2D>[][] polylines) =>
+    private int CountEdgesThroughShapes(Rect2D[] rects, List<Point2D>[] polylines) =>
         FindEdgesThroughShapes(rects, polylines).Count;
 
     /// <summary>Liens qui passent sous une forme : (indice du lien, forme traversée, segment en cause).</summary>
@@ -169,47 +169,27 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         return FindEdgesThroughShapes(rects, BuildPolylines());
     }
 
-    private List<(int Link, int Body, Point2D From, Point2D To)> FindEdgesThroughShapes(Rect2D[] rects, List<Point2D>[][] polylines)
+    private List<(int Link, int Body, Point2D From, Point2D To)> FindEdgesThroughShapes(Rect2D[] rects, List<Point2D>[] polylines)
     {
         var found = new List<(int, int, Point2D, Point2D)>();
         for (var index = 0; index < model.Links.Count; index++)
         {
             var link = model.Links[index];
-            var figures = polylines[index];
-            if (Bounds(figures) is not { } linkBounds)
+            var polyline = polylines[index];
+            if (Bounds(polyline) is not { } linkBounds)
                 continue;
 
+            // Le lien a le droit de toucher ses extrémités (et les textes collés à elles).
+            var ends = link.Ends.Select(end => model.Owner[end]).ToHashSet();
             for (var body = 0; body < model.Count; body++)
             {
-                if (!linkBounds.IntersectsWith(rects[body]))
+                if (!linkBounds.IntersectsWith(rects[body]) || ends.Contains(model.Owner[body]))
                     continue;
-                for (var figure = 0; figure < figures.Length; figure++)
-                {
-                    if (ExcludedOwners(link, figure, figures.Length).Contains(model.Owner[body]))
-                        continue;
-                    if (FirstEnteringSegment(figures[figure], rects[body], model.Nodes[body].Shape) is not { } segment)
-                        continue;
+                if (FirstEnteringSegment(polyline, rects[body], model.Nodes[body].Shape) is { } segment)
                     found.Add((index, body, segment.From, segment.To));
-                    break;
-                }
             }
         }
         return found;
-    }
-
-    /// <summary>
-    /// Formes qu’une figure du lien a le droit de traverser : ses propres extrémités (et les textes collés à elles).
-    /// Un lien multi-cibles est dessiné comme un tronc partant de la source puis une branche par cible :
-    /// le tronc ne touche que la source, et chaque branche ne touche que la source et sa propre cible.
-    /// Une branche qui passe sous une autre cible du même lien est donc bien comptée.
-    /// </summary>
-    private HashSet<int> ExcludedOwners(LayoutLink link, int figure, int figureCount)
-    {
-        if (link.Targets.Length < 2 || figureCount != link.Targets.Length + 1)
-            return link.Ends.Select(end => model.Owner[end]).ToHashSet();
-        return figure == 0
-            ? [model.Owner[link.Source]]
-            : [model.Owner[link.Source], model.Owner[link.Targets[figure - 1]]];
     }
 
     private static (Point2D From, Point2D To)? FirstEnteringSegment(List<Point2D> polyline, Rect2D bounds, DiagramShapeKind shape)
@@ -226,7 +206,7 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     /// Paires de liens qui se croisent (comptées une fois par paire). Un croisement situé sur une forme commune
     /// aux deux liens ne compte pas : deux liens qui partent de la même forme se rejoignent naturellement.
     /// </summary>
-    private List<(int First, int Second)> FindCrossings(Rect2D[] rects, List<Point2D>[][] polylines)
+    private List<(int First, int Second)> FindCrossings(Rect2D[] rects, List<Point2D>[] polylines)
     {
         var pairs = new List<(int, int)>();
         var bounds = polylines.Select(Bounds).ToArray();
@@ -246,22 +226,16 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         return pairs;
     }
 
-    private static bool Cross(List<Point2D>[] first, List<Point2D>[] second, Rect2D[] sharedEnds)
+    private static bool Cross(List<Point2D> a, List<Point2D> b, Rect2D[] sharedEnds)
     {
-        foreach (var a in first)
+        for (var i = 1; i < a.Count; i++)
         {
-            foreach (var b in second)
+            for (var j = 1; j < b.Count; j++)
             {
-                for (var i = 1; i < a.Count; i++)
-                {
-                    for (var j = 1; j < b.Count; j++)
-                    {
-                        if (!Geometry2D.SegmentsCross(a[i - 1], a[i], b[j - 1], b[j], out var crossing))
-                            continue;
-                        if (!sharedEnds.Any(rect => Geometry2D.Contains(rect, crossing, SharedEndTolerance)))
-                            return true;
-                    }
-                }
+                if (!Geometry2D.SegmentsCross(a[i - 1], a[i], b[j - 1], b[j], out var crossing))
+                    continue;
+                if (!sharedEnds.Any(rect => Geometry2D.Contains(rect, crossing, SharedEndTolerance)))
+                    return true;
             }
         }
         return false;
@@ -367,10 +341,10 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
 
     private static double Square(double value) => value * value;
 
-    private static Rect2D? Bounds(List<Point2D>[] polylines)
+    private static Rect2D? Bounds(List<Point2D> polyline)
     {
         Rect2D? bounds = null;
-        foreach (var point in polylines.SelectMany(polyline => polyline))
+        foreach (var point in polyline)
             bounds = bounds is { } current ? current.Union(point) : new Rect2D(point.X, point.Y, 0, 0);
         return bounds;
     }

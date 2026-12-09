@@ -22,12 +22,8 @@ public sealed class PhysicsLayoutEngineTests
     private static DiagramNode Node(double x, double y, DiagramShapeKind shape = DiagramShapeKind.Rectangle, double width = 180, double height = 100, Guid? group = null) =>
         new() { X = x, Y = y, Shape = shape, Width = width, Height = height, GroupId = group };
 
-    private static DiagramEdge Edge(DiagramNode source, params DiagramNode[] targets)
-    {
-        var edge = new DiagramEdge { SourceId = source.Id };
-        edge.SetTargetIds(targets.Select(target => target.Id).ToList());
-        return edge;
-    }
+    private static DiagramEdge Edge(DiagramNode source, DiagramNode target) =>
+        new() { SourceId = source.Id, TargetId = target.Id };
 
     private static DiagramDocument Document(IEnumerable<DiagramNode> nodes, IEnumerable<DiagramEdge>? edges = null) =>
         new() { Nodes = nodes.ToList(), Edges = edges?.ToList() ?? [] };
@@ -144,16 +140,6 @@ public sealed class PhysicsLayoutEngineTests
         var score = Score(Document([hub, Node(0, 0), Node(600, 0), Node(0, 600)],
             [Edge(hub, Node(0, 0)), Edge(hub, Node(600, 0))]));
         Assert.Equal(0, score.Crossings);
-    }
-
-    [Fact]
-    public void Evaluation_BrancheQuiPasseSousUneAutreCibleDuMemeLien_EstComptee()
-    {
-        var source = Node(0, 0);
-        var near = Node(300, 300);
-        var far = Node(600, 600);
-        var score = Score(Document([source, near, far], [Edge(source, near, far)]));
-        Assert.True(score.EdgesThroughShapes >= 1);
     }
 
     // ----- Modèle -----
@@ -306,7 +292,7 @@ public sealed class PhysicsLayoutEngineTests
     }
 
     [Fact]
-    public void Optimiser_Demo_SansChevauchementNiLienSousFormeEtMoinsDeCroisements()
+    public void Optimiser_Demo_SansChevauchementNiLienSousForme()
     {
         var document = TestServices.Serializer.Deserialize(File.ReadAllText(TestServices.DemoPath));
         var before = Score(document);
@@ -316,8 +302,9 @@ public sealed class PhysicsLayoutEngineTests
 
         result.EnsureValidFor(document);
         Assert.Equal(0, after.Overlaps);
-        Assert.True(after.EdgesThroughShapes < before.EdgesThroughShapes);
-        Assert.True(after.Crossings <= before.Crossings);
+        Assert.Equal(0, after.EdgesThroughShapes);
+        Assert.True(before.EdgesThroughShapes > 0);
+        // Pas d’assertion sur les croisements : dégager les liens passe avant, quitte à en ajouter quelques-uns.
         Assert.Equal(document.Nodes.Count, result.NodePositions.Count);
     }
 

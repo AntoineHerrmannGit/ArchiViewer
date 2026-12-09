@@ -179,20 +179,18 @@ public sealed class DiagramEditorTests
     }
 
     [Fact]
-    public void SupprimerUneForme_SupprimeSesLiensSortantsEtLaRetireDesCibles()
+    public void SupprimerUneForme_SupprimeSesLiensEntrantsEtSortants()
     {
         var (a, b, c, d) = (_fixture.Node(), _fixture.Node(), _fixture.Node(), _fixture.Node());
         var fromB = _fixture.Edge(b, c);
-        var multi = _fixture.Edge(a, b, c);
+        var toB = _fixture.Edge(a, b);
         var onlyB = _fixture.Edge(d, b);
         var kept = _fixture.Edge(c, d);
-        _fixture.Load([a, b, c, d], [fromB, multi, onlyB, kept]);
+        _fixture.Load([a, b, c, d], [fromB, toB, onlyB, kept]);
 
         Assert.True(Editor.DeleteNodes([b.Id]));
 
-        Assert.Equal([multi.Id, kept.Id], Editor.Document.Edges.Select(edge => edge.Id));
-        Assert.Equal([c.Id], multi.GetTargetIds());
-        Assert.Null(multi.AdditionalTargetIds);
+        Assert.Equal([kept.Id], Editor.Document.Edges.Select(edge => edge.Id));
         Assert.False(Editor.Index.ContainsNode(b.Id));
         Assert.Contains(b.Id, _fixture.Changes[^1].NodeIds);
         Assert.Contains(fromB.Id, _fixture.Changes[^1].EdgeIds);
@@ -243,14 +241,14 @@ public sealed class DiagramEditorTests
     }
 
     [Fact]
-    public void SetEdgeEndpoints_RefuseLaSourceParmiLesCibles()
+    public void SetEdgeEndpoints_RefuseUnLienDUneFormeVersElleMeme()
     {
         var (a, b, c) = (_fixture.Node(), _fixture.Node(), _fixture.Node());
         var edge = _fixture.Edge(a, b);
         _fixture.Load([a, b, c], [edge]);
 
-        Assert.False(Editor.SetEdgeEndpoints(edge.Id, b.Id, [b.Id]));
-        Assert.True(Editor.SetEdgeEndpoints(edge.Id, c.Id, [a.Id, b.Id]));
+        Assert.False(Editor.SetEdgeEndpoints(edge.Id, b.Id, b.Id));
+        Assert.True(Editor.SetEdgeEndpoints(edge.Id, c.Id, b.Id));
         Assert.Equal(c.Id, edge.SourceId);
         Assert.Contains(edge, Editor.Index.GetAdjacentEdges(c.Id));
     }
@@ -314,39 +312,6 @@ public sealed class DiagramEditorTests
         Assert.Equal(48, edge.LabelOffsetAlong);
         Assert.Equal(-10, edge.LabelOffsetPerpendicular);
         Assert.True(Editor.Commit());
-    }
-
-    [Fact]
-    public void Fusion_RegroupeLesLiensCompatiblesEnUnLienMultiCibles()
-    {
-        var (a, b, c, d, e) = (_fixture.Node(), _fixture.Node(300), _fixture.Node(300, 300), _fixture.Node(600), _fixture.Node(900));
-        var first = _fixture.Edge(a, b);
-        first.SplinePointOffsetX = first.SplinePointOffsetY = 4;
-        var second = _fixture.Edge(a, c, b);
-        var other = _fixture.Edge(a, d);
-        other.Label = "différent";
-        var otherSource = _fixture.Edge(e, d);
-        _fixture.Load([a, b, c, d, e], [first, second, other, otherSource]);
-
-        Assert.Equal([first.Id, second.Id], Editor.GetMergeableOutgoingEdges(first.Id).Select(edge => edge.Id));
-        Assert.Equal(2, Editor.GetMergedTargetCount(first.Id));
-        Assert.True(Editor.MergeOutgoingEdges(first.Id));
-
-        Assert.Equal([b.Id, c.Id], first.GetTargetIds());
-        Assert.Null(first.SplinePointOffsetX);
-        Assert.DoesNotContain(second, Editor.Document.Edges);
-        Assert.False(Editor.MergeOutgoingEdges(other.Id));
-    }
-
-    [Fact]
-    public void Fusion_ExclutLesLiensVersLeurSource()
-    {
-        var (a, b) = (_fixture.Node(), _fixture.Node());
-        var loop = new DiagramEdge { SourceId = a.Id, TargetId = a.Id };
-        var normal = _fixture.Edge(a, b);
-        _fixture.Load([a, b], [loop, normal]);
-        Assert.Empty(Editor.GetMergeableOutgoingEdges(loop.Id));
-        Assert.Single(Editor.GetMergeableOutgoingEdges(normal.Id));
     }
 
     // ----- Plans, mise en page, canevas -----

@@ -27,19 +27,45 @@ public sealed class JsonDiagramSerializerTests
         Assert.Contains("\"Filling\": \"Solid\"", json);
         Assert.Contains("\"TextColor\": null", json);
         Assert.DoesNotContain("AdditionalTargetIds", json);
-        Assert.DoesNotContain("HasMultipleTargets", json);
+        Assert.DoesNotContain("AdditionalTargetIds", json);
         Assert.DoesNotContain("IsText", json);
         Assert.DoesNotContain("HasImage", json);
     }
 
     [Fact]
-    public void Serialize_EcritLesCiblesSupplementairesQuandElleExistent()
+    public void Deserialize_AncienLienMultiCibles_DevientUnLienSimpleParCible()
     {
-        var (a, b, c) = (new DiagramNode(), new DiagramNode(), new DiagramNode());
-        var edge = new DiagramEdge { SourceId = a.Id, TargetId = b.Id, AdditionalTargetIds = [c.Id] };
-        var json = Serializer.Serialize(new DiagramDocument { Nodes = [a, b, c], Edges = [edge] });
-        Assert.Contains("\"AdditionalTargetIds\": [", json);
-        Assert.Equal([b.Id, c.Id], Serializer.Deserialize(json).Edges[0].GetTargetIds());
+        var (a, b, c, d) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var edgeId = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        string Node(Guid id) => $$"""{ "Id": "{{id}}", "Title": "F", "Shape": "Rectangle", "X": 0, "Y": 0, "Width": 10, "Height": 10 }""";
+        var json = $$"""
+            { "Version": 1, "Title": "Ancien", "Nodes": [ {{Node(a)}}, {{Node(b)}}, {{Node(c)}}, {{Node(d)}} ],
+              "Edges": [
+                { "Id": "{{edgeId}}", "SourceId": "{{a}}", "TargetId": "{{b}}", "AdditionalTargetIds": [ "{{c}}", "{{b}}", "{{d}}" ],
+                  "Label": "Flux", "Routing": "Spline", "StrokeColor": "Red", "SplinePointOffsetX": 5, "SplinePointOffsetY": 6,
+                  "LabelOffsetAlong": 10 },
+                { "Id": "{{other}}", "SourceId": "{{b}}", "TargetId": "{{c}}" } ] }
+            """;
+
+        var edges = Serializer.Deserialize(json).Edges;
+        var again = Serializer.Deserialize(json).Edges;
+
+        Assert.Equal(4, edges.Count);
+        Assert.Equal([b, c, d, c], edges.Select(edge => edge.TargetId));
+        Assert.Equal([a, a, a, b], edges.Select(edge => edge.SourceId));
+        Assert.Equal(edgeId, edges[0].Id);
+        Assert.Equal(other, edges[3].Id);
+        Assert.Equal(edges.Count, edges.Select(edge => edge.Id).Distinct().Count());
+        Assert.Equal(edges.Select(edge => edge.Id), again.Select(edge => edge.Id));
+        Assert.All(edges.Take(3), edge =>
+        {
+            Assert.Equal("Flux", edge.Label);
+            Assert.Equal(EdgeRouting.Spline, edge.Routing);
+            Assert.Equal(ColorEnum.Red, edge.StrokeColor);
+            Assert.Null(edge.SplinePointOffsetX);
+            Assert.Equal(0, edge.LabelOffsetAlong);
+        });
     }
 
     [Fact]

@@ -24,9 +24,9 @@ public sealed class EdgeViewModel(DiagramEdge edge) : CanvasItemViewModel
     /// <summary>Centre du libellé.</summary>
     public Point2D LabelCenter => Shape?.LabelCenter ?? default;
 
-    /// <summary>Vrai si la poignée d’édition du tracé doit être affichée (lien sélectionné, simple, Manhattan ou spline).</summary>
+    /// <summary>Vrai si la poignée d’édition du tracé doit être affichée (lien sélectionné, Manhattan ou spline).</summary>
     public bool ShowEditHandle =>
-        IsSelected && !Edge.HasMultipleTargets && Shape?.EditHandle is not null &&
+        IsSelected && Shape?.EditHandle is not null &&
         Edge.Routing is EdgeRouting.Manhattan or EdgeRouting.Spline;
 
     public Point2D EditHandle => Shape?.EditHandle ?? default;

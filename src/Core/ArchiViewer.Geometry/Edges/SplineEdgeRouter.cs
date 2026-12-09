@@ -29,22 +29,6 @@ public sealed class SplineEdgeRouter : IEdgeRouter
         return GetBezierControls(start, end, interpolationPoint1, interpolationPoint2);
     }
 
-    /// <summary>Contrôles d’un tronc ou d’une branche : courbure alternée selon l’index de branche.</summary>
-    public static (Point2D First, Point2D Second) GetBranchControls(Point2D start, Point2D end, int branchIndex)
-    {
-        var dx = end.X - start.X;
-        var dy = end.Y - start.Y;
-        var length = Math.Sqrt(dx * dx + dy * dy);
-        var bend = branchIndex > 0 && length > 0
-            ? Math.Min(36, length * 0.12) * (branchIndex % 2 == 0 ? -1 : 1)
-            : 0;
-        var normalX = length == 0 ? 0 : -dy / length;
-        var normalY = length == 0 ? 0 : dx / length;
-        return (
-            new Point2D(start.X + dx / 3 + normalX * bend, start.Y + dy / 3 + normalY * bend),
-            new Point2D(start.X + 2 * dx / 3 + normalX * bend, start.Y + 2 * dy / 3 + normalY * bend));
-    }
-
     /// <summary>Contrôles de la Bézier passant par les points d’interpolation à t = 1/3 et t = 2/3.</summary>
     public static (Point2D First, Point2D Second) GetBezierControls(
         Point2D start, Point2D end, Point2D interpolationPoint1, Point2D interpolationPoint2)
@@ -72,24 +56,6 @@ public sealed class SplineEdgeRouter : IEdgeRouter
     {
         var (control1, control2) = GetRouteControls(route);
         return GetTangentPoints(route.Start, control1, control2, route.End);
-    }
-
-    public IReadOnlyList<PathSegment2D> BuildBranchSegments(BranchRoute branch)
-    {
-        var (control1, control2) = GetBranchControls(branch.Start, branch.End, branch.BranchIndex);
-        return [new CubicBezierSegment2D(control1, control2, branch.End)];
-    }
-
-    public (Point2D First, Point2D Last) GetBranchArrowTangentPoints(BranchRoute branch)
-    {
-        var (control1, control2) = GetBranchControls(branch.Start, branch.End, branch.BranchIndex);
-        return GetTangentPoints(branch.Start, control1, control2, branch.End);
-    }
-
-    public Vector2D GetBranchTangentAtEnd(BranchRoute branch)
-    {
-        var (_, control2) = GetBranchControls(branch.Start, branch.End, branch.BranchIndex);
-        return branch.End - control2;
     }
 
     public Point2D? GetEditHandle(SingleTargetRoute route) => GetMidpoint(route).Position;

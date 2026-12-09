@@ -264,8 +264,7 @@ public sealed class DiagramEditor
     }
 
     /// <summary>
-    /// Supprime des formes : les liens dont elles sont la source disparaissent,
-    /// elles sont retirées des cibles des autres liens (un lien sans cible disparaît).
+    /// Supprime des formes et les liens dont elles sont la source ou la cible.
     /// </summary>
     public bool DeleteNodes(IEnumerable<Guid> nodeIds)
     {
@@ -275,25 +274,8 @@ public sealed class DiagramEditor
 
         foreach (var edge in Document.Edges.ToArray())
         {
-            if (ids.Contains(edge.SourceId))
-            {
+            if (ids.Contains(edge.SourceId) || ids.Contains(edge.TargetId))
                 RemoveEdge(edge);
-                continue;
-            }
-
-            var targetIds = edge.GetTargetIds().ToList();
-            if (!targetIds.Any(ids.Contains))
-                continue;
-
-            var remaining = targetIds.Where(id => !ids.Contains(id)).ToList();
-            if (remaining.Count == 0)
-            {
-                RemoveEdge(edge);
-                continue;
-            }
-
-            edge.SetTargetIds(remaining);
-            _pending.Edges.Add(edge.Id);
         }
 
         Document.Nodes.RemoveAll(node => ids.Contains(node.Id));
@@ -380,19 +362,18 @@ public sealed class DiagramEditor
         return edge;
     }
 
-    /// <summary>Change la source et les cibles d’un lien ; refusé (faux) si une cible est la source.</summary>
-    public bool SetEdgeEndpoints(Guid edgeId, Guid sourceId, IReadOnlyList<Guid> targetIds)
+    /// <summary>Change la source et la cible d’un lien ; refusé (faux) si la cible est la source.</summary>
+    public bool SetEdgeEndpoints(Guid edgeId, Guid sourceId, Guid targetId)
     {
-        if (!_index.TryGetEdge(edgeId, out var edge) || targetIds.Count == 0 ||
-            targetIds.Contains(sourceId) || targetIds.Distinct().Count() != targetIds.Count ||
-            !_index.ContainsNode(sourceId) || !targetIds.All(_index.ContainsNode))
+        if (!_index.TryGetEdge(edgeId, out var edge) || targetId == sourceId ||
+            !_index.ContainsNode(sourceId) || !_index.ContainsNode(targetId))
             return false;
 
-        if (edge.SourceId == sourceId && edge.GetTargetIds().SequenceEqual(targetIds))
+        if (edge.SourceId == sourceId && edge.TargetId == targetId)
             return true;
 
         edge.SourceId = sourceId;
-        edge.SetTargetIds(targetIds);
+        edge.TargetId = targetId;
         _index.Rebuild(Document);
         _pending.Edges.Add(edge.Id);
         Record();
@@ -448,14 +429,14 @@ public sealed class DiagramEditor
         });
     }
 
-    /// <summary>Forme actuelle d’un lien, ou null si sa source ou toutes ses cibles manquent.</summary>
+    /// <summary>Forme actuelle d’un lien, ou null si sa source ou sa cible manque.</summary>
     public EdgeShape? GetEdgeShape(Guid edgeId)
     {
-        if (!_index.TryGetEdge(edgeId, out var edge) || _index.GetSource(edge) is not { } source)
+        if (!_index.TryGetEdge(edgeId, out var edge) || _index.GetSource(edge) is not { } source ||
+            _index.GetTarget(edge) is not { } target)
             return null;
 
-        var targets = _index.GetTargets(edge);
-        return targets.Count == 0 ? null : _edgeShapes.Build(edge, source, targets);
+        return _edgeShapes.Build(edge, source, target);
     }
 
     /// <summary>
@@ -477,10 +458,10 @@ public sealed class DiagramEditor
         Flush();
     }
 
-    /// <summary>Aperçu du déplacement de la poignée d’édition d’un lien à cible unique.</summary>
+    /// <summary>Aperçu du déplacement de la poignée d’édition d’un lien.</summary>
     public void PreviewEditHandleDrag(Guid edgeId, Point2D point)
     {
-        if (!_index.TryGetEdge(edgeId, out var edge) || edge.HasMultipleTargets ||
+        if (!_index.TryGetEdge(edgeId, out var edge) ||
             _index.GetSource(edge) is not { } source || !_index.TryGetNode(edge.TargetId, out var target))
             return;
 
@@ -490,58 +471,6 @@ public sealed class DiagramEditor
         adjustment.ApplyTo(edge);
         _pending.Edges.Add(edge.Id);
         Flush();
-    }
-
-    /// <summary>
-    /// Liens fusionnables avec le lien donné (lui d’abord) : même source, sens, tracé, style,
-    /// couleur et libellé, sans cible égale à la source. Vide si le lien lui-même n’est pas fusionnable.
-    /// </summary>
-    public IReadOnlyList<DiagramEdge> GetMergeableOutgoingEdges(Guid edgeId)
-    {
-        if (!_index.TryGetEdge(edgeId, out var selected))
-            return [];
-
-        var candidates = Document.Edges
-            .Where(edge => edge.SourceId == selected.SourceId &&
-                           edge.Direction == selected.Direction &&
-                           edge.Routing == selected.Routing &&
-                           edge.StrokeStyle == selected.StrokeStyle &&
-                           edge.StrokeColor == selected.StrokeColor &&
-                           string.Equals(edge.Label, selected.Label, StringComparison.Ordinal) &&
-                           edge.GetTargetIds().All(targetId => targetId != edge.SourceId))
-            .ToList();
-        if (!candidates.Contains(selected))
-            return [];
-
-        return [selected, .. candidates.Where(edge => edge.Id != selected.Id)];
-    }
-
-    /// <summary>Nombre de cibles distinctes qu’aurait le lien fusionné.</summary>
-    public int GetMergedTargetCount(Guid edgeId) =>
-        GetMergeableOutgoingEdges(edgeId).SelectMany(edge => edge.GetTargetIds()).Distinct().Count();
-
-    /// <summary>
-    /// Fusionne les liens fusionnables en un lien multi-cibles (le lien donné est conservé,
-    /// ses réglages de tracé sont effacés). Renvoie vrai si la fusion a eu lieu.
-    /// </summary>
-    public bool MergeOutgoingEdges(Guid edgeId)
-    {
-        var edges = GetMergeableOutgoingEdges(edgeId);
-        var targetIds = edges.SelectMany(edge => edge.GetTargetIds()).Distinct().ToList();
-        if (edges.Count < 2 || targetIds.Count < 2)
-            return false;
-
-        var selected = edges[0];
-        selected.SetTargetIds(targetIds);
-        selected.ClearRouteOffsets();
-        _pending.Edges.Add(selected.Id);
-        foreach (var edge in edges.Skip(1))
-            RemoveEdge(edge);
-
-        _pending.LayersChanged = true;
-        _index.Rebuild(Document);
-        Record();
-        return true;
     }
 
     public bool DeleteEdge(Guid edgeId)

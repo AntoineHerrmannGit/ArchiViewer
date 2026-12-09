@@ -24,7 +24,7 @@ public sealed class DiagramIndex
         foreach (var edge in document.Edges)
         {
             _edges[edge.Id] = edge;
-            foreach (var nodeId in edge.GetTargetIds().Prepend(edge.SourceId).Distinct())
+            foreach (var nodeId in new[] { edge.SourceId, edge.TargetId }.Distinct())
             {
                 if (_edgesByNode.TryGetValue(nodeId, out var adjacent))
                     adjacent.Add(edge);
@@ -47,7 +47,6 @@ public sealed class DiagramIndex
     /// <summary>Source du lien, ou null si elle n’existe pas.</summary>
     public DiagramNode? GetSource(DiagramEdge edge) => _nodes.GetValueOrDefault(edge.SourceId);
 
-    /// <summary>Cibles existantes du lien, dans l’ordre.</summary>
-    public IReadOnlyList<DiagramNode> GetTargets(DiagramEdge edge) =>
-        edge.GetTargetIds().Where(_nodes.ContainsKey).Select(id => _nodes[id]).ToList();
+    /// <summary>Cible du lien, ou null si elle n’existe pas.</summary>
+    public DiagramNode? GetTarget(DiagramEdge edge) => _nodes.GetValueOrDefault(edge.TargetId);
 }

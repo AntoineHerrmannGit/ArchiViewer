@@ -26,11 +26,11 @@ namespace ArchiViewer.Layout.Physics.Simulation;
 /// deux formes qui se déplacent ensemble n’exercent aucune force l’une sur l’autre.
 /// Le calcul est déterministe : aucun hasard, ordre de parcours fixe.
 /// </summary>
-internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions options, Func<List<Point2D>[][]>? routes = null)
+internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions options, Func<List<Point2D>[]>? routes = null)
 {
     private readonly double[] _forceX = new double[model.Count];
     private readonly double[] _forceY = new double[model.Count];
-    private List<Point2D>[][]? _routes;
+    private List<Point2D>[]? _routes;
     private int _iterationsSinceRoutes;
 
     /// <summary>Exécute <paramref name="iterations"/> itérations, la température baissant linéairement.</summary>
@@ -191,17 +191,15 @@ internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions op
     {
         if (_routes is not null)
         {
-            foreach (var polyline in _routes[index])
-            {
-                for (var point = 1; point < polyline.Count; point++)
-                    yield return (polyline[point - 1], polyline[point]);
-            }
+            var polyline = _routes[index];
+            for (var point = 1; point < polyline.Count; point++)
+                yield return (polyline[point - 1], polyline[point]);
             yield break;
         }
 
-        var source = new Point2D(model.CenterX[link.Source], model.CenterY[link.Source]);
-        foreach (var target in link.Targets)
-            yield return (source, new Point2D(model.CenterX[target], model.CenterY[target]));
+        yield return (
+            new Point2D(model.CenterX[link.Source], model.CenterY[link.Source]),
+            new Point2D(model.CenterX[link.Target], model.CenterY[link.Target]));
     }
 
     private void ApplyClearance(int body, Point2D from, Point2D to, int[] ends)

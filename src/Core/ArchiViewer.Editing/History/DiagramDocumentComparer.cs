@@ -32,8 +32,7 @@ public static class DiagramDocumentComparer
 
     private static bool AreEqual(DiagramEdge first, DiagramEdge second) =>
         first.Id == second.Id && first.SourceId == second.SourceId &&
-        first.GetTargetIds().SequenceEqual(second.GetTargetIds()) &&
-        (first.AdditionalTargetIds is null) == (second.AdditionalTargetIds is null) &&
+        first.TargetId == second.TargetId &&
         first.Label == second.Label &&
         first.LabelOffsetAlong.Equals(second.LabelOffsetAlong) &&
         first.LabelOffsetPerpendicular.Equals(second.LabelOffsetPerpendicular) &&

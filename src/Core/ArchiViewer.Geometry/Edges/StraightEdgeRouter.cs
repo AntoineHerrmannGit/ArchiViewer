@@ -17,13 +17,6 @@ public sealed class StraightEdgeRouter : IEdgeRouter
     public (Point2D First, Point2D Last) GetArrowTangentPoints(SingleTargetRoute route) =>
         GetMidpointTangentPoints(route.Start, route.End);
 
-    public IReadOnlyList<PathSegment2D> BuildBranchSegments(BranchRoute branch) => [new LineSegment2D(branch.End)];
-
-    public (Point2D First, Point2D Last) GetBranchArrowTangentPoints(BranchRoute branch) =>
-        GetMidpointTangentPoints(branch.Start, branch.End);
-
-    public Vector2D GetBranchTangentAtEnd(BranchRoute branch) => branch.End - branch.Start;
-
     public Point2D? GetEditHandle(SingleTargetRoute route) => null;
 
     public EdgeRouteAdjustment? DragEditHandle(SingleTargetRoute route, Point2D point) => null;

@@ -100,7 +100,6 @@ Elles sont classées par rapport effort/valeur estimé.
 |---|---|
 | Forme (node) | Rectangle, ellipse, losange ou texte du canevas |
 | Lien (edge) | Relation dessinée entre une source et une ou plusieurs cibles |
-| Lien multi-cibles | Lien à tronc commun qui se divise en branches |
 | Groupe | Formes partageant un `GroupId` ; déplacées et stylées ensemble |
 | Plan (layer order) | Ordre de superposition commun aux formes et aux liens |
 | Satellite / porteuse | Dans la mise en page : texte relié à une forme, qui la suit exactement |

@@ -7,7 +7,6 @@ Un diagramme est enregistré en JSON indenté, en UTF-8 :
 - **Énumérations** : écrites en texte (`"Shape": "Ellipse"`).
 - **Ordre des propriétés** : celui de leur déclaration dans les classes du domaine.
 - **Propriétés calculées** (`IsText`, `HasImage`…) : jamais écrites.
-- **`AdditionalTargetIds`** : n’est écrit que pour un lien multi-cibles.
 - **`ImageData`** : octets en Base64.
 
 ```json
@@ -59,7 +58,6 @@ La validation est **stricte** : un fichier qui viole une règle est refusé en e
   - identifiant unique ;
   - source et cibles existantes ;
   - cibles sans doublon ;
-  - un lien multi-cibles ne revient pas sur sa source ;
   - décalages par paires (X et Y tous deux présents ou tous deux absents, et finis) ;
   - libellé décalé d’au plus 48 px le long du lien et 24 px perpendiculairement ;
   - `ManhattanBendCount` ∈ {1, 2}.
@@ -72,8 +70,17 @@ disque.
 Une migration (`IDiagramFormatMigration`) transforme le JSON brut (`JsonObject`) **avant** la désérialisation, puis
 indique si elle a changé quelque chose. Elle s’enregistre avec `TryAddEnumerable`.
 
-Il en existe une aujourd’hui : `TransparentFillingMigration`. L’ancien remplissage `Transparent` (ou `0`) devient un
-remplissage `Solid` avec la couleur de fond `Transparent`.
+Il en existe deux aujourd’hui :
+
+- **`TransparentFillingMigration`** : l’ancien remplissage `Transparent` (ou `0`) devient un remplissage `Solid`
+  avec la couleur de fond `Transparent`.
+- **`MultiTargetEdgeMigration`** : les liens multi-cibles (`AdditionalTargetIds`) ont été retirés, car ils ne
+  respectaient pas les règles de l’optimiseur.
+  - Un ancien lien multi-cibles devient un lien simple par cible, inséré juste après l’original.
+  - Le style et le libellé sont conservés, et recopiés sur chaque lien.
+  - Les réglages manuels du tracé et la position du libellé sont réinitialisés.
+  - Les nouveaux identifiants sont déduits de l’ancien lien et de la cible : rouvrir le même fichier redonne les
+    mêmes.
 
 **Faire évoluer le format** :
 

@@ -22,15 +22,6 @@ public interface IEdgeRouter
     /// <summary>Points qui orientent la flèche de départ (First) et la flèche d’arrivée (Last).</summary>
     (Point2D First, Point2D Last) GetArrowTangentPoints(SingleTargetRoute route);
 
-    /// <summary>Segments d’un tronc ou d’une branche de lien multi-cibles.</summary>
-    IReadOnlyList<PathSegment2D> BuildBranchSegments(BranchRoute branch);
-
-    /// <summary>Points qui orientent les flèches d’un tronc ou d’une branche.</summary>
-    (Point2D First, Point2D Last) GetBranchArrowTangentPoints(BranchRoute branch);
-
-    /// <summary>Tangente (non normalisée) à l’arrivée d’un tronc ou d’une branche.</summary>
-    Vector2D GetBranchTangentAtEnd(BranchRoute branch);
-
     /// <summary>Position de la poignée d’édition du tracé, ou null s’il n’en a pas.</summary>
     Point2D? GetEditHandle(SingleTargetRoute route);
 

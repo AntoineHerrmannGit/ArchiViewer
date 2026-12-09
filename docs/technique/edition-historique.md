@@ -24,7 +24,7 @@ Ce sont de simples classes mutables, clonables (`Clone()`) et sérialisées tell
 
 | Catégorie | Propriétés |
 |---|---|
-| Extrémités | `SourceId`, `TargetId`, `AdditionalTargetIds` (lien multi-cibles : un tronc puis une branche par cible) |
+| Extrémités | `SourceId`, `TargetId` (une source et une cible par lien) |
 | Apparence | `Label`, `Direction` (trait, flèche, double flèche), `Routing` (`Straight`, `Manhattan`, `Spline`), `StrokeColor`, `StrokeStyle`, `LayerOrder` |
 | Ajustements manuels du tracé | décalages `Control1/2OffsetX/Y`, `SplinePointOffsetX/Y`, `ManhattanBendCount`, `ManhattanPointOffsetX/Y`, et position du libellé `LabelOffsetAlong/Perpendicular` |
 

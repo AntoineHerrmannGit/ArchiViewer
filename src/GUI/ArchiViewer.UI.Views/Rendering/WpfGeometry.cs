@@ -14,9 +14,9 @@ public static class WpfGeometry
     public static Point2D ToPoint2D(this Point point) => new(point.X, point.Y);
 
     /// <summary>Tracé d’un lien : figures ouvertes et non remplies.</summary>
-    public static PathGeometry CreateStroke(IEnumerable<PathFigure2D> figures)
+    public static PathGeometry CreateStroke(PathFigure2D figure)
     {
-        var geometry = new PathGeometry(figures.Select(figure => CreateFigure(figure, isFilled: false)));
+        var geometry = new PathGeometry([CreateFigure(figure, isFilled: false)]);
         geometry.Freeze();
         return geometry;
     }

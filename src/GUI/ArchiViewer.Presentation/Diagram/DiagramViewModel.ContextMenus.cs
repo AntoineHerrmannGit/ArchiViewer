@@ -87,33 +87,12 @@ public sealed partial class DiagramViewModel
             EdgeChoiceMenu("Style du trait", Labels.LineStyles, edge.StrokeStyle, value => Editor.SetEdgeStrokeStyle(edgeId, value))
         };
 
-        var mergeable = Editor.GetMergeableOutgoingEdges(edgeId);
-        var mergedTargetCount = Editor.GetMergedTargetCount(edgeId);
-        if (mergeable.Count > 1 && mergedTargetCount > 1)
-        {
-            items.Add(new MenuItemViewModel
-            {
-                Header = $"Fusionner les liens sortants ({mergedTargetCount} cibles)",
-                Command = new RelayCommand(() => MergeOutgoingEdges(edgeId))
-            });
-        }
-
         items.Add(MenuItemViewModel.Separator);
         items.Add(new MenuItemViewModel { Header = "Passer au premier plan", Command = MoveToFrontCommand });
         items.Add(new MenuItemViewModel { Header = "Passer à l’arrière-plan", Command = MoveToBackCommand });
         items.Add(MenuItemViewModel.Separator);
         items.Add(new MenuItemViewModel { Header = "Supprimer le lien", Command = new RelayCommand(() => DeleteEdge(edgeId)) });
         return items;
-    }
-
-    public void MergeOutgoingEdges(Guid edgeId)
-    {
-        var targetCount = Editor.GetMergedTargetCount(edgeId);
-        if (!Editor.MergeOutgoingEdges(edgeId))
-            return;
-
-        AfterEdit($"Liens fusionnés en une branche commune vers {targetCount} cibles");
-        RaiseSelectionChanged();
     }
 
     private MenuItemViewModel ChoiceMenu<T>(

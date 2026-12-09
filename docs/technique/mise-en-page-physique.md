@@ -135,7 +135,6 @@ Chaque disposition candidate reçoit une note `LayoutScore` **exacte** :
   2. `EdgesThroughShapes`, le nombre de paires (lien, forme) où le lien entre dans une forme qui ne le concerne pas :
      - le test se fait sur la **vraie** forme (ellipse, losange ou rectangle) ;
      - le contour est réduit de 2 px, pour qu’un lien qui frôle un bord ne compte pas ;
-     - pour un lien multi-cibles, chaque branche n’a le droit de toucher que la source et sa propre cible ;
   3. `Weighted`, le coût pondéré, qui fait la somme de :
      - `CrossingWeight ×` croisements, comptés une fois par paire de liens ; un croisement situé dans une forme
        commune aux deux liens est ignoré ;

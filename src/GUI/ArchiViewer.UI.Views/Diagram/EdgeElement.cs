@@ -27,7 +27,7 @@ public sealed class EdgeElement : Canvas
         Cursor = Cursors.Hand
     };
     private readonly WpfPolygon _startArrow = new() { IsHitTestVisible = false };
-    private readonly List<WpfPolygon> _endArrows = [];
+    private readonly WpfPolygon _endArrow = new() { IsHitTestVisible = false };
     private readonly TextBlock _label = new()
     {
         FontSize = LabelFontSize,
@@ -46,6 +46,7 @@ public sealed class EdgeElement : Canvas
         _label.SetResourceReference(TextBlock.BackgroundProperty, ThemePalette.SurfaceBrush);
         Children.Add(_path);
         Children.Add(_startArrow);
+        Children.Add(_endArrow);
         Children.Add(_label);
         DataContextChanged += OnDataContextChanged;
     }
@@ -66,7 +67,7 @@ public sealed class EdgeElement : Canvas
     public System.Windows.Media.Geometry? StrokeGeometry => _path.Data;
 
     public IEnumerable<Point> VisibleArrowPoints =>
-        new[] { _startArrow }.Concat(_endArrows)
+        new[] { _startArrow, _endArrow }
             .Where(arrow => arrow.Visibility == Visibility.Visible)
             .SelectMany(arrow => arrow.Points);
 
@@ -107,7 +108,7 @@ public sealed class EdgeElement : Canvas
 
         Visibility = Visibility.Visible;
         var stroke = DiagramBrushes.Line(edge.StrokeColor, edge.StrokeStyle);
-        _path.Data = WpfGeometry.CreateStroke(shape.Figures);
+        _path.Data = WpfGeometry.CreateStroke(shape.Figure);
         _path.Stroke = stroke;
         _path.StrokeDashArray = DiagramBrushes.DashArray(edge.StrokeStyle);
         _path.StrokeThickness = edge.StrokeThickness;
@@ -115,23 +116,9 @@ public sealed class EdgeElement : Canvas
         _startArrow.Points = WpfGeometry.CreateArrow(shape.StartArrow);
         _startArrow.Fill = stroke;
         _startArrow.Visibility = shape.IsStartArrowVisible ? Visibility.Visible : Visibility.Collapsed;
-        while (_endArrows.Count < shape.EndArrows.Count)
-        {
-            var arrow = new WpfPolygon { IsHitTestVisible = false };
-            _endArrows.Add(arrow);
-            Children.Insert(Children.IndexOf(_label), arrow);
-        }
-        while (_endArrows.Count > shape.EndArrows.Count)
-        {
-            Children.Remove(_endArrows[^1]);
-            _endArrows.RemoveAt(_endArrows.Count - 1);
-        }
-        for (var index = 0; index < shape.EndArrows.Count; index++)
-        {
-            _endArrows[index].Points = WpfGeometry.CreateArrow(shape.EndArrows[index]);
-            _endArrows[index].Fill = stroke;
-            _endArrows[index].Visibility = shape.AreEndArrowsVisible ? Visibility.Visible : Visibility.Collapsed;
-        }
+        _endArrow.Points = WpfGeometry.CreateArrow(shape.EndArrow);
+        _endArrow.Fill = stroke;
+        _endArrow.Visibility = shape.IsEndArrowVisible ? Visibility.Visible : Visibility.Collapsed;
 
         if (!edge.HasLabel)
         {

@@ -53,12 +53,8 @@ public sealed class PresentationFixture : IDisposable
     public static DiagramNode Node(double x = 100, double y = 100, Guid? group = null, string title = "Forme") =>
         new() { X = x, Y = y, GroupId = group, Title = title };
 
-    public static DiagramEdge Edge(DiagramNode source, params DiagramNode[] targets)
-    {
-        var edge = new DiagramEdge { SourceId = source.Id };
-        edge.SetTargetIds(targets.Select(target => target.Id).ToList());
-        return edge;
-    }
+    public static DiagramEdge Edge(DiagramNode source, DiagramNode target) =>
+        new() { SourceId = source.Id, TargetId = target.Id };
 
     public void Dispose()
     {

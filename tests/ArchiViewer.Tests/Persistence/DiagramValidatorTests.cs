@@ -49,8 +49,6 @@ public sealed class DiagramValidatorTests
         { "lien en double", (d, _, _, _, e) => d.Edges.Add(e.Clone()) },
         { "source inconnue", (_, _, _, _, e) => e.SourceId = Guid.NewGuid() },
         { "cible inconnue", (_, _, _, _, e) => e.TargetId = Guid.NewGuid() },
-        { "cible en double", (_, _, b, _, e) => e.AdditionalTargetIds = [b.Id] },
-        { "multi-cibles vers la source", (_, a, _, _, e) => e.AdditionalTargetIds = [a.Id] },
         { "sens inconnu", (_, _, _, _, e) => e.Direction = (EdgeDirection)9 },
         { "tracé inconnu", (_, _, _, _, e) => e.Routing = (EdgeRouting)9 },
         { "style inconnu", (_, _, _, _, e) => e.StrokeStyle = (LineStyle)9 },

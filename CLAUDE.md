@@ -7,7 +7,7 @@ de parcourir le code.
 ## En bref
 
 - **Application** : éditeur de diagrammes d’architecture, WPF, .NET 10, Windows. Formes, liens (droit, Manhattan,
-  spline, multi-cibles), groupes, plans, onglets multi-documents, optimiseur physique en arrière-plan, JSON / DOT /
+  spline ; une source et une cible par lien), groupes, plans, onglets multi-documents, optimiseur physique en arrière-plan, JSON / DOT /
   PNG.
 - **Branche de travail** : `refactor/architecture` (branche principale : `main`). Solution : `AchiViewer.slnx`
   (faute de frappe historique, à conserver).
@@ -17,7 +17,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\AchiViewer.slnx                       # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\AchiViewer.slnx                       # ≈ 270 tests, ~3 s ; tous verts avant chaque commit
+dotnet test  .\AchiViewer.slnx                       # ≈ 260 tests, ~3 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -46,7 +46,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
 | `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (Version = 1), `DiagramNode.cs`, `DiagramEdge.cs` (décalages de tracé nullables, `ClearRouteOffsets`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (figure 0 = tronc, puis une branche par cible), `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine`, `LayoutResult` / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier) |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (4 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
@@ -98,6 +98,11 @@ Tests (`tests/ArchiViewer.Tests`) :
     familles, déplacement) ;
   - un texte relié à une forme garde exactement son décalage par rapport à elle.
 
+- **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur.
+  - `MultiTargetEdgeMigration` découpe à l’ouverture un ancien lien multi-cibles en liens simples.
+  - Ne pas réintroduire `AdditionalTargetIds` sans revoir l’optimiseur. L’ancien code se trouve avant le commit qui
+    les retire.
+
 ## Pièges connus (gain de temps)
 
 - **Fins de ligne** : les sources sont souvent en CRLF. Pour un remplacement multiligne, préférer l’outil Edit.
@@ -117,6 +122,7 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Liens multi-cibles retirés** : migration à l’ouverture, démo convertie.
 - **Bilan d’optimisation** : il montre les chevauchements et liens dégagés.
 - **Fermeture de l’application** : confirmation Oui / Non / Annuler pour les diagrammes modifiés.
 - **Optimisation en arrière-plan** : voile, anneau animé, bouton Annuler, ⟳ dans l’onglet.

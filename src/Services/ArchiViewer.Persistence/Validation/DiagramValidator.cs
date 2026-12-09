@@ -6,7 +6,7 @@ namespace ArchiViewer.Persistence.Validation;
 /// <summary>
 /// Validation stricte du format : identifiants uniques, énumérations définies, nombres finis,
 /// coordonnées positives, paires de décalages cohérentes, groupes d’au moins deux formes,
-/// liens multi-cibles sans doublon ni retour sur la source, décalages de libellé bornés.
+/// liens entre formes existantes, décalages de libellé bornés.
 /// </summary>
 public sealed class DiagramValidator : IDiagramValidator
 {
@@ -63,26 +63,21 @@ public sealed class DiagramValidator : IDiagramValidator
     private static bool IsValidTextColor(ColorEnum? textColor) =>
         textColor is not { } color || (Enum.IsDefined(color) && color != ColorEnum.Transparent);
 
-    private static bool IsValidEdge(DiagramEdge edge, HashSet<Guid> nodeIds)
-    {
-        var targetIds = edge.GetTargetIds().ToArray();
-        return nodeIds.Contains(edge.SourceId) &&
-               targetIds.All(nodeIds.Contains) &&
-               targetIds.Distinct().Count() == targetIds.Length &&
-               !(targetIds.Length > 1 && targetIds.Contains(edge.SourceId)) &&
-               Enum.IsDefined(edge.Direction) && Enum.IsDefined(edge.Routing) &&
-               Enum.IsDefined(edge.StrokeColor) && Enum.IsDefined(edge.StrokeStyle) &&
-               IsValidLayerOrder(edge.LayerOrder) &&
-               IsValidOffsetPair(edge.Control1OffsetX, edge.Control1OffsetY) &&
-               IsValidOffsetPair(edge.Control2OffsetX, edge.Control2OffsetY) &&
-               IsValidOffsetPair(edge.SplinePointOffsetX, edge.SplinePointOffsetY) &&
-               IsValidOffsetPair(edge.ManhattanPointOffsetX, edge.ManhattanPointOffsetY) &&
-               double.IsFinite(edge.LabelOffsetAlong) &&
-               Math.Abs(edge.LabelOffsetAlong) <= DiagramEdge.MaximumLabelAlongOffset &&
-               double.IsFinite(edge.LabelOffsetPerpendicular) &&
-               Math.Abs(edge.LabelOffsetPerpendicular) <= DiagramEdge.MaximumLabelPerpendicularOffset &&
-               edge.ManhattanBendCount is 1 or 2;
-    }
+    private static bool IsValidEdge(DiagramEdge edge, HashSet<Guid> nodeIds) =>
+        nodeIds.Contains(edge.SourceId) &&
+        nodeIds.Contains(edge.TargetId) &&
+        Enum.IsDefined(edge.Direction) && Enum.IsDefined(edge.Routing) &&
+        Enum.IsDefined(edge.StrokeColor) && Enum.IsDefined(edge.StrokeStyle) &&
+        IsValidLayerOrder(edge.LayerOrder) &&
+        IsValidOffsetPair(edge.Control1OffsetX, edge.Control1OffsetY) &&
+        IsValidOffsetPair(edge.Control2OffsetX, edge.Control2OffsetY) &&
+        IsValidOffsetPair(edge.SplinePointOffsetX, edge.SplinePointOffsetY) &&
+        IsValidOffsetPair(edge.ManhattanPointOffsetX, edge.ManhattanPointOffsetY) &&
+        double.IsFinite(edge.LabelOffsetAlong) &&
+        Math.Abs(edge.LabelOffsetAlong) <= DiagramEdge.MaximumLabelAlongOffset &&
+        double.IsFinite(edge.LabelOffsetPerpendicular) &&
+        Math.Abs(edge.LabelOffsetPerpendicular) <= DiagramEdge.MaximumLabelPerpendicularOffset &&
+        edge.ManhattanBendCount is 1 or 2;
 
     private static bool IsValidLayerOrder(int layerOrder) => layerOrder >= 0 && layerOrder <= int.MaxValue / 2;
 
