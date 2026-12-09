@@ -29,8 +29,9 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
     public const double LayerGap = 120;
     public const double WrappedRowGap = 50;
 
-    // Estimation de la taille du titre (14 px, semi-gras) et des marges intérieures d’une forme.
-    private const double CharacterWidth = 7.6;
+    // Estimation prudente de la taille du titre (14 px, semi-gras), valable aussi pour les polices larges
+    // (Comic Sans MS, Verdana), et des marges intérieures d’une forme.
+    private const double CharacterWidth = 9;
     private const double LineHeight = 19;
     private const double TextPadding = 36;
     private const double MinimumWidth = 160;
@@ -279,6 +280,8 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
             TextAlignment = DiagramTextAlignment.Center,
             FillColor = fill,
             BorderColor = border,
+            // Fonds clairs : texte foncé fixe, lisible quel que soit le thème.
+            TextColor = ColorEnum.Graphite500,
             BorderStyle = style,
             BorderThickness = 2,
             Filling = FillingStyle.Solid,
