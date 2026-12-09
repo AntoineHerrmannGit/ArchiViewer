@@ -2,6 +2,7 @@ using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Paths;
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Geometry.Shapes;
 using ArchiViewer.Layout.Physics.Model;
 
 namespace ArchiViewer.Layout.Physics.Evaluation;
@@ -13,7 +14,7 @@ namespace ArchiViewer.Layout.Physics.Evaluation;
 internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeShapes, PhysicsLayoutOptions options)
 {
     /// <summary>Points calculés le long d’une courbe de Bézier pour la remplacer par une ligne brisée.</summary>
-    public const int CurveSamples = 12;
+    public const int CurveSamples = PathFlattening.CurveSamples;
 
     /// <summary>Réduction des formes (pixels) pour ne pas compter un lien qui frôle un bord.</summary>
     public const double ShapeInset = 2;
@@ -74,7 +75,7 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
                 result[index] = [];
                 continue;
             }
-            result[index] = Flatten(shape.Figure);
+            result[index] = PathFlattening.Flatten(shape.Figure);
             if (link.LabelSize is { } size)
             {
                 labels[index] = new Rect2D(
@@ -113,41 +114,6 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
             }
         }
         return found;
-    }
-
-    private static List<Point2D> Flatten(PathFigure2D figure)
-    {
-        var points = new List<Point2D> { figure.Start };
-        var current = figure.Start;
-        foreach (var segment in figure.Segments)
-        {
-            switch (segment)
-            {
-                case CubicBezierSegment2D cubic:
-                    for (var sample = 1; sample <= CurveSamples; sample++)
-                    {
-                        var (position, _) = BezierMath.GetCubicPointAndTangent(
-                            current, cubic.Control1, cubic.Control2, cubic.End, (double)sample / CurveSamples);
-                        points.Add(position);
-                    }
-                    break;
-                case QuadraticBezierSegment2D quadratic:
-                    for (var sample = 1; sample <= CurveSamples; sample++)
-                    {
-                        var t = (double)sample / CurveSamples;
-                        var inverse = 1 - t;
-                        points.Add(new Point2D(
-                            inverse * inverse * current.X + 2 * inverse * t * quadratic.Control.X + t * t * quadratic.End.X,
-                            inverse * inverse * current.Y + 2 * inverse * t * quadratic.Control.Y + t * t * quadratic.End.Y));
-                    }
-                    break;
-                default:
-                    points.Add(segment.End);
-                    break;
-            }
-            current = segment.End;
-        }
-        return points;
     }
 
     /// <summary>Chevauchements (paires de formes qui se recouvrent) et pixels manquants sous la marge.</summary>

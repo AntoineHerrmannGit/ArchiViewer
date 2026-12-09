@@ -1,4 +1,5 @@
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Geometry.Shapes;
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 

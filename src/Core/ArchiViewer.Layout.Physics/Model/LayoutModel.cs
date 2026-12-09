@@ -1,6 +1,7 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Geometry.Shapes;
 using ArchiViewer.Layout.Physics.Clustering;
 
 namespace ArchiViewer.Layout.Physics.Model;

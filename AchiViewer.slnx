@@ -6,6 +6,7 @@
   <Folder Name="/Core/">
     <Project Path="src/Core/ArchiViewer.Editing/ArchiViewer.Editing.csproj" />
     <Project Path="src/Core/ArchiViewer.Geometry/ArchiViewer.Geometry.csproj" />
+    <Project Path="src/Core/ArchiViewer.Layout.Layered/ArchiViewer.Layout.Layered.csproj" />
     <Project Path="src/Core/ArchiViewer.Layout.Physics/ArchiViewer.Layout.Physics.csproj" />
     <Project Path="src/Core/ArchiViewer.Layout/ArchiViewer.Layout.csproj" />
   </Folder>

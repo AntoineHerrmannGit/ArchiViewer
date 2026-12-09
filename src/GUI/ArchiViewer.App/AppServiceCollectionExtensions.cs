@@ -2,6 +2,7 @@ using ArchiViewer.Analysis.DotNet;
 using ArchiViewer.App.Services;
 using ArchiViewer.Editing.Text;
 using ArchiViewer.Geometry.Edges;
+using ArchiViewer.Layout.Layered;
 using ArchiViewer.Layout.Physics;
 using ArchiViewer.Presentation;
 using ArchiViewer.Presentation.Infrastructure;
@@ -20,6 +21,7 @@ public static class AppServiceCollectionExtensions
         services.AddArchiViewerStorage();
         services.AddArchiViewerPresentation();
         services.AddArchiViewerPhysicsLayout();
+        services.AddArchiViewerLayeredLayout();
         services.AddArchiViewerDotNetAnalysis();
         services.AddSingleton<INodeTextMeasurer, WpfTextMeasurer>();
         services.Replace(ServiceDescriptor.Singleton<IEdgeLabelMeasurer, WpfEdgeLabelMeasurer>());

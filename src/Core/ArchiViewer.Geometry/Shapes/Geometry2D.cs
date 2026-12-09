@@ -1,10 +1,10 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Primitives;
 
-namespace ArchiViewer.Layout.Physics.Model;
+namespace ArchiViewer.Geometry.Shapes;
 
-/// <summary>Calculs géométriques du moteur : écarts entre formes, intersections de segments, segment et forme.</summary>
-internal static class Geometry2D
+/// <summary>Calculs géométriques des moteurs de mise en page : écarts entre formes, intersections de segments, segment et forme.</summary>
+public static class Geometry2D
 {
     /// <summary>
     /// Écart entre les bords de deux rectangles : distance euclidienne s’ils sont séparés,
