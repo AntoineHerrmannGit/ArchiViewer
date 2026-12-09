@@ -1,3 +1,5 @@
+using ArchiViewer.Analysis.DotNet.Model;
+
 namespace ArchiViewer.Analysis.DotNet.Diagram;
 
 /// <summary>Contenu du diagramme de dépendances.</summary>
@@ -5,7 +7,7 @@ public sealed record DependencyDiagramOptions
 {
     public static DependencyDiagramOptions Default { get; } = new();
 
-    /// <summary>Paquets NuGet affichés (sur la dernière rangée), reliés aux projets qui les référencent.</summary>
+    /// <summary>Paquets NuGet affichés, chacun dans la forme du projet qui le déclare.</summary>
     public bool IncludePackages { get; init; } = true;
 
     /// <summary>Paquets masqués : identifiant qui commence par l’un de ces préfixes (casse ignorée), par exemple « System. ».</summary>
@@ -25,6 +27,9 @@ public sealed record DependencyDiagramOptions
 
     /// <summary>Nombre maximal de formes par rangée ; une couche plus large est répartie sur plusieurs rangées.</summary>
     public int MaximumNodesPerRow { get; init; } = 8;
+
+    public bool IsProjectShown(ProjectModel project) =>
+        (IncludeTestProjects || !project.IsTestProject) && (IncludeExternalProjects || project.IsInSolution);
 
     public bool IsPackageShown(string packageId) =>
         IncludePackages &&

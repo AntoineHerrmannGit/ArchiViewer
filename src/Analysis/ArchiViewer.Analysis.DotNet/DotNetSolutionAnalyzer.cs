@@ -1,6 +1,6 @@
 using ArchiViewer.Analysis.DotNet.Diagram;
 using ArchiViewer.Analysis.DotNet.Reading;
-using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Analysis.DotNet.Model;
 
 namespace ArchiViewer.Analysis.DotNet;
 
@@ -42,23 +42,30 @@ public sealed class DotNetSolutionAnalyzer(ISolutionAnalyzer analyzer, IDependen
         cancellation.ThrowIfCancellationRequested();
 
         var packages = options.Get(Packages);
-        var document = builder.Build(solution, new DependencyDiagramOptions
+        var diagramOptions = new DependencyDiagramOptions
         {
             IncludePackages = packages != "aucun",
             ExcludedPackagePrefixes = packages == "sans-systeme" ? SystemPackagePrefixes : [],
             IncludeTestProjects = options.Get(TestProjects),
             IncludeExternalProjects = options.Get(ExternalProjects),
-        });
+        };
 
-        return new AnalysisResult(document, Summarize(document), solution.Warnings);
+        return new AnalysisResult(builder.Build(solution, diagramOptions), Summarize(solution, diagramOptions), solution.Warnings);
     }
 
-    /// <summary>« 14 projets, 6 paquets » : les projets sont des rectangles, les paquets des ellipses.</summary>
-    public static string Summarize(DiagramDocument document)
+    /// <summary>« 14 projets, 6 paquets » : projets affichés, et paquets distincts listés dans leurs formes.</summary>
+    public static string Summarize(SolutionModel solution, DependencyDiagramOptions options)
     {
-        var projects = document.Nodes.Count(node => node.Shape == DiagramShapeKind.Rectangle);
-        var packages = document.Nodes.Count(node => node.Shape == DiagramShapeKind.Ellipse);
-        return $"{Count(projects, "projet")}, {Count(packages, "paquet")}";
+        ArgumentNullException.ThrowIfNull(solution);
+        ArgumentNullException.ThrowIfNull(options);
+        var projects = solution.Projects.Where(options.IsProjectShown).ToList();
+        var packages = projects
+            .SelectMany(project => project.PackageReferences)
+            .Select(package => package.Id)
+            .Where(options.IsPackageShown)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+        return $"{Count(projects.Count, "projet")}, {Count(packages, "paquet")}";
     }
 
     private static string Count(int count, string noun) => count > 1 ? $"{count} {noun}s" : $"{count} {noun}";

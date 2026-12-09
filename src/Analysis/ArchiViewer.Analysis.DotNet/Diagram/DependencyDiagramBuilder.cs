@@ -7,12 +7,14 @@ using ArchiViewer.Domain.Styling;
 namespace ArchiViewer.Analysis.DotNet.Diagram;
 
 /// <summary>
-/// Diagramme en couches : chaque projet est placé au-dessus des projets dont il dépend, les paquets NuGet sur la
-/// dernière rangée. Les liens vont du projet qui dépend vers sa dépendance. L’ordre dans chaque couche est affiné
-/// par barycentres pour limiter les croisements ; l’optimiseur peut ensuite améliorer la disposition.
+/// Diagramme en couches : chaque projet est placé au-dessus des projets dont il dépend. Les paquets NuGet
+/// figurent dans la forme du projet qui les déclare (une note : le projet en titre, ses paquets en dessous) ; un
+/// projet sans paquet affiché est un rectangle. Les liens, en tracé Manhattan, vont du projet qui dépend vers sa
+/// dépendance. L’ordre dans chaque couche est affiné par barycentres pour limiter les croisements ; l’optimiseur
+/// peut ensuite améliorer la disposition.
 /// <para>
 /// Le résultat est déterministe : les identifiants sont déduits des chemins (relatifs à la solution) et des
-/// identifiants de paquets. Analyser deux fois la même solution donne le même document.
+/// noms des dossiers de solution. Analyser deux fois la même solution donne le même document.
 /// </para>
 /// </summary>
 public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
@@ -22,15 +24,19 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
     public const double LayerGap = 120;
     public const double WrappedRowGap = 50;
 
-    // Estimation prudente de la taille du titre (14 px, semi-gras), valable aussi pour les polices larges
-    // (Comic Sans MS, Verdana), et des marges intérieures d’une forme.
-    private const double CharacterWidth = 9;
-    private const double LineHeight = 19;
+    // Estimation prudente de la taille du texte, valable aussi pour les polices larges (Comic Sans MS, Verdana) :
+    // titre en 14 px semi-gras, paquets en 12 px. La hauteur d’une note est recalculée à l’ouverture avec la
+    // police réelle ; l’estimation sert à la disposition initiale.
+    private const double TitleCharacterWidth = 9;
+    private const double BodyCharacterWidth = 7.5;
+    private const double TitleLineHeight = 19;
+    private const double BodyLineHeight = 16;
+    private const double NotePadding = 10;
+    private const double NoteSeparatorSpacing = 13;
     private const double TextPadding = 36;
     private const double MinimumWidth = 160;
     private const double MaximumWidth = 420;
     private const double MinimumHeight = 64;
-    private const double EllipseFactor = 1.35;
 
     public DiagramDocument Build(SolutionModel solution, DependencyDiagramOptions? options = null)
     {
@@ -40,44 +46,30 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
 
         var projects = new Dictionary<string, DependencyItem>(StringComparer.OrdinalIgnoreCase);
         var items = new List<DependencyItem>();
-        foreach (var project in solution.Projects)
+        foreach (var project in solution.Projects.Where(options.IsProjectShown))
         {
-            if ((!options.IncludeTestProjects && project.IsTestProject) || (!options.IncludeExternalProjects && !project.IsInSolution))
-                continue;
-
-            var item = new DependencyItem("projet:" + RelativeKey(solutionDirectory, project.Path), project.Name, project);
+            var packages = project.PackageReferences
+                .Where(package => options.IsPackageShown(package.Id))
+                .DistinctBy(package => package.Id, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(package => package.Id, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            var item = new DependencyItem("projet:" + RelativeKey(solutionDirectory, project.Path), project, packages);
             projects[project.Path] = item;
             items.Add(item);
         }
 
-        var packages = new Dictionary<string, DependencyItem>(StringComparer.OrdinalIgnoreCase);
         var links = new List<DependencyLink>();
-        foreach (var item in items.ToList())
+        foreach (var item in items)
         {
-            var project = item.Project!;
-            foreach (var reference in project.ProjectReferences)
+            foreach (var reference in item.Project.ProjectReferences)
             {
                 if (projects.TryGetValue(reference, out var target) && target != item)
-                    links.Add(new DependencyLink(item, target, null));
-            }
-
-            foreach (var package in project.PackageReferences.Where(package => options.IsPackageShown(package.Id)))
-            {
-                if (!packages.TryGetValue(package.Id, out var target))
                 {
-                    target = new DependencyItem("paquet:" + package.Id.ToLowerInvariant(), package.Id, null);
-                    packages[package.Id] = target;
+                    links.Add(new DependencyLink(item, target));
+                    item.Dependencies.Add(target);
+                    target.Dependents.Add(item);
                 }
-                target.Versions.Add(package.Version);
-                links.Add(new DependencyLink(item, target, package.Version));
             }
-        }
-
-        items.AddRange(packages.Values.OrderBy(package => package.Name, StringComparer.OrdinalIgnoreCase));
-        foreach (var link in links)
-        {
-            link.Source.Dependencies.Add(link.Target);
-            link.Target.Dependents.Add(link.Source);
         }
 
         var layers = BuildLayers(items);
@@ -105,8 +97,8 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
     // ----- Couches -----
 
     /// <summary>
-    /// Couche d’un projet = longueur du plus long chemin vers ses dépendances de projet ; les paquets forment la
-    /// couche du bas. Une référence circulaire (invalide pour MSBuild) est ignorée pour le calcul.
+    /// Couche d’un projet = longueur du plus long chemin vers ses dépendances. Une référence circulaire (invalide
+    /// pour MSBuild) est ignorée pour le calcul.
     /// </summary>
     private static List<List<DependencyItem>> BuildLayers(List<DependencyItem> items)
     {
@@ -121,7 +113,7 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
                 return -1; // cycle
 
             var height = 0;
-            foreach (var dependency in item.Dependencies.Where(dependency => dependency.IsProject))
+            foreach (var dependency in item.Dependencies)
                 height = Math.Max(height, Height(dependency) + 1);
 
             visiting.Remove(item);
@@ -129,21 +121,14 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
             return height;
         }
 
-        var projectItems = items.Where(item => item.IsProject).ToList();
-        foreach (var item in projectItems)
+        foreach (var item in items)
             Height(item);
 
-        var layers = projectItems
+        return items
             .GroupBy(item => heights[item])
             .OrderByDescending(group => group.Key)
             .Select(group => group.OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase).ToList())
             .ToList();
-
-        var packageLayer = items.Where(item => !item.IsProject).ToList();
-        if (packageLayer.Count > 0)
-            layers.Add(packageLayer);
-
-        return layers;
     }
 
     /// <summary>Balayages par barycentres : vers le bas (d’après les dépendants), vers le haut, puis vers le bas.</summary>
@@ -225,7 +210,7 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
 
         var folders = items
             .Where(item => item.Project is { IsInSolution: true, SolutionFolder: { Length: > 0 } })
-            .GroupBy(item => item.Project!.SolutionFolder!, StringComparer.OrdinalIgnoreCase)
+            .GroupBy(item => item.Project.SolutionFolder!, StringComparer.OrdinalIgnoreCase)
             .Where(group => group.Count() >= 2);
         foreach (var folder in folders)
         {
@@ -239,35 +224,32 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
 
     private static DiagramNode CreateNode(DependencyItem item, DependencyDiagramOptions options)
     {
-        var lines = new List<string> { item.Name };
-        if (item.Project is { } project)
-        {
-            if (options.ShowTargetFrameworks && project.TargetFrameworks.Count > 0)
-                lines.Add(string.Join(", ", project.TargetFrameworks));
-            if (!project.IsLoaded)
-                lines.Add("(introuvable)");
-        }
-        else if (item.Versions.Count == 1 && item.Versions.First() is { } version)
-        {
-            lines.Add(version);
-        }
+        var project = item.Project;
+        var title = new List<string> { item.Name };
+        if (options.ShowTargetFrameworks && project.TargetFrameworks.Count > 0)
+            title.Add(string.Join(", ", project.TargetFrameworks));
+        if (!project.IsLoaded)
+            title.Add("(introuvable)");
+        var body = item.Packages
+            .Select(package => package.Version is { } version ? $"{package.Id} {version}" : package.Id)
+            .ToList();
 
-        var shape = item.IsProject ? DiagramShapeKind.Rectangle : DiagramShapeKind.Ellipse;
-        var (width, height) = EstimateSize(lines, shape == DiagramShapeKind.Ellipse);
-        var (fill, border, style) = item.Project switch
+        var (fill, border, style) = project switch
         {
-            null => (ColorEnum.Amber100, ColorEnum.Amber500, LineStyle.Solid),
             { IsLoaded: false } => (ColorEnum.Red100, ColorEnum.Red500, LineStyle.Dashed),
             { IsInSolution: false } => (ColorEnum.Graphite100, ColorEnum.Graphite500, LineStyle.Dashed),
             { IsTestProject: true } => (ColorEnum.Sage100, ColorEnum.Sage500, LineStyle.Solid),
             _ => (ColorEnum.Blue100, ColorEnum.Blue500, LineStyle.Solid),
         };
+        var (width, height) = EstimateSize(title, body);
 
         return new DiagramNode
         {
             Id = DeriveId(item.Key),
-            Title = string.Join('\n', lines),
-            Shape = shape,
+            Title = string.Join('\n', title),
+            Body = string.Join('\n', body),
+            ShowBodySeparator = body.Count > 0,
+            Shape = body.Count > 0 ? DiagramShapeKind.Note : DiagramShapeKind.Rectangle,
             Width = width,
             Height = height,
             TextAlignment = DiagramTextAlignment.Center,
@@ -281,39 +263,42 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
         };
     }
 
-    private static DiagramEdge CreateEdge(DependencyLink link, int layerOrder)
+    private static DiagramEdge CreateEdge(DependencyLink link, int layerOrder) => new()
     {
-        var isPackage = !link.Target.IsProject;
-        return new DiagramEdge
-        {
-            Id = DeriveId("lien:" + link.Source.Key + "→" + link.Target.Key),
-            SourceId = link.Source.Node!.Id,
-            TargetId = link.Target.Node!.Id,
-            // La version n’apparaît sur le lien que si les projets n’utilisent pas tous la même.
-            Label = isPackage && link.Target.Versions.Count > 1 ? link.Version ?? "?" : string.Empty,
-            Direction = EdgeDirection.Forward,
-            Routing = EdgeRouting.Straight,
-            StrokeColor = isPackage ? ColorEnum.Amber500 : ColorEnum.Blue500,
-            StrokeStyle = isPackage ? LineStyle.Dashed : LineStyle.Solid,
-            LayerOrder = layerOrder,
-        };
-    }
+        Id = DeriveId("lien:" + link.Source.Key + "→" + link.Target.Key),
+        SourceId = link.Source.Node!.Id,
+        TargetId = link.Target.Node!.Id,
+        Label = string.Empty,
+        Direction = EdgeDirection.Forward,
+        // Tracé Manhattan : les liens contournent mieux les formes qu’en ligne droite, et l’optimiseur évalue ce
+        // tracé réel.
+        Routing = EdgeRouting.Manhattan,
+        StrokeColor = ColorEnum.Blue500,
+        StrokeStyle = LineStyle.Solid,
+        LayerOrder = layerOrder,
+    };
 
-    /// <summary>Taille estimée du titre, retours à la ligne compris, arrondie à la dizaine.</summary>
-    private static (double Width, double Height) EstimateSize(IReadOnlyList<string> lines, bool ellipse)
+    /// <summary>
+    /// Taille estimée, retours à la ligne compris, arrondie à la dizaine : le titre seul (rectangle), ou le titre,
+    /// la séparation et la liste des paquets (note).
+    /// </summary>
+    private static (double Width, double Height) EstimateSize(IReadOnlyList<string> title, IReadOnlyList<string> body)
     {
-        var widest = lines.Max(line => line.Length) * CharacterWidth + TextPadding;
-        var width = Math.Clamp(widest, MinimumWidth, MaximumWidth);
+        var widest = Math.Max(
+            title.Max(line => line.Length) * TitleCharacterWidth,
+            body.Select(line => line.Length * BodyCharacterWidth).DefaultIfEmpty(0).Max());
+        var width = Math.Ceiling(Math.Clamp(widest + TextPadding, MinimumWidth, MaximumWidth) / 10) * 10;
         var textWidth = width - TextPadding;
-        var lineCount = lines.Sum(line => Math.Max(1, (int)Math.Ceiling(line.Length * CharacterWidth / textWidth)));
-        var height = Math.Max(MinimumHeight, lineCount * LineHeight + TextPadding);
-        if (ellipse)
-        {
-            width *= EllipseFactor;
-            height *= EllipseFactor;
-        }
 
-        return (Math.Ceiling(width / 10) * 10, Math.Ceiling(height / 10) * 10);
+        static int Lines(IEnumerable<string> lines, double characterWidth, double available) =>
+            lines.Sum(line => Math.Max(1, (int)Math.Ceiling(line.Length * characterWidth / available)));
+
+        var titleHeight = Lines(title, TitleCharacterWidth, textWidth) * TitleLineHeight;
+        var height = body.Count == 0
+            ? Math.Max(MinimumHeight, titleHeight + TextPadding)
+            : 2 * NotePadding + titleHeight + NoteSeparatorSpacing + Lines(body, BodyCharacterWidth, textWidth) * BodyLineHeight;
+
+        return (width, Math.Ceiling(height / 10) * 10);
     }
 
     // ----- Identifiants -----

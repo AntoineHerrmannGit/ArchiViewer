@@ -93,13 +93,16 @@ le diagramme, marqué « (introuvable) ». Seul un fichier de solution illisible
 
 ## Le diagramme produit
 
-- **Disposition en couches** : un projet est placé au-dessus de tous les projets dont il dépend, et les paquets
-  sur la dernière rangée. Une couche de plus de `MaximumNodesPerRow` formes (8 par défaut) s’étale sur plusieurs
+- **Disposition en couches** : un projet est placé au-dessus de tous les projets dont il dépend. Une couche de plus de `MaximumNodesPerRow` formes (8 par défaut) s’étale sur plusieurs
   rangées. L’ordre dans chaque couche est affiné par barycentres (trois balayages) pour limiter les croisements.
   L’optimiseur peut ensuite améliorer la disposition.
-- **Liens** : orientés du projet qui dépend vers sa dépendance. Bleus et pleins entre projets, ambre et tiretés
-  vers un paquet. La version d’un paquet figure sous son nom si tous les projets utilisent la même ; sinon, chaque
-  lien porte la sienne (`?` si elle est inconnue).
+- **Paquets NuGet** : aucun paquet n’a sa propre forme. Chacun figure dans la forme du projet qui le déclare,
+  avec sa version (`Serilog 4.0.0`, l’identifiant seul si la version est inconnue), par ordre alphabétique. Un
+  projet qui affiche des paquets est une **note** : le projet (nom, frameworks) en titre, ses paquets sous le trait
+  de séparation. Un projet sans paquet affiché est un rectangle.
+- **Liens** : orientés du projet qui dépend vers sa dépendance, bleus et pleins, en **tracé Manhattan**. Les
+  segments horizontaux et verticaux contournent mieux les formes qu’une ligne droite, et l’optimiseur évalue ce
+  tracé réel (solution ArchiViewer : 0 lien sous une forme après optimisation, contre 2 en ligne droite).
 - **Formes** :
 
   | Nature | Forme | Couleurs | Contour |
@@ -108,19 +111,20 @@ le diagramme, marqué « (introuvable) ». Seul un fichier de solution illisible
   | projet de tests | rectangle | `Sage100` / `Sage500` | plein |
   | projet hors solution | rectangle | `Graphite100` / `Graphite500` | tireté |
   | projet introuvable | rectangle | `Red100` / `Red500` | tireté |
-  | paquet NuGet | ellipse | `Amber100` / `Amber500` | plein |
 
-  La taille est estimée d’après le texte, faute de mesure WPF dans ce projet.
+  Un projet qui affiche des paquets garde ces couleurs, en forme de note. Le texte est toujours `Graphite500`
+  (lisible sur ces fonds clairs, quel que soit le thème). La taille est estimée d’après le texte, faute de mesure
+  WPF dans ce projet ; la hauteur d’une note est recalculée à l’ouverture avec la police réelle.
 - **Groupes** : un par dossier de solution qui contient au moins deux projets affichés.
 - **Déterminisme** : les identifiants des formes, des liens et des groupes sont des empreintes du chemin relatif
-  du projet, de l’identifiant du paquet ou du nom du dossier. Analyser deux fois la même solution donne le même
+  du projet ou du nom du dossier. Analyser deux fois la même solution donne le même
   document, ce qui permettra plus tard de comparer deux analyses.
 
 ## Options (`DependencyDiagramOptions`)
 
 | Option | Défaut | Effet |
 |---|---|---|
-| `IncludePackages` | vrai | paquets NuGet affichés |
+| `IncludePackages` | vrai | paquets NuGet listés dans la forme de leur projet |
 | `ExcludedPackagePrefixes` | aucun | paquets masqués par préfixe, casse ignorée (`"System."`) |
 | `IncludeTestProjects` | vrai | projets de tests affichés |
 | `IncludeExternalProjects` | vrai | projets hors solution affichés |

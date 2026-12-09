@@ -44,6 +44,9 @@ Ajouter une forme depuis le menu ou un raccourci quitte aussi la page d’accuei
   référencés hors de la solution.
 - **Optimiser la disposition après l’analyse** : lance l’optimiseur sur le résultat (annulable par Ctrl+Z).
 
+Dans le diagramme, chaque projet est une forme qui liste ses paquets NuGet sous son nom ; les liens, en tracé
+Manhattan, vont d’un projet vers ceux dont il dépend.
+
 Les choix sont mémorisés. L’analyse tourne en arrière-plan, comme l’optimisation ; **Annuler** la stoppe. Le
 diagramme s’ouvre dans l’onglet de la page d’accueil, ou dans un nouvel onglet si l’onglet actif contient déjà un
 diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s’exporte.

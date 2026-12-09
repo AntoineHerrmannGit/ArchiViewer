@@ -1,5 +1,7 @@
 using ArchiViewer.Analysis;
 using ArchiViewer.Analysis.DotNet;
+using ArchiViewer.Analysis.DotNet.Diagram;
+using ArchiViewer.Analysis.DotNet.Model;
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Persistence.Validation;
 using Microsoft.Extensions.DependencyInjection;
@@ -83,8 +85,10 @@ public sealed class CodeAnalyzerTests
     [Fact]
     public void DotNet_BilanAuSingulier()
     {
-        var document = new DiagramDocument { Nodes = [new DiagramNode(), new DiagramNode { Shape = DiagramShapeKind.Ellipse }] };
-        Assert.Equal("1 projet, 1 paquet", DotNetSolutionAnalyzer.Summarize(document));
+        var project = new ProjectModel("A", @"C:\Depot\A\A.csproj", null, true, true, "Microsoft.NET.Sdk", ["net10.0"], false, [],
+            [new PackageReferenceModel("Serilog", "4.0.0"), new PackageReferenceModel("serilog", "4.0.0")]);
+        var solution = new SolutionModel("S", @"C:\Depot\S.slnx", [project], []);
+        Assert.Equal("1 projet, 1 paquet", DotNetSolutionAnalyzer.Summarize(solution, DependencyDiagramOptions.Default));
     }
 
     private static double Y(DiagramDocument document, string name) =>

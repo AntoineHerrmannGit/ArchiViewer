@@ -141,6 +141,8 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Analyse .NET : paquets dans la forme de leur projet** (note : projet en titre, paquets en dessous), liens
+  Manhattan. **Règle « un fichier, un type »** appliquée à toute la solution.
 - **Page d’accueil et analyse dans l’interface** : tuiles (`IStartAction`), 10 récents (clic droit › « Supprimer de
   la liste »), reprise d’une analyse à l’état de sa dernière fermeture, dialogue unique, avertissements en barre d’état.
   `Fichier › Nouveau` ouvre l’accueil.
