@@ -82,6 +82,44 @@ public sealed record PhysicsLayoutOptions
     /// <summary>Nombre maximal d’échanges évalués sur l’ensemble du calcul.</summary>
     public int MaximumSwapEvaluations { get; init; } = 150;
 
+    // ----- Longs déplacements -----
+
+    /// <summary>
+    /// Nombre maximal de relocalisations évaluées sur l’ensemble du calcul : une forme mal placée est essayée
+    /// loin de sa place, près de chacun de ses voisins ou à la place d’une autre forme.
+    /// </summary>
+    public int MaximumRelocationEvaluations { get; init; } = 160;
+
+    /// <summary>Positions candidates (les plus prometteuses selon une estimation rapide) évaluées par relocalisation.</summary>
+    public int RelocationCandidates { get; init; } = 4;
+
+    /// <summary>Nombre maximal de déplacements de blocs (groupe ou famille retournés, tournés, échangés) évalués.</summary>
+    public int MaximumBlockEvaluations { get; init; } = 60;
+
+    /// <summary>Pas du recuit simulé (0 : pas de recuit). Chaque pas propose un mouvement et le juge.</summary>
+    public int AnnealingSteps { get; init; } = 120;
+
+    /// <summary>
+    /// Température de départ du recuit, dans l’unité du coût pondéré : un mouvement qui coûte autant est accepté
+    /// une fois sur e (≈ 37 %) au début. Elle baisse géométriquement jusqu’à <see cref="AnnealingEndTemperature"/>.
+    /// </summary>
+    public double AnnealingStartTemperature { get; init; } = 150;
+
+    /// <summary>Température finale du recuit.</summary>
+    public double AnnealingEndTemperature { get; init; } = 3;
+
+    /// <summary>Graine de la suite pseudo-aléatoire du recuit : la même graine redonne exactement le même calcul.</summary>
+    public ulong AnnealingSeed { get; init; } = 20261209;
+
+    /// <summary>
+    /// Coût d’une faute prioritaire (chevauchement, lien sous une forme) pour le recuit, qui a besoin d’une seule valeur.
+    /// La décision finale, elle, reste lexicographique.
+    /// </summary>
+    public double AnnealingFaultCost { get; init; } = 400;
+
+    /// <summary>Essayer aussi des départs calculés à partir des seuls liens (par couches, en grille par familles).</summary>
+    public bool UseGlobalStarts { get; init; } = true;
+
     // ----- Poids de l’évaluation (en « pixels de déplacement équivalents ») -----
 
     /// <summary>

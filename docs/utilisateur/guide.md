@@ -98,7 +98,10 @@ Il fonctionne comme un petit système physique :
 
 - les liens rapprochent les formes reliées ;
 - les formes trop proches se repoussent ;
-- les formes reliées par des liens qui se croisent sont échangées quand cela améliore le résultat.
+- les formes reliées par des liens qui se croisent sont échangées quand cela améliore le résultat ;
+- il essaie aussi de **grands changements** : déplacer une forme mal placée à l’autre bout du diagramme, retourner
+  ou tourner tout un groupe, ou repartir d’une disposition calculée à partir des seuls liens. Ces changements ne
+  sont gardés que s’ils apportent nettement plus qu’ils n’éloignent de votre disposition.
 
 Les **textes** sont traités à part :
 
@@ -110,7 +113,7 @@ Les **textes** sont traités à part :
 > Diagramme optimisé (croisements de liens : 4 → 6 ; liens passant sous une forme : 35 → 0) — Ctrl+Z permet d’annuler
 
 Dans cet exemple, l’optimiseur a accepté deux croisements de plus pour dégager 35 liens qui passaient sous des
-formes. Cette règle passe avant les croisements.
+formes : cette règle passe avant les croisements.
 
 Ce qu’il faut savoir :
 

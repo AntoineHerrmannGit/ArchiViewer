@@ -292,7 +292,7 @@ public sealed class PhysicsLayoutEngineTests
     }
 
     [Fact]
-    public void Optimiser_Demo_SansChevauchementNiLienSousForme()
+    public void Optimiser_Demo_SansChevauchementNiLienSousFormeNiCroisementEnPlus()
     {
         var document = TestServices.Serializer.Deserialize(File.ReadAllText(TestServices.DemoPath));
         var before = Score(document);
@@ -304,7 +304,7 @@ public sealed class PhysicsLayoutEngineTests
         Assert.Equal(0, after.Overlaps);
         Assert.Equal(0, after.EdgesThroughShapes);
         Assert.True(before.EdgesThroughShapes > 0);
-        // Pas d’assertion sur les croisements : dégager les liens passe avant, quitte à en ajouter quelques-uns.
+        Assert.True(after.Crossings <= before.Crossings);
         Assert.Equal(document.Nodes.Count, result.NodePositions.Count);
     }
 

@@ -17,7 +17,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\AchiViewer.slnx                       # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\AchiViewer.slnx                       # ≈ 260 tests, ~3 s ; tous verts avant chaque commit
+dotnet test  .\AchiViewer.slnx                       # ≈ 270 tests, ~6 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -49,7 +49,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine`, `LayoutResult` / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier) |
-| `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (4 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
+| `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Services/ArchiViewer.Storage` | écriture atomique | `AtomicFileStorage.cs` |
 | `Services/ArchiViewer.Persistence` | JSON, validation, migrations, exports | `Json/JsonDiagramSerializer.cs`, `Validation/DiagramValidator.cs` (strict), `Migrations/`, `Export/` |
 | `Services/ArchiViewer.Settings` | `UserSettings` (record, `Equals` sur le contenu des listes) | `JsonUserSettingsStore.cs`, `DocumentTabPlacement*.cs` |
@@ -93,7 +93,8 @@ Tests (`tests/ArchiViewer.Tests`) :
   - le diagramme est grisé et immuable (`IsEditable`), le reste de l’application reste utilisable ;
   - un résultat arrivé après la fermeture de l’onglet est ignoré.
 - **Moteur physique** :
-  - déterministe : pas de hasard, budget compté en itérations ;
+  - déterministe : budget compté en itérations, seul hasard = `DeterministicRandom` à graine fixe (recuit) ;
+  - longs déplacements : relocalisations, blocs, recuit, départs globaux (7 départs en tout) ;
   - priorités : chevauchements, puis liens sous une forme, puis coût pondéré (croisements ×100, groupes,
     familles, déplacement) ;
   - un texte relié à une forme garde exactement son décalage par rapport à elle.
@@ -122,6 +123,7 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Optimiseur : longs déplacements** (`RelocationSearch`, `BlockMoveSearch`, `AnnealingSearch`, `Starts/GlobalStarts`) ; démo 4 → 0 croisement, ≈ 1,6 s.
 - **Liens multi-cibles retirés** : migration à l’ouverture, démo convertie.
 - **Bilan d’optimisation** : il montre les chevauchements et liens dégagés.
 - **Fermeture de l’application** : confirmation Oui / Non / Annuler pour les diagrammes modifiés.

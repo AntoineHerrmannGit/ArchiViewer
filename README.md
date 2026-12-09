@@ -70,7 +70,9 @@ avec **Fichier › Ouvrir…**.
 
 - les liens rapprochent les formes reliées ;
 - les formes trop proches se repoussent ;
-- des formes sont échangées pour défaire des croisements de liens.
+- des formes sont échangées pour défaire des croisements de liens ;
+- de grands changements sont aussi essayés : une forme mal placée déplacée loin, un groupe retourné ou tourné,
+  une disposition recalculée à partir des seuls liens.
 
 Le résultat respecte, par ordre de priorité :
 

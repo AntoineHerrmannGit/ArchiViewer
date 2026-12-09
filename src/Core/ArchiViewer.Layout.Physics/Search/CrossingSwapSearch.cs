@@ -28,7 +28,7 @@ internal sealed class CrossingSwapSearch(
     /// <summary>Applique les échanges bénéfiques et renvoie la note de la disposition obtenue.</summary>
     public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken)
     {
-        var tried = new HashSet<(int, int, string)>();
+        var tried = new HashSet<(int, int, int)>();
         var improved = true;
         while (improved && _evaluations < options.MaximumSwapEvaluations)
         {
@@ -43,14 +43,13 @@ internal sealed class CrossingSwapSearch(
                         return current;
 
                     // Ne pas réessayer le même échange depuis la même disposition.
-                    var key = (a, b, StateKey());
+                    var key = (a, b, model.Fingerprint());
                     if (!tried.Add(key))
                         continue;
 
                     var snapshot = model.Snapshot();
-                    Swap(a, b);
-                    simulation.Run(options.SwapRelaxationIterations, options.RefinementTemperature / 2, options.FinalTemperature, cancellationToken);
-                    OverlapRemover.Apply(model, options);
+                    model.SwapBodies(a, b);
+                    Trial.Settle(model, simulation, options, cancellationToken);
                     _evaluations++;
                     var score = evaluator.Evaluate();
                     if (score.IsBetterThan(current))
@@ -85,24 +84,4 @@ internal sealed class CrossingSwapSearch(
         }
     }
 
-    private void Swap(int a, int b)
-    {
-        (model.CenterX[a], model.CenterX[b]) = (model.CenterX[b], model.CenterX[a]);
-        (model.CenterY[a], model.CenterY[b]) = (model.CenterY[b], model.CenterY[a]);
-        (model.AnchorX[a], model.AnchorX[b]) = (model.AnchorX[b], model.AnchorX[a]);
-        (model.AnchorY[a], model.AnchorY[b]) = (model.AnchorY[b], model.AnchorY[a]);
-        model.SyncSatellites();
-    }
-
-    /// <summary>Empreinte grossière de la disposition (positions arrondies au pixel).</summary>
-    private string StateKey()
-    {
-        var hash = new HashCode();
-        foreach (var body in model.Movers)
-        {
-            hash.Add(Math.Round(model.CenterX[body]));
-            hash.Add(Math.Round(model.CenterY[body]));
-        }
-        return hash.ToHashCode().ToString(System.Globalization.CultureInfo.InvariantCulture);
-    }
 }

@@ -5,6 +5,7 @@ using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 using ArchiViewer.Layout.Physics.Search;
 using ArchiViewer.Layout.Physics.Simulation;
+using ArchiViewer.Layout.Physics.Starts;
 
 namespace ArchiViewer.Layout.Physics;
 
@@ -16,10 +17,14 @@ namespace ArchiViewer.Layout.Physics;
 /// <list type="number">
 /// <item>Modèle : satellites (textes collés), groupes, familles de la matrice d’adjacence.</item>
 /// <item>Pour chaque tour : relaxation (la température baisse), suppression des chevauchements,
-/// déplacements ciblés des formes traversées par un lien, puis échanges sur les croisements.
+/// déplacements ciblés des formes traversées par un lien, relocalisations lointaines des formes en faute,
+/// retournements et échanges de blocs, puis échanges sur les croisements.
 /// On s’arrête quand un tour n’apporte plus rien.</item>
-/// <item>Ce déroulement est lancé depuis plusieurs réglages (« départs ») en parallèle ; on garde la meilleure
-/// disposition, qui n’est renvoyée que si elle est nettement meilleure que celle de départ.</item>
+/// <item>Un recuit simulé déterministe part ensuite de la meilleure disposition, pour sortir d’un optimum local ;
+/// s’il trouve mieux, les recherches locales affinent son résultat.</item>
+/// <item>Ce déroulement est lancé depuis plusieurs départs en parallèle : la disposition de l’utilisateur avec
+/// plusieurs réglages, et des dispositions calculées à partir des seuls liens (par couches, en grille par familles).
+/// On garde la meilleure disposition, qui n’est renvoyée que si elle est nettement meilleure que celle de départ.</item>
 /// <item>Si des formes sont passées en coordonnées négatives, tout le diagramme est décalé d’un bloc.</item>
 /// </list>
 /// Le budget est un nombre d’itérations, pas une durée : le même diagramme donne le même résultat sur toutes les machines.
@@ -44,12 +49,13 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
         var initialScore = new LayoutEvaluator(reference, edgeShapes, _options).Evaluate();
 
         // Plusieurs départs indépendants, calculés en parallèle ; chacun est noté avec les réglages de référence.
-        var variants = StartVariants(_options);
-        var outcomes = new (LayoutSnapshot Snapshot, LayoutScore Score)[variants.Count];
-        Parallel.For(0, variants.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
+        var plans = StartPlans(_options);
+        var outcomes = new (LayoutSnapshot Snapshot, LayoutScore Score)[plans.Count];
+        Parallel.For(0, plans.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
         {
             var model = LayoutModel.Build(document);
-            Search(model, variants[index], cancellationToken);
+            GlobalStarts.Apply(model, plans[index].Options, plans[index].Kind);
+            Search(model, plans[index].Options, cancellationToken);
             outcomes[index] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
         });
 
@@ -91,6 +97,25 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
         options with { BlockStiffness = 0, BlockSpreadWeight = 0 }
     ];
 
+    /// <summary>
+    /// Tous les départs : la disposition de l’utilisateur avec chaque réglage de <see cref="StartVariants"/>, puis,
+    /// si <see cref="PhysicsLayoutOptions.UseGlobalStarts"/>, les départs globaux. Chaque départ a sa propre graine
+    /// de recuit. L’ordre compte : à note égale, le premier départ l’emporte (la disposition de l’utilisateur).
+    /// </summary>
+    internal static IReadOnlyList<StartPlan> StartPlans(PhysicsLayoutOptions options)
+    {
+        var plans = StartVariants(options).Select(variant => new StartPlan(variant, StartKind.Current)).ToList();
+        if (options.UseGlobalStarts)
+        {
+            plans.Add(new StartPlan(options, StartKind.LayeredVertical));
+            plans.Add(new StartPlan(options, StartKind.LayeredHorizontal));
+            plans.Add(new StartPlan(options, StartKind.FamilyGrid));
+        }
+        return plans
+            .Select((plan, index) => plan with { Options = plan.Options with { AnnealingSeed = options.AnnealingSeed + (ulong)index } })
+            .ToArray();
+    }
+
     /// <summary>Recherche complète depuis la disposition de départ ; le modèle finit sur la meilleure disposition trouvée.</summary>
     private void Search(LayoutModel model, PhysicsLayoutOptions options, CancellationToken cancellationToken)
     {
@@ -98,6 +123,16 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
         var simulation = new ForceSimulation(model, options, evaluator.BuildPolylines);
         var swaps = new CrossingSwapSearch(model, simulation, evaluator, options);
         var obstacles = new ObstacleSearch(model, simulation, evaluator, options);
+        var relocations = new RelocationSearch(model, simulation, evaluator, options);
+        var blocks = new BlockMoveSearch(model, simulation, evaluator, options);
+
+        LayoutScore Local(LayoutScore score)
+        {
+            score = obstacles.Run(score, cancellationToken);
+            score = relocations.Run(score, cancellationToken);
+            score = blocks.Run(score, cancellationToken);
+            return swaps.Run(score, cancellationToken);
+        }
 
         var bestScore = evaluator.Evaluate();
         var best = model.Snapshot();
@@ -106,8 +141,7 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
             var temperature = round == 0 ? options.InitialTemperature : options.RefinementTemperature;
             simulation.Run(options.RelaxationIterations, temperature, options.FinalTemperature, cancellationToken);
             OverlapRemover.Apply(model, options);
-            var score = obstacles.Run(evaluator.Evaluate(), cancellationToken);
-            score = swaps.Run(score, cancellationToken);
+            var score = Local(evaluator.Evaluate());
 
             if (!score.IsBetterThan(bestScore))
             {
@@ -120,7 +154,24 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
             best = model.Snapshot();
         }
         model.Restore(best);
+
+        // Recuit depuis la meilleure disposition, s’il reste des fautes ou des croisements à corriger.
+        if (options.AnnealingSteps <= 0 || bestScore is { Overlaps: 0, EdgesThroughShapes: 0, Crossings: 0 })
+            return;
+        var annealed = new AnnealingSearch(model, simulation, evaluator, options).Run(bestScore, cancellationToken);
+        if (!annealed.IsBetterThan(bestScore))
+        {
+            model.Restore(best);
+            return;
+        }
+        annealed = Local(annealed);
+        if (annealed.IsBetterThan(bestScore))
+            return;
+        model.Restore(best);
     }
+
+    /// <summary>Un départ : ses réglages et sa disposition initiale.</summary>
+    internal sealed record StartPlan(PhysicsLayoutOptions Options, StartKind Kind);
 
     /// <summary>
     /// Vrai si la disposition trouvée corrige des fautes prioritaires (chevauchements, liens sous une forme),

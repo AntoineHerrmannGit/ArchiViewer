@@ -181,6 +181,63 @@ internal sealed class LayoutModel
         return node;
     }
 
+    /// <summary>
+    /// Déplace un corps mobile et son ancrage du même vecteur (sinon le ressort d’ancrage annulerait le déplacement).
+    /// Les satellites ne sont pas resynchronisés : appeler <see cref="SyncSatellites"/> après une série de déplacements.
+    /// </summary>
+    public void MoveBody(int body, double dx, double dy)
+    {
+        CenterX[body] += dx;
+        CenterY[body] += dy;
+        AnchorX[body] += dx;
+        AnchorY[body] += dy;
+    }
+
+    /// <summary>Place le centre d’un corps mobile en (x, y), son ancrage suivant le même déplacement.</summary>
+    public void MoveBodyTo(int body, double x, double y) => MoveBody(body, x - CenterX[body], y - CenterY[body]);
+
+    /// <summary>Échange les places (centres et ancrages) de deux corps mobiles.</summary>
+    public void SwapBodies(int first, int second)
+    {
+        (CenterX[first], CenterX[second]) = (CenterX[second], CenterX[first]);
+        (CenterY[first], CenterY[second]) = (CenterY[second], CenterY[first]);
+        (AnchorX[first], AnchorX[second]) = (AnchorX[second], AnchorX[first]);
+        (AnchorY[first], AnchorY[second]) = (AnchorY[second], AnchorY[first]);
+    }
+
+    /// <summary>Corps mobiles reliés à un corps mobile, directement ou par ses satellites (sans lui-même, triés).</summary>
+    public IReadOnlyList<int> MoverNeighbors(int body)
+    {
+        var result = new SortedSet<int>();
+        for (var index = 0; index < Count; index++)
+        {
+            if (Owner[index] != body)
+                continue;
+            foreach (var neighbor in Neighbors[index])
+            {
+                if (Owner[neighbor] != body)
+                    result.Add(Owner[neighbor]);
+            }
+        }
+        return result.ToArray();
+    }
+
+    /// <summary>
+    /// Empreinte grossière de la disposition (positions arrondies au pixel), pour ne pas réessayer un mouvement
+    /// depuis la même disposition. <see cref="HashCode"/> change d’un processus à l’autre : l’empreinte ne sert
+    /// qu’à éviter des doublons, elle ne décide jamais du résultat.
+    /// </summary>
+    public int Fingerprint()
+    {
+        var hash = 17;
+        foreach (var body in Movers)
+        {
+            hash = unchecked(hash * 31 + (int)Math.Round(CenterX[body]));
+            hash = unchecked(hash * 31 + (int)Math.Round(CenterY[body]));
+        }
+        return hash;
+    }
+
     public LayoutSnapshot Snapshot() => new(
         (double[])CenterX.Clone(), (double[])CenterY.Clone(), (double[])AnchorX.Clone(), (double[])AnchorY.Clone());
 

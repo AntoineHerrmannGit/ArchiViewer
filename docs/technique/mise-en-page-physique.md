@@ -36,13 +36,16 @@ Le résultat garde la « forme » du diagramme d’origine.
 Compute(document)
  ├─ LayoutModel.Build            corps, satellites (textes collés), groupes, familles (matrice d’adjacence)
  ├─ note de départ (LayoutEvaluator)
- ├─ Parallel.For sur 4 « départs » (variantes de réglages) ── pour chacun, Search() :
+ ├─ Parallel.For sur 7 « départs » ── pour chacun, GlobalStarts.Apply puis Search() :
  │     répéter au plus Rounds fois :
  │        1. ForceSimulation.Run       relaxation, température décroissante
  │        2. OverlapRemover.Apply      supprime les chevauchements restants
  │        3. ObstacleSearch.Run        pousse les formes traversées par un lien
- │        4. CrossingSwapSearch.Run    échange des formes pour défaire des croisements
+ │        4. RelocationSearch.Run      essaie les formes en faute loin de leur place
+ │        5. BlockMoveSearch.Run       retourne, tourne ou échange des groupes et des familles
+ │        6. CrossingSwapSearch.Run    échange des formes pour défaire des croisements
  │        garder le meilleur état ; arrêter si un tour n’apporte rien
+ │     AnnealingSearch.Run             recuit depuis le meilleur état, puis étapes 3 à 6 s’il trouve mieux
  ├─ choisir le meilleur départ (à égalité : le premier → déterministe)
  ├─ IsWorthApplying ?  sinon : résultat vide, IsImproved = false
  └─ ToPositions        coins supérieurs gauches, décalage d’ensemble si coordonnée < 0
@@ -97,8 +100,8 @@ Le dégagement utilise le **vrai tracé** des liens (droit, spline ou Manhattan)
 
 Deux corps qui se déplacent ensemble (un satellite et sa porteuse) n’exercent aucune force l’un sur l’autre.
 
-Lorsque deux centres coïncident, une direction fixe, déduite des indices, les sépare. Le calcul n’utilise **aucun
-hasard**.
+Lorsque deux centres coïncident, une direction fixe, déduite des indices, les sépare. Les forces n’utilisent **aucun
+hasard** ; seul le recuit tire des mouvements, avec une suite pseudo-aléatoire à graine fixe (voir plus bas).
 
 ## La matrice d’adjacence (`Clustering/AdjacencyOrdering.cs`)
 
@@ -148,8 +151,9 @@ Chaque disposition candidate reçoit une note `LayoutScore` **exacte** :
 ## Recherches discrètes (`Search/`)
 
 Les forces seules restent prises dans des minima locaux : deux liens croisés ne se décroisent pas en tirant
-dessus. Deux recherches s’en chargent. Elles suivent toutes deux le schéma *essayer → laisser évoluer un peu →
-évaluer → garder ou revenir exactement*.
+dessus. Des recherches s’en chargent. Elles suivent toutes le schéma *essayer → laisser évoluer un peu
+(`Trial.Settle`) → évaluer → garder ou revenir exactement*. Un déplacement emporte toujours l’ancrage de la forme
+(`LayoutModel.MoveBody`), sinon le ressort d’ancrage le défairait.
 
 - **`CrossingSwapSearch`** : pour chaque paire de liens a–b et c–d qui se croisent, on essaie d’échanger une
   extrémité de l’un avec une extrémité de l’autre (a↔c, a↔d, b↔c, b↔d).
@@ -164,20 +168,65 @@ dessus. Deux recherches s’en chargent. Elles suivent toutes deux le schéma *e
 - **`OverlapRemover`** : il sépare les paires encore trop proches selon l’axe qui demande le moins de déplacement,
   en 200 passes au plus. Il garantit en pratique la règle 1.
 
+### Longs déplacements
+
+Les recherches ci-dessus ne font que des pas courts : une meilleure disposition qui demande de faire traverser le
+diagramme à une forme, ou de retourner tout un groupe, restait hors d’atteinte. Quatre mécanismes s’en chargent.
+Sur des cas construits, chacun résout seul au moins un cas où les autres échouent (`LongMoveTests`).
+
+- **Relocalisations (`RelocationSearch`)** : les formes « en faute » (`Trial.Penalties` : croisements et liens
+  sous une forme qui les concernent) sont essayées, de la plus pénalisée à la moins pénalisée :
+  - au point d’équilibre de leurs voisins et aux huit places autour de chaque voisin, à une longueur de lien
+    (`RelocationCandidates`). Une **estimation rapide**, avec des liens droits de centre à centre, classe ces
+    places, et seules les `RelocationCandidates` (4) meilleures sont jugées avec le vrai tracé ;
+  - à la place des deux formes les plus proches du point d’équilibre des voisins (échange à longue distance).
+
+  Le meilleur essai est gardé s’il améliore la note. Budget : `MaximumRelocationEvaluations`.
+- **Blocs (`BlockMoveSearch`)** : un groupe ou une famille de la matrice qui contient une forme en faute est
+  retourné (horizontalement, verticalement), tourné (¼, ½, ¾ de tour) autour de son centre, ou échangé avec un
+  autre bloc, d’un seul coup. Pièce par pièce, ces mouvements passeraient par des chevauchements. Les satellites
+  gardent leur décalage. Budget : `MaximumBlockEvaluations`.
+- **Recuit simulé (`AnnealingSearch`)** : depuis la meilleure disposition d’un départ, s’il reste des fautes ou
+  des croisements, `AnnealingSteps` mouvements tirés au hasard (relocalisation, échange de deux formes, bloc),
+  de préférence sur les formes en faute. Un mouvement qui dégrade la note de Δ est accepté avec la probabilité
+  e<sup>−Δ/T</sup> ; T baisse géométriquement de `AnnealingStartTemperature` à `AnnealingEndTemperature`. Cela
+  permet de franchir une étape moins bonne vers une meilleure disposition.
+  - Le recuit a besoin d’une seule valeur : chaque faute prioritaire y coûte `AnnealingFaultCost`. La meilleure
+    disposition rencontrée est, elle, choisie avec la note lexicographique habituelle.
+  - Le hasard vient de `DeterministicRandom` (SplitMix64), à graine fixe (`AnnealingSeed`, différente pour chaque
+    départ) : le calcul reste reproductible, indépendamment de l’implémentation de `System.Random`.
+  - Si le recuit trouve mieux, les recherches locales affinent son résultat.
+- **Départs globaux (`Starts/GlobalStarts.cs`)** : voir la section suivante.
+
 ## Plusieurs départs
 
 Le système de forces est **chaotique** : un réglage légèrement différent mène à un autre équilibre, parfois bien
 meilleur, parfois pire. Sur le diagramme de démonstration, un seul départ donnait selon les réglages entre 2 et 9
 croisements.
 
-`StartVariants` lance donc quatre départs déterministes **en parallèle** (`Parallel.For`) :
+`StartPlans` lance donc sept départs déterministes **en parallèle** (`Parallel.For`) :
 
-| Départ | Réglages |
-|---|---|
-| 1 | les réglages de base |
-| 2 | liens et marges plus longs (×1,25 et ×1,2), ce qui laisse plus de place pour démêler |
-| 3 | liens et marges encore plus longs (×1,5 et ×1,4) |
-| 4 | sans les familles de la matrice |
+| Départ | Disposition initiale | Réglages |
+|---|---|---|
+| 1 | celle de l’utilisateur | les réglages de base |
+| 2 | celle de l’utilisateur | liens et marges plus longs (×1,25 et ×1,2), ce qui laisse plus de place pour démêler |
+| 3 | celle de l’utilisateur | liens et marges encore plus longs (×1,5 et ×1,4) |
+| 4 | celle de l’utilisateur | sans les familles de la matrice |
+| 5 | par couches, de haut en bas | les réglages de base |
+| 6 | par couches, de gauche à droite | les réglages de base |
+| 7 | grille en serpentin, dans l’ordre de la matrice | les réglages de base |
+
+Les départs 5 à 7 (`UseGlobalStarts`) sont calculés à partir des seuls liens :
+
+- **Par couches** (à la Sugiyama) : les cycles sont rompus par un parcours en profondeur ; chaque forme va dans
+  la couche qui suit la plus éloignée de ses sources ; dans une couche, les formes sont d’abord rangées comme chez
+  l’utilisateur, puis par barycentre de leurs voisins des couches adjacentes (8 passes).
+- **Grille par familles** : grille presque carrée parcourue en serpentin, dans l’ordre de la matrice d’adjacence ;
+  deux formes consécutives, souvent reliées, restent voisines.
+- Seules les formes reliées sont replacées ; les formes isolées (souvent des annotations) restent où elles sont.
+  La nouvelle disposition est centrée sur l’ancienne et les ancrages suivent.
+- L’éloignement (`DisplacementWeight`) reste mesuré depuis la disposition de l’utilisateur : un départ global
+  ne l’emporte que s’il apporte nettement plus, par exemple plusieurs croisements en moins.
 
 Tous les départs sont notés avec les **réglages de base**, et on garde le meilleur. À égalité, c’est le premier :
 le résultat ne dépend donc pas de l’ordre d’exécution des fils.
@@ -232,7 +281,14 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 | | `SwapRelaxationIterations` | 20 | évolution après un échange |
 | | `InitialTemperature` / `RefinementTemperature` / `FinalTemperature` | 40 / 15 / 0,5 | pas maximal (px) au premier tour, aux suivants, en fin de relaxation |
 | | `RouteRefreshInterval` | 5 | itérations entre deux calculs des vrais tracés |
-| | `MaximumObstacleEvaluations` / `MaximumSwapEvaluations` | 120 / 150 | essais au plus par tour |
+| | `MaximumObstacleEvaluations` / `MaximumSwapEvaluations` | 120 / 150 | essais au plus par départ |
+| Longs déplacements | `MaximumRelocationEvaluations` / `RelocationCandidates` | 160 / 4 | relocalisations au plus par départ / places jugées par forme |
+| | `MaximumBlockEvaluations` | 60 | déplacements de blocs au plus par départ |
+| | `AnnealingSteps` | 120 | pas du recuit (0 : pas de recuit) |
+| | `AnnealingStartTemperature` / `AnnealingEndTemperature` | 150 / 3 | température du recuit, en unités du coût pondéré |
+| | `AnnealingFaultCost` | 400 | coût d’une faute prioritaire pour le recuit |
+| | `AnnealingSeed` | 20261209 | graine du recuit (+ numéro du départ) |
+| | `UseGlobalStarts` | vrai | départs par couches et en grille |
 | Note | `CrossingWeight` | 100 | coût d’un croisement |
 | | `SpacingWeight` | 1 | coût d’un pixel d’espacement manquant |
 | | `GroupWeight` / `GroupIntrusionWeight` | 1 / 150 | groupes non distinguables / intrusion |
@@ -245,9 +301,12 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 | | Avant | Après |
 |---|---|---|
 | Chevauchements | 0 | 0 |
-| Liens sous une forme | 35 | 0 |
-| Croisements | 4 | 2 |
-| Durée | — | ≈ 0,9 s (quatre départs en parallèle) |
+| Liens sous une forme | 36 | 0 |
+| Croisements | 2 | 0 (4 sans les longs déplacements) |
+| Durée | — | ≈ 1,6 s (sept départs en parallèle ; ≈ 0,75 s sans les longs déplacements) |
+
+Sur des cas construits (`LongMoveTests`), sans puis avec les longs déplacements : grille 4 × 4 mélangée, 2 et 5
+croisements → 0 ; deux familles dont l’une est à l’envers, 3 → 0.
 
 ## Limites connues
 
@@ -262,8 +321,10 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
   `LayoutReport.OverlapsBefore` / `EdgesThroughShapesBefore`.
 - **Tracés réinitialisés.** Les ajustements manuels des tracés (points de spline, angles Manhattan) sont effacés,
   car ils ne seraient plus pertinents après déplacement.
-- **Pas d’optimum global.** Le résultat est un bon équilibre, pas un optimum garanti. Minimiser les croisements est
-  un problème NP-difficile.
+- **Pas d’optimum global garanti.** Les longs déplacements et le recuit explorent beaucoup plus loin, mais
+  minimiser les croisements est un problème NP-difficile : le résultat reste le meilleur trouvé dans le budget.
+- **Durée.** Les longs déplacements doublent à peu près le temps de calcul. Chaque mécanisme se désactive par
+  son budget (0) ou par `UseGlobalStarts = false`.
 
 ## Tester et régler
 
@@ -274,6 +335,9 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
   - absence de modification d’un diagramme déjà correct ;
   - déterminisme, coordonnées positives ;
   - démonstration, annulation.
+
+  `LongMoveTests.cs` couvre les longs déplacements : grille mélangée, famille à l’envers, chaque mécanisme seul,
+  transformations de blocs, départ par couches, ordre des départs, suite pseudo-aléatoire.
 - **Diagnostics** : `PhysicsLayoutDiagnostics.cs` ne fait rien sauf si la variable d’environnement
   `ARCHIVIEWER_LAYOUT_SVG` est définie. Elle indique un dossier :
   - `Diagnostic_Demo` y écrit `avant.svg` et `apres.svg` ;

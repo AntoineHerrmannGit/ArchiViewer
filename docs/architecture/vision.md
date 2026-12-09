@@ -37,7 +37,8 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
    - L’optimiseur déplace les formes en restant proche de la disposition d’origine.
    - Il garde les textes attachés et les groupes reconnaissables.
    - Il n’applique rien s’il ne fait pas nettement mieux, et un seul Ctrl+Z l’annule.
-5. **Déterminisme.** Un même diagramme donne toujours le même résultat : pas de hasard, et un budget compté en
+5. **Déterminisme.** Un même diagramme donne toujours le même résultat : le seul hasard est une suite
+   pseudo-aléatoire à graine fixe (recuit de l’optimiseur), et le budget est compté en
    itérations plutôt qu’en durée. Les résultats sont ainsi reproductibles d’une machine à l’autre, et les tests
    stables.
 6. **Extension par ajout.** Tracés de liens, exports, migrations et moteurs de mise en page sont des collections
