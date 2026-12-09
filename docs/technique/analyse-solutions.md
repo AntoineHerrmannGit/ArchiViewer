@@ -1,0 +1,109 @@
+# Analyse des solutions .NET
+
+Le module `ArchiViewer.Analysis.DotNet` lit une solution .NET (`.sln` ou `.slnx`) et ses projets (`.csproj`,
+`.vbproj`, `.fsproj`), puis construit le **diagramme de dépendances** de la solution. Le résultat est un
+`DiagramDocument` ordinaire : il se modifie, s’optimise, s’enregistre et s’exporte comme un diagramme dessiné à la
+main.
+
+Le module ne dépend que de `ArchiViewer.Domain`. Il n’est pas encore branché dans l’interface.
+
+## Utilisation
+
+```csharp
+services.AddArchiViewerDotNetAnalysis();
+
+var generator = provider.GetRequiredService<ISolutionDiagramGenerator>();
+var result = generator.Generate(@"C:\Depot\MaSolution.slnx",
+    new DependencyDiagramOptions { ExcludedPackagePrefixes = ["System.", "Microsoft."] },
+    cancellation);
+
+DiagramDocument diagram = result.Document;            // diagramme prêt à ouvrir
+IReadOnlyList<AnalysisWarning> warnings = result.Solution.Warnings;
+```
+
+`Generate` est **synchrone** et vérifie l’annulation entre deux projets. Il est fait pour
+`DiagramViewModel.RunExclusiveAsync`, qui le lancera en arrière-plan.
+
+## Chaîne de traitement
+
+```
+SolutionFileReader      .sln (texte) ou .slnx (XML) → projets, dossiers de solution, entrées ignorées
+   └─► SolutionAnalyzer       lit chaque projet, puis les projets référencés hors solution, de proche en proche
+         └─► ProjectFileReader      XML du projet → SDK, frameworks, références de projets et de paquets
+               └─► SolutionModel          modèle neutre, sans notion de diagramme, avec ses avertissements
+                     └─► DependencyDiagramBuilder   formes, liens, groupes, disposition en couches
+```
+
+| Type | Rôle |
+|---|---|
+| `Model/SolutionModel.cs` | `SolutionModel`, `ProjectModel`, `PackageReferenceModel`, `AnalysisWarning` |
+| `Reading/SolutionFileReader.cs` | lecture des deux formats de solution |
+| `Reading/ProjectFileReader.cs` | lecture d’un projet, propriétés, versions centrales, `packages.config` |
+| `Reading/SolutionAnalyzer.cs` | `ISolutionAnalyzer` : la solution entière, sans s’arrêter à un projet en erreur |
+| `Diagram/DependencyDiagramBuilder.cs` | `IDependencyDiagramBuilder` : modèle → diagramme |
+| `Diagram/DependencyDiagramOptions.cs` | filtres et présentation |
+| `SolutionDiagramGenerator.cs` | `ISolutionDiagramGenerator` : point d’entrée (analyse puis construction) |
+
+## Lecture des projets : XML direct
+
+Les fichiers sont lus comme du XML, **sans évaluation MSBuild** : l’analyse est rapide, déterministe et ne
+demande pas de SDK installé. En contrepartie :
+
+- **Conditions ignorées** : tous les éléments sont retenus, et la dernière définition d’une propriété l’emporte.
+- **Propriétés** : `$(Nom)` est remplacé à partir du projet, du `Directory.Build.props` le plus proche et de
+  quelques propriétés prédéfinies (`MSBuildProjectDirectory`, `MSBuildProjectName`, `MSBuildThisFileDirectory`,
+  `SolutionDir`…). Une valeur non résolue devient un avertissement.
+- **Versions de paquets** : `VersionOverride`, sinon `Version` (attribut ou élément), sinon la version centrale du
+  `Directory.Packages.props` le plus proche. Les anciens projets sans `PackageReference` lisent leur
+  `packages.config`.
+- **Ancien format de projet** : `TargetFrameworkVersion` `v4.7.2` devient `net472`.
+- **Projet de tests** : propriété `IsTestProject` à `true`, ou paquet `Microsoft.NET.Test.Sdk`.
+- **Non pris en charge** : imports autres que `Directory.Build.props`, `GlobalPackageReference`, dépendances
+  transitives, `FrameworkReference`.
+
+Un projet absent, illisible ou d’un type non pris en charge devient un **avertissement**, et le projet reste dans
+le diagramme, marqué « (introuvable) ». Seul un fichier de solution illisible arrête l’analyse
+(`InvalidDataException` ou `IOException`).
+
+## Le diagramme produit
+
+- **Disposition en couches** : un projet est placé au-dessus de tous les projets dont il dépend, et les paquets
+  sur la dernière rangée. Une couche de plus de `MaximumNodesPerRow` formes (8 par défaut) s’étale sur plusieurs
+  rangées. L’ordre dans chaque couche est affiné par barycentres (trois balayages) pour limiter les croisements.
+  L’optimiseur peut ensuite améliorer la disposition.
+- **Liens** : orientés du projet qui dépend vers sa dépendance. Bleus et pleins entre projets, ambre et tiretés
+  vers un paquet. La version d’un paquet figure sous son nom si tous les projets utilisent la même ; sinon, chaque
+  lien porte la sienne (`?` si elle est inconnue).
+- **Formes** :
+
+  | Nature | Forme | Couleurs | Contour |
+  |---|---|---|---|
+  | projet de la solution | rectangle | `Blue100` / `Blue500` | plein |
+  | projet de tests | rectangle | `Sage100` / `Sage500` | plein |
+  | projet hors solution | rectangle | `Graphite100` / `Graphite500` | tireté |
+  | projet introuvable | rectangle | `Red100` / `Red500` | tireté |
+  | paquet NuGet | ellipse | `Amber100` / `Amber500` | plein |
+
+  La taille est estimée d’après le texte, faute de mesure WPF dans ce projet.
+- **Groupes** : un par dossier de solution qui contient au moins deux projets affichés.
+- **Déterminisme** : les identifiants des formes, des liens et des groupes sont des empreintes du chemin relatif
+  du projet, de l’identifiant du paquet ou du nom du dossier. Analyser deux fois la même solution donne le même
+  document, ce qui permettra plus tard de comparer deux analyses.
+
+## Options (`DependencyDiagramOptions`)
+
+| Option | Défaut | Effet |
+|---|---|---|
+| `IncludePackages` | vrai | paquets NuGet affichés |
+| `ExcludedPackagePrefixes` | aucun | paquets masqués par préfixe, casse ignorée (`"System."`) |
+| `IncludeTestProjects` | vrai | projets de tests affichés |
+| `IncludeExternalProjects` | vrai | projets hors solution affichés |
+| `ShowTargetFrameworks` | vrai | frameworks cibles sous le nom du projet |
+| `GroupBySolutionFolder` | vrai | groupes par dossier de solution |
+| `MaximumNodesPerRow` | 8 | largeur maximale d’une rangée |
+
+## Tests
+
+`tests/ArchiViewer.Tests/Analysis/` : lecteurs de solution et de projet sur des fichiers écrits dans un dossier
+temporaire (`SolutionWorkspace`), analyse et diagramme de la solution ArchiViewer elle-même (aucun avertissement,
+diagramme valide, sans chevauchement).

@@ -31,6 +31,7 @@ Il n’y a qu’un seul projet : `tests/ArchiViewer.Tests` (xUnit). Ses dossiers
 | `Geometry/` | contours, points de connexion, tracés, Bézier |
 | `Editing/` | `DiagramEditor` (invariants, groupes, liens, fusion), historique, plans |
 | `Layout/` | catalogue des moteurs, moteur physique, diagnostics (désactivés par défaut) |
+| `Analysis/` | lecture des solutions et des projets, diagramme de dépendances |
 | `Persistence/` | sérialisation, format strict, validation, exports |
 | `Settings/` | lecture et écriture des paramètres, valeurs invalides |
 | `Storage/` | écriture atomique |

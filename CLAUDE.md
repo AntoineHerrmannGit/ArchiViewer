@@ -51,6 +51,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine`, `LayoutResult` / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier) |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
+| `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme (pas encore dans l’interface) | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `SolutionDiagramGenerator.cs` ; voir `docs/technique/analyse-solutions.md` |
 | `Services/ArchiViewer.Storage` | écriture atomique | `AtomicFileStorage.cs` |
 | `Services/ArchiViewer.Persistence` | JSON strict, validation, exports | `Json/JsonDiagramSerializer.cs` (toutes les propriétés exigées, inconnues refusées), `Validation/DiagramValidator.cs`, `Export/` |
 | `Services/ArchiViewer.Settings` | `UserSettings` (record, `Equals` sur le contenu des listes) | `JsonUserSettingsStore.cs`, `DocumentTabPlacement*.cs` |
@@ -129,6 +130,9 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Module d’analyse des solutions .NET** (`ArchiViewer.Analysis.DotNet`) : `.sln` / `.slnx` / projets lus en XML
+  direct, diagramme ordinaire en couches. Partie « backend » seulement ; l’intégration dans l’interface viendra
+  plus tard (`RunExclusiveAsync` + ouverture dans un nouvel onglet).
 - **Format unique** : migrations et `Version` retirées, JSON strict (propriétés exigées, inconnues refusées,
   énumérations par leur nom), `FillingStyle` renuméroté à partir de 0, démo réécrite.
 - **Forme « Note »** : titre et zone de texte, trait de séparation réglable, hauteur automatique.
@@ -150,6 +154,7 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 Voir `docs/architecture/vision.md`, section « Dette et risques » :
 
+- intégration de l’analyse des solutions dans l’interface (menu, options, avertissements) ;
 - progression chiffrée de l’optimisation ;
 - optimisation de la sélection seule ;
 - conservation des tracés manuels ;

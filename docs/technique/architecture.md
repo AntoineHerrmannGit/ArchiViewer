@@ -2,7 +2,7 @@
 
 ## Vue d’ensemble
 
-La solution `AchiViewer.slnx` (le nom du fichier est historique) regroupe ses projets en quatre familles. Chaque
+La solution `AchiViewer.slnx` (le nom du fichier est historique) regroupe ses projets en cinq familles. Chaque
 projet a une responsabilité unique. Les dépendances vont toujours **vers le bas** du schéma ci-dessous.
 
 ```
@@ -23,6 +23,9 @@ Domain                       ▼        ▼
                         ArchiViewer.Domain (aucune dépendance)
 ```
 
+La famille **Analysis** (`ArchiViewer.Analysis.DotNet`) ne dépend que de Domain : elle produit des
+`DiagramDocument` à partir d’une source extérieure (une solution .NET) et n’est pas encore utilisée par l’interface.
+
 | Projet | Famille | Rôle | Dépend de |
 |---|---|---|---|
 | `ArchiViewer.Domain` | Domain | Modèle de données : `DiagramDocument`, `DiagramNode`, `DiagramEdge`, couleurs et styles, contrat `IDiagramSerializer` | — |
@@ -30,6 +33,7 @@ Domain                       ▼        ▼
 | `ArchiViewer.Editing` | Core | `DiagramEditor` : toutes les modifications, l’historique, l’index, les plans, la mesure du texte | Domain, Geometry |
 | `ArchiViewer.Layout` | Core | Contrat des moteurs de mise en page (`ILayoutEngine`, `LayoutResult`, `LayoutReport`) et catalogue | Domain, Geometry |
 | `ArchiViewer.Layout.Physics` | Core | Moteur physique d’« Optimiser le diagramme » | Layout, Geometry |
+| `ArchiViewer.Analysis.DotNet` | Analysis | Analyse d’une solution .NET (`.sln`, `.slnx`, projets) et diagramme de ses dépendances ; voir [Analyse des solutions](analyse-solutions.md) | Domain |
 | `ArchiViewer.Storage` | Services | Écriture atomique de fichiers (`IFileStorage`) | — |
 | `ArchiViewer.Persistence` | Services | JSON (sérialisation stricte, validation), exports JSON et DOT, `IDiagramFileService` | Domain, Storage |
 | `ArchiViewer.Settings` | Services | Paramètres utilisateur (`UserSettings`, `IUserSettingsStore`) | Storage |

@@ -1,0 +1,32 @@
+namespace ArchiViewer.Analysis.DotNet.Diagram;
+
+/// <summary>Contenu du diagramme de dépendances.</summary>
+public sealed record DependencyDiagramOptions
+{
+    public static DependencyDiagramOptions Default { get; } = new();
+
+    /// <summary>Paquets NuGet affichés (sur la dernière rangée), reliés aux projets qui les référencent.</summary>
+    public bool IncludePackages { get; init; } = true;
+
+    /// <summary>Paquets masqués : identifiant qui commence par l’un de ces préfixes (casse ignorée), par exemple « System. ».</summary>
+    public IReadOnlyList<string> ExcludedPackagePrefixes { get; init; } = [];
+
+    /// <summary>Projets de tests affichés.</summary>
+    public bool IncludeTestProjects { get; init; } = true;
+
+    /// <summary>Projets hors de la solution, atteints par une référence de projet, affichés.</summary>
+    public bool IncludeExternalProjects { get; init; } = true;
+
+    /// <summary>Frameworks cibles affichés sous le nom de chaque projet.</summary>
+    public bool ShowTargetFrameworks { get; init; } = true;
+
+    /// <summary>Un groupe par dossier de solution contenant au moins deux projets affichés.</summary>
+    public bool GroupBySolutionFolder { get; init; } = true;
+
+    /// <summary>Nombre maximal de formes par rangée ; une couche plus large est répartie sur plusieurs rangées.</summary>
+    public int MaximumNodesPerRow { get; init; } = 8;
+
+    public bool IsPackageShown(string packageId) =>
+        IncludePackages &&
+        !ExcludedPackagePrefixes.Any(prefix => packageId.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+}

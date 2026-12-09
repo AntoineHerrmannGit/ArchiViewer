@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Analysis/">
+    <Project Path="src/Analysis/ArchiViewer.Analysis.DotNet/ArchiViewer.Analysis.DotNet.csproj" />
+  </Folder>
   <Folder Name="/Core/">
     <Project Path="src/Core/ArchiViewer.Editing/ArchiViewer.Editing.csproj" />
     <Project Path="src/Core/ArchiViewer.Geometry/ArchiViewer.Geometry.csproj" />
