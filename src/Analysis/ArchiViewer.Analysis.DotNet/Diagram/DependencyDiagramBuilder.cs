@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using ArchiViewer.Analysis.DotNet.Model;
@@ -19,6 +20,9 @@ namespace ArchiViewer.Analysis.DotNet.Diagram;
 /// </summary>
 public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
 {
+    /// <summary>Refus d’une solution dont les projets se référencent en boucle ; {0} : « A → B → A ».</summary>
+    public const string CycleMessage = "la solution contient une dépendance circulaire entre projets ({0})";
+
     public const double Margin = 40;
     public const double HorizontalGap = 60;
     public const double LayerGap = 120;
@@ -75,7 +79,11 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
         var layers = BuildLayers(items);
         OrderLayers(layers);
 
-        var document = new DiagramDocument { Title = string.IsNullOrWhiteSpace(solution.Name) ? DiagramDocument.UntitledTitle : solution.Name };
+        var document = new DiagramDocument
+        {
+            Title = string.IsNullOrWhiteSpace(solution.Name) ? DiagramDocument.UntitledTitle : solution.Name,
+            Kind = DiagramKind.Dependencies
+        };
         foreach (var item in items)
             item.Node = CreateNode(item, options);
 
@@ -91,6 +99,8 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
             document.Nodes.Add(item.Node);
         }
 
+        if (DependencyGraph.FindCycle(document) is { } cycle)
+            throw new InvalidDataException(string.Format(CultureInfo.CurrentCulture, CycleMessage, cycle.Description));
         return document;
     }
 
@@ -98,7 +108,7 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
 
     /// <summary>
     /// Couche d’un projet = longueur du plus long chemin vers ses dépendances. Une référence circulaire (invalide
-    /// pour MSBuild) est ignorée pour le calcul.
+    /// pour MSBuild) est ignorée ici ; le diagramme est ensuite refusé.
     /// </summary>
     private static List<List<DependencyItem>> BuildLayers(List<DependencyItem> items)
     {

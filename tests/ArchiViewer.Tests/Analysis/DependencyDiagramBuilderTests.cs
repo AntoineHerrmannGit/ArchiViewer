@@ -147,11 +147,19 @@ public sealed class DependencyDiagramBuilderTests
     }
 
     [Fact]
-    public void ReferenceCirculaire_NeBloquePas()
+    public void ReferenceCirculaire_AnalyseRefuseeAvecLeCycle()
     {
-        var document = Builder.Build(Solution(Project("A", ["B"]), Project("B", ["C"]), Project("C", ["A"])));
+        var error = Assert.Throws<InvalidDataException>(() =>
+            Builder.Build(Solution(Project("A", ["B"]), Project("B", ["C"]), Project("C", ["A"]))));
+        Assert.Equal("la solution contient une dépendance circulaire entre projets (A → B → C → A)", error.Message);
+    }
+
+    [Fact]
+    public void Diagramme_DeNatureDependances()
+    {
+        var document = Builder.Build(Solution(Project("A", ["B"]), Project("B")));
+        Assert.Equal(DiagramKind.Dependencies, document.Kind);
         new DiagramValidator().Validate(document);
-        Assert.Equal(3, document.Edges.Count);
     }
 
     [Fact]
