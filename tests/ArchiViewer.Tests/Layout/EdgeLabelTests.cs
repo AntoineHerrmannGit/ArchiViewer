@@ -6,6 +6,7 @@ using ArchiViewer.Layout.Physics;
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 using Microsoft.Extensions.DependencyInjection;
+using ArchiViewer.Tests.Support;
 
 namespace ArchiViewer.Tests.Layout;
 
@@ -132,10 +133,5 @@ public sealed class EdgeLabelTests
         Assert.NotEmpty(Evaluator(document, large).FindLabelOverlaps());
 
         Assert.Empty(Evaluator(Optimize(document, large), large).FindLabelOverlaps());
-    }
-
-    private sealed class FixedMeasurer(Size2D size) : IEdgeLabelMeasurer
-    {
-        public Size2D? Measure(string? label) => EdgeLabelStyle.IsVisible(label) ? size : null;
     }
 }

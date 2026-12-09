@@ -1,15 +1,5 @@
 namespace ArchiViewer.Settings;
 
-/// <summary>Nature d’un élément récent.</summary>
-public enum RecentItemKind
-{
-    /// <summary>Fichier de diagramme (.json).</summary>
-    Diagram,
-
-    /// <summary>Source analysée (solution .NET…), reprise dans l’état de sa dernière fermeture.</summary>
-    Analysis
-}
-
 /// <summary>
 /// Élément de la liste des fichiers récents de la page d’accueil. Pour une analyse, l’état du diagramme à la
 /// dernière fermeture est conservé à part (<see cref="SnapshotId"/>), avec le langage et les options utilisés.
@@ -54,39 +44,4 @@ public sealed record RecentItem
             return path;
         }
     }
-}
-
-/// <summary>Liste des éléments récents : le plus récent en premier, sans doublon, bornée.</summary>
-public static class RecentItems
-{
-    public const int MaximumCount = 10;
-
-    /// <summary>Place l’élément en tête (en remplaçant l’entrée équivalente) ; renvoie aussi les éléments évincés.</summary>
-    public static (IReadOnlyList<RecentItem> Items, IReadOnlyList<RecentItem> Evicted) Push(IReadOnlyList<RecentItem> items, RecentItem item)
-    {
-        var others = items.Where(existing => !existing.IsSameEntry(item)).ToList();
-        var replaced = items.Where(existing => existing.IsSameEntry(item) && existing.SnapshotId != item.SnapshotId).ToList();
-        var updated = new List<RecentItem> { item };
-        updated.AddRange(others.Take(MaximumCount - 1));
-        return (updated, [.. replaced, .. others.Skip(MaximumCount - 1)]);
-    }
-
-    public static IReadOnlyList<RecentItem> Remove(IReadOnlyList<RecentItem> items, RecentItem item) =>
-        items.Where(existing => !existing.IsSameEntry(item)).ToList();
-}
-
-/// <summary>Égalité par contenu des collections des paramètres.</summary>
-internal static class SettingsEquality
-{
-    public static bool Equal(IReadOnlyDictionary<string, string>? first, IReadOnlyDictionary<string, string>? second) =>
-        ReferenceEquals(first, second) ||
-        (first is not null && second is not null && first.Count == second.Count &&
-         first.All(pair => second.TryGetValue(pair.Key, out var value) && value == pair.Value));
-
-    public static bool Equal(
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? first,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? second) =>
-        ReferenceEquals(first, second) ||
-        (first is not null && second is not null && first.Count == second.Count &&
-         first.All(pair => second.TryGetValue(pair.Key, out var value) && Equal(pair.Value, value)));
 }

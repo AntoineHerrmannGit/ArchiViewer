@@ -1,6 +1,5 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Layout;
-using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Settings;
@@ -265,36 +264,4 @@ public sealed class MainWindowViewModelTests : IDisposable
         fixture.Diagram.Undo();
         Assert.Equal((130.0, 120.0), (fixture.Diagram.Editor.Document.Nodes[1].X, fixture.Diagram.Editor.Document.Nodes[1].Y));
     }
-
-    private sealed class NoImprovementEngine : ILayoutEngine
-    {
-        public string Id => "aucun";
-        public string DisplayName => "Aucun";
-
-        public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default) =>
-            new(new Dictionary<Guid, Point2D>(), new LayoutReport(false, 0, 0, 0, 0));
-    }
-
-    private sealed class ShiftLayoutEngine : ILayoutEngine
-    {
-        public string Id => "test";
-        public string DisplayName => "Test";
-
-        public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default) =>
-            new(document.Nodes.ToDictionary(node => node.Id, node => new Point2D(node.X, 500)));
-    }
-
-    private sealed class FakeImageExporter : IDiagramImageExporter
-    {
-        public string FormatName => "PNG";
-        public string FileFilter => "Image PNG (*.png)|*.png";
-        public string DefaultExtension => ".png";
-        public void Export(DiagramViewModel diagram, string path) { }
-    }
-}
-
-internal static class SettingsTestExtensions
-{
-    public static Option<AppTheme> ThemeOptionsDark(this ArchiViewer.Presentation.Settings.SettingsViewModel _) =>
-        ArchiViewer.Presentation.Settings.SettingsViewModel.ThemeOptions.Single(option => option.Value == AppTheme.Dark);
 }

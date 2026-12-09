@@ -6,13 +6,6 @@ using ArchiViewer.Domain.Styling;
 
 namespace ArchiViewer.Analysis.DotNet.Diagram;
 
-/// <summary>Construit le diagramme de dépendances d’une solution analysée.</summary>
-public interface IDependencyDiagramBuilder
-{
-    /// <summary>Diagramme ordinaire, modifiable, qui respecte les règles du format (coordonnées ≥ 0, groupes ≥ 2).</summary>
-    DiagramDocument Build(SolutionModel solution, DependencyDiagramOptions? options = null);
-}
-
 /// <summary>
 /// Diagramme en couches : chaque projet est placé au-dessus des projets dont il dépend, les paquets NuGet sur la
 /// dernière rangée. Les liens vont du projet qui dépend vers sa dépendance. L’ordre dans chaque couche est affiné
@@ -45,38 +38,38 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
         options ??= DependencyDiagramOptions.Default;
         var solutionDirectory = Path.GetDirectoryName(solution.Path) ?? string.Empty;
 
-        var projects = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
-        var items = new List<Item>();
+        var projects = new Dictionary<string, DependencyItem>(StringComparer.OrdinalIgnoreCase);
+        var items = new List<DependencyItem>();
         foreach (var project in solution.Projects)
         {
             if ((!options.IncludeTestProjects && project.IsTestProject) || (!options.IncludeExternalProjects && !project.IsInSolution))
                 continue;
 
-            var item = new Item("projet:" + RelativeKey(solutionDirectory, project.Path), project.Name, project);
+            var item = new DependencyItem("projet:" + RelativeKey(solutionDirectory, project.Path), project.Name, project);
             projects[project.Path] = item;
             items.Add(item);
         }
 
-        var packages = new Dictionary<string, Item>(StringComparer.OrdinalIgnoreCase);
-        var links = new List<Link>();
+        var packages = new Dictionary<string, DependencyItem>(StringComparer.OrdinalIgnoreCase);
+        var links = new List<DependencyLink>();
         foreach (var item in items.ToList())
         {
             var project = item.Project!;
             foreach (var reference in project.ProjectReferences)
             {
                 if (projects.TryGetValue(reference, out var target) && target != item)
-                    links.Add(new Link(item, target, null));
+                    links.Add(new DependencyLink(item, target, null));
             }
 
             foreach (var package in project.PackageReferences.Where(package => options.IsPackageShown(package.Id)))
             {
                 if (!packages.TryGetValue(package.Id, out var target))
                 {
-                    target = new Item("paquet:" + package.Id.ToLowerInvariant(), package.Id, null);
+                    target = new DependencyItem("paquet:" + package.Id.ToLowerInvariant(), package.Id, null);
                     packages[package.Id] = target;
                 }
                 target.Versions.Add(package.Version);
-                links.Add(new Link(item, target, package.Version));
+                links.Add(new DependencyLink(item, target, package.Version));
             }
         }
 
@@ -115,12 +108,12 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
     /// Couche d’un projet = longueur du plus long chemin vers ses dépendances de projet ; les paquets forment la
     /// couche du bas. Une référence circulaire (invalide pour MSBuild) est ignorée pour le calcul.
     /// </summary>
-    private static List<List<Item>> BuildLayers(List<Item> items)
+    private static List<List<DependencyItem>> BuildLayers(List<DependencyItem> items)
     {
-        var heights = new Dictionary<Item, int>();
-        var visiting = new HashSet<Item>();
+        var heights = new Dictionary<DependencyItem, int>();
+        var visiting = new HashSet<DependencyItem>();
 
-        int Height(Item item)
+        int Height(DependencyItem item)
         {
             if (heights.TryGetValue(item, out var known))
                 return known;
@@ -154,16 +147,16 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
     }
 
     /// <summary>Balayages par barycentres : vers le bas (d’après les dépendants), vers le haut, puis vers le bas.</summary>
-    private static void OrderLayers(List<List<Item>> layers)
+    private static void OrderLayers(List<List<DependencyItem>> layers)
     {
-        var positions = new Dictionary<Item, double>();
-        void Index(List<Item> layer)
+        var positions = new Dictionary<DependencyItem, double>();
+        void Index(List<DependencyItem> layer)
         {
             for (var index = 0; index < layer.Count; index++)
                 positions[layer[index]] = (index + 0.5) / layer.Count;
         }
 
-        void Sort(List<Item> layer, Func<Item, List<Item>> neighbours)
+        void Sort(List<DependencyItem> layer, Func<DependencyItem, List<DependencyItem>> neighbours)
         {
             var keys = layer.ToDictionary(item => item, item =>
             {
@@ -196,14 +189,14 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
     }
 
     /// <summary>Rangées centrées les unes sous les autres ; une couche trop large est répartie sur plusieurs rangées.</summary>
-    private static void Place(List<List<Item>> layers, DependencyDiagramOptions options)
+    private static void Place(List<List<DependencyItem>> layers, DependencyDiagramOptions options)
     {
         var perRow = Math.Max(1, options.MaximumNodesPerRow);
         var rows = layers
             .Select(layer => layer.Chunk(perRow).Select(row => row.ToList()).ToList())
             .ToList();
 
-        static double RowWidth(List<Item> row) => row.Sum(item => item.Node!.Width) + HorizontalGap * (row.Count - 1);
+        static double RowWidth(List<DependencyItem> row) => row.Sum(item => item.Node!.Width) + HorizontalGap * (row.Count - 1);
         var widest = rows.SelectMany(layerRows => layerRows).Select(RowWidth).DefaultIfEmpty(0).Max();
 
         var y = Margin;
@@ -225,7 +218,7 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
         }
     }
 
-    private static void AssignGroups(List<Item> items, DependencyDiagramOptions options)
+    private static void AssignGroups(List<DependencyItem> items, DependencyDiagramOptions options)
     {
         if (!options.GroupBySolutionFolder)
             return;
@@ -244,7 +237,7 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
 
     // ----- Formes et liens -----
 
-    private static DiagramNode CreateNode(Item item, DependencyDiagramOptions options)
+    private static DiagramNode CreateNode(DependencyItem item, DependencyDiagramOptions options)
     {
         var lines = new List<string> { item.Name };
         if (item.Project is { } project)
@@ -288,7 +281,7 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
         };
     }
 
-    private static DiagramEdge CreateEdge(Link link, int layerOrder)
+    private static DiagramEdge CreateEdge(DependencyLink link, int layerOrder)
     {
         var isPackage = !link.Target.IsProject;
         return new DiagramEdge
@@ -330,18 +323,4 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
 
     /// <summary>Identifiant stable : empreinte de la clé.</summary>
     private static Guid DeriveId(string key) => new(MD5.HashData(Encoding.UTF8.GetBytes(key)));
-
-    private sealed class Item(string key, string name, ProjectModel? project)
-    {
-        public string Key { get; } = key;
-        public string Name { get; } = name;
-        public ProjectModel? Project { get; } = project;
-        public bool IsProject => Project is not null;
-        public HashSet<string?> Versions { get; } = [];
-        public List<Item> Dependencies { get; } = [];
-        public List<Item> Dependents { get; } = [];
-        public DiagramNode? Node { get; set; }
-    }
-
-    private sealed record Link(Item Source, Item Target, string? Version);
 }

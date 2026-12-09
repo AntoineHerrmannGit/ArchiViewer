@@ -62,13 +62,13 @@ SolutionFileReader      .sln (texte) ou .slnx (XML) → projets, dossiers de sol
 
 | Type | Rôle |
 |---|---|
-| `Model/SolutionModel.cs` | `SolutionModel`, `ProjectModel`, `PackageReferenceModel`, `AnalysisWarning` |
+| `Model/` | `SolutionModel`, `ProjectModel`, `PackageReferenceModel` (un fichier chacun) |
 | `Reading/SolutionFileReader.cs` | lecture des deux formats de solution |
 | `Reading/ProjectFileReader.cs` | lecture d’un projet, propriétés, versions centrales, `packages.config` |
 | `Reading/SolutionAnalyzer.cs` | `ISolutionAnalyzer` : la solution entière, sans s’arrêter à un projet en erreur |
 | `Diagram/DependencyDiagramBuilder.cs` | `IDependencyDiagramBuilder` : modèle → diagramme |
 | `Diagram/DependencyDiagramOptions.cs` | filtres et présentation |
-| `SolutionDiagramGenerator.cs` | `ISolutionDiagramGenerator` : point d’entrée (analyse puis construction) |
+| `DotNetSolutionAnalyzer.cs` | `ICodeAnalyzer` du langage .NET : options, analyse puis construction |
 
 ## Lecture des projets : XML direct
 

@@ -1,16 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
-using ArchiViewer.Analysis.DotNet;
-using ArchiViewer.App.Services;
-using ArchiViewer.Editing.Text;
-using ArchiViewer.Geometry.Edges;
-using ArchiViewer.Layout.Physics;
-using ArchiViewer.Presentation;
-using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Presentation.Shell;
-using ArchiViewer.Storage;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArchiViewer.App;
 
@@ -74,27 +65,5 @@ public partial class App : Application
         exceptionWindow.Show();
         mainWindow?.Close();
         exceptionWindow.Activate();
-    }
-}
-
-/// <summary>Composition de l’application.</summary>
-public static class AppServiceCollectionExtensions
-{
-    /// <summary>Services métier, ViewModels et implémentations WPF de leurs dépendances.</summary>
-    public static IServiceCollection AddArchiViewerApplication(this IServiceCollection services)
-    {
-        services.AddArchiViewerStorage();
-        services.AddArchiViewerPresentation();
-        services.AddArchiViewerPhysicsLayout();
-        services.AddArchiViewerDotNetAnalysis();
-        services.AddSingleton<INodeTextMeasurer, WpfTextMeasurer>();
-        services.Replace(ServiceDescriptor.Singleton<IEdgeLabelMeasurer, WpfEdgeLabelMeasurer>());
-        services.AddSingleton<IDialogService, WpfDialogService>();
-        services.AddSingleton<IImageLoader, WpfImageLoader>();
-        services.AddSingleton<IUiTimerFactory, DispatcherTimerFactory>();
-        services.AddSingleton<IThemeService, WpfThemeService>();
-        services.AddSingleton<IFontCatalog, WpfFontCatalog>();
-        services.AddSingleton<IDiagramImageExporter, PngDiagramExporter>();
-        return services;
     }
 }

@@ -16,9 +16,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ArchiViewer.Presentation.Shell;
 
-/// <summary>Élément du menu « Exporter ».</summary>
-public sealed record ExportMenuItem(string Header, RelayCommand Command);
-
 /// <summary>
 /// Fenêtre principale : documents ouverts dans des onglets, fichiers, historique, affichage, paramètres
 /// et barre d’état. Il y a toujours au moins un onglet ; les commandes portent sur l’onglet actif.

@@ -4,17 +4,6 @@ using System.Xml.Linq;
 
 namespace ArchiViewer.Analysis.DotNet.Reading;
 
-/// <summary>Projet déclaré par un fichier de solution.</summary>
-/// <param name="Name">Nom du projet dans la solution.</param>
-/// <param name="ProjectPath">Chemin complet du fichier de projet.</param>
-/// <param name="SolutionFolder">Dossier de solution (« Core/Outils »), ou null à la racine.</param>
-public sealed record SolutionEntry(string Name, string ProjectPath, string? SolutionFolder);
-
-/// <summary>Contenu utile d’un fichier de solution.</summary>
-/// <param name="Projects">Projets MSBuild pris en charge, dans l’ordre du fichier.</param>
-/// <param name="IgnoredEntries">Entrées ignorées (type de projet non pris en charge), par leur chemin.</param>
-public sealed record SolutionFile(IReadOnlyList<SolutionEntry> Projects, IReadOnlyList<string> IgnoredEntries);
-
 /// <summary>
 /// Lecture d’un fichier de solution : ancien format texte (.sln) ou format XML (.slnx). Seuls les projets .csproj,
 /// .vbproj et .fsproj sont retenus ; les dossiers de solution donnent le dossier de chaque projet.

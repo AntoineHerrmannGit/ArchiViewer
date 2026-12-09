@@ -29,6 +29,8 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
   française : ’ « » →.
 - **MVVM** : CommunityToolkit.Mvvm **sans générateurs de source**. `SetProperty` écrit à la main, `RelayCommand` /
   `AsyncRelayCommand` créées dans le constructeur.
+- **Un fichier, un objet, une responsabilité** : un seul type par fichier (types imbriqués compris), nommé comme
+  lui ; les classes partielles `Type.Partie.cs` sont admises. Tests compris (faux services dans `Support/`).
 - **Injection** : une extension `AddArchiViewerXxx()` par projet, enregistrements en `TryAdd…`. Les points
   d’extension sont enregistrés par `TryAddEnumerable`.
 - **Discipline** :
@@ -47,7 +49,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
 | `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes), `DiagramEdge.cs` (décalages de tracé nullables, `ClearRouteOffsets`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/EdgeLabelMeasurer.cs`, `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine`, `LayoutResult` / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier) |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |

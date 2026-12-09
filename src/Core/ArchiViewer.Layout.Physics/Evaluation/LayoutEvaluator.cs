@@ -7,34 +7,6 @@ using ArchiViewer.Layout.Physics.Model;
 namespace ArchiViewer.Layout.Physics.Evaluation;
 
 /// <summary>
-/// Note d’une disposition. Deux fautes sont éliminées en priorité (comparaison dans cet ordre) :
-/// les chevauchements (deux formes, ou un libellé de lien et une forme), puis les liens qui passent sous une forme. À égalité, c’est le coût pondéré
-/// qui départage : croisements, espacement, groupes, familles et éloignement de la position de départ.
-/// </summary>
-internal readonly record struct LayoutScore(
-    int Overlaps,
-    int EdgesThroughShapes,
-    int Crossings,
-    double Weighted) : IComparable<LayoutScore>
-{
-    /// <summary>Écart de coût pondéré en dessous duquel deux dispositions sont jugées équivalentes.</summary>
-    public const double Tolerance = 1e-6;
-
-    public int CompareTo(LayoutScore other)
-    {
-        if (Overlaps != other.Overlaps)
-            return Overlaps.CompareTo(other.Overlaps);
-        if (EdgesThroughShapes != other.EdgesThroughShapes)
-            return EdgesThroughShapes.CompareTo(other.EdgesThroughShapes);
-        if (Math.Abs(Weighted - other.Weighted) <= Tolerance)
-            return 0;
-        return Weighted.CompareTo(other.Weighted);
-    }
-
-    public bool IsBetterThan(LayoutScore other) => CompareTo(other) < 0;
-}
-
-/// <summary>
 /// Évaluation exacte d’une disposition, avec le vrai tracé des liens (<see cref="IEdgeShapeBuilder"/>, comme à l’écran),
 /// leurs réglages manuels étant effacés comme ils le seront après l’optimisation.
 /// </summary>
@@ -393,6 +365,3 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         return bounds;
     }
 }
-
-/// <summary>Tracés des liens (lignes brisées) et cadres de leurs libellés, dans l’ordre de <see cref="LayoutModel.Links"/>.</summary>
-internal sealed record LinkRoutes(List<Point2D>[] Polylines, Rect2D?[] Labels);

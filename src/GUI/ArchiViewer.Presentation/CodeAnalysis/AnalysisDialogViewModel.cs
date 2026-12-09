@@ -7,9 +7,6 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ArchiViewer.Presentation.CodeAnalysis;
 
-/// <summary>Analyse demandée par le dialogue.</summary>
-public sealed record AnalysisRequest(ICodeAnalyzer Analyzer, string SourcePath, IReadOnlyDictionary<string, string> Options, bool Optimize);
-
 /// <summary>
 /// Dialogue « Analyser du code » : langage, source (fichier ou dossier), options du langage et options communes.
 /// Le langage suit la source choisie ; les dernières valeurs sont reprises des paramètres. Les options sont

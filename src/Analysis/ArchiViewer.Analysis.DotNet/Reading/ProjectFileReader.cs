@@ -5,15 +5,6 @@ using ArchiViewer.Analysis.DotNet.Model;
 
 namespace ArchiViewer.Analysis.DotNet.Reading;
 
-/// <summary>Contenu utile d’un fichier de projet.</summary>
-public sealed record ProjectFile(
-    string? Sdk,
-    IReadOnlyList<string> TargetFrameworks,
-    bool IsTestProject,
-    IReadOnlyList<string> ProjectReferences,
-    IReadOnlyList<PackageReferenceModel> PackageReferences,
-    IReadOnlyList<AnalysisWarning> Warnings);
-
 /// <summary>
 /// Lecture directe du XML d’un projet MSBuild, sans évaluation par MSBuild :
 /// <list type="bullet">
@@ -313,6 +304,4 @@ public sealed class ProjectFileReader(string? solutionDirectory = null)
 
         return text;
     }
-
-    private sealed record SharedFile(IReadOnlyDictionary<string, string> Properties, IReadOnlyDictionary<string, string> PackageVersions);
 }

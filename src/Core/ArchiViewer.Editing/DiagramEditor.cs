@@ -7,7 +7,6 @@ using ArchiViewer.Editing.Layers;
 using ArchiViewer.Editing.Text;
 using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
-using ArchiViewer.Geometry.Shapes;
 
 namespace ArchiViewer.Editing;
 
@@ -666,13 +665,4 @@ public sealed class DiagramEditor
     }
 
     private void RaiseHistoryChanged() => HistoryChanged?.Invoke(this, EventArgs.Empty);
-
-    private sealed class ChangeSet
-    {
-        public bool DocumentReplaced { get; set; }
-        public bool LayersChanged { get; set; }
-        public HashSet<Guid> Nodes { get; } = [];
-        public HashSet<Guid> Edges { get; } = [];
-        public bool IsEmpty => !DocumentReplaced && !LayersChanged && Nodes.Count == 0 && Edges.Count == 0;
-    }
 }
