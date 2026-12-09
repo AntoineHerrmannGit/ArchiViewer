@@ -58,6 +58,7 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
 | Écriture atomique de tous les fichiers | écriture directe | une coupure ne corrompt jamais un diagramme |
 | Mise en page **physique** en plan continu | grille, ou algorithmes hiérarchiques (Sugiyama) | une grille produit des diagrammes « carrés » ; les algorithmes hiérarchiques imposent une structure et ignorent la disposition de l’auteur |
 | Familles par **permutation** de la matrice d’adjacence | partitionnement spectral, modularité | simple, déterministe, sans calcul numérique fragile ; idée proposée par l’utilisateur |
+| Traitements longs **en arrière-plan**, diagramme verrouillé, application libre | interface bloquée ; ou diagramme modifiable pendant le calcul | l’utilisateur garde toujours la main ; verrouiller seulement le diagramme concerné évite toute fusion entre le résultat et des modifications concurrentes |
 | Évaluation avec le **vrai** tracé des liens | segments de centre à centre | un lien courbe ou Manhattan peut passer sous une forme qu’une droite éviterait |
 | Plusieurs départs déterministes en parallèle | un seul départ, ou départs aléatoires | le système est chaotique ; plusieurs départs rendent le résultat robuste, sans perdre la reproductibilité |
 
@@ -65,22 +66,20 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
 
 | Sujet | État | Piste |
 |---|---|---|
-| Optimisation synchrone | l’interface est figée pendant le calcul (≈ 1 s pour 30 formes) | lancer `Compute` dans une `Task`, avec progression et bouton d’annulation (le moteur accepte déjà un `CancellationToken`) |
+| Progression de l’optimisation | calcul en arrière-plan et annulable, sans avancement chiffré | publier une progression (`IProgress<T>`) depuis le moteur |
 | Complexité de la mise en page | O(n²) par itération | grille spatiale ou Barnes-Hut au-delà de ~300 formes |
 | Ajustements manuels des liens | effacés par l’optimisation | les conserver quand les extrémités bougent peu, ou les recalculer relativement |
-| Fermeture de l’application | pas de confirmation si des onglets ont des modifications non enregistrées | interroger chaque onglet modifié dans `Closing` |
 | Interface non testée automatiquement | vérification manuelle | tests d’interface (FlaUI) sur quelques parcours critiques |
 | Nom du fichier de solution | `AchiViewer.slnx` (faute de frappe historique) | le renommer en `ArchiViewer.slnx` (scripts et documentation à mettre à jour) |
-| `README.md` à la racine | décrit encore l’ancienne commande de lancement (`ArchiViewer.csproj` à la racine, supprimé) | le mettre à jour (prévu, en attente) |
 | Sélection d’un moteur de mise en page | le catalogue prend le moteur par défaut, et il n’existe pas de choix dans l’interface | menu ou paramètre quand un second moteur existera |
 
 ## Évolutions possibles
 
 Elles sont classées par rapport effort/valeur estimé.
 
-1. **Optimisation asynchrone et partielle.** Calcul en tâche de fond, puis optimisation de la **sélection
-   seulement**, les autres formes restant fixes. La seconde partie est simple dans le modèle actuel : il suffit de
-   marquer des corps comme immobiles.
+1. **Optimisation partielle.** Le calcul se fait déjà en tâche de fond ; il reste à optimiser la **sélection
+   seulement**, les autres formes restant fixes. C’est simple dans le modèle actuel : il suffit de marquer des
+   corps comme immobiles.
 2. **Liens ancrés.** Points de connexion choisis par l’utilisateur (côtés, ports), utiles aux diagrammes
    techniques. Cela demande une extension du format (version 2 et sa migration) et des routeurs.
 3. **Routage évitant les obstacles.** Aujourd’hui, l’optimiseur déplace les formes pour dégager les liens. Un

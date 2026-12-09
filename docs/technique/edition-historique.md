@@ -93,11 +93,30 @@ ViewModel met à jour uniquement les NodeViewModel / EdgeViewModel concernés
   - `RequestRecenter()`, que la vue exécute.
 - **`PropertiesViewModel`** : choisit le panneau à afficher (forme, lien, groupe) selon la sélection. Chaque panneau
   lit l’état sélectionné et appelle l’éditeur.
-- **`ToolboxViewModel`** : commandes de la boîte à outils. **`LayoutCommand`** :
-  1. demande au catalogue le moteur par défaut ;
-  2. l’exécute sur une copie du document ;
-  3. applique les positions en une seule entrée d’historique ;
-  4. demande un recentrage et rédige le bilan (`LayoutCommand.Describe`).
+- **`ToolboxViewModel`** : commandes de la boîte à outils. **`LayoutCommand`** est une `AsyncRelayCommand` :
+  1. elle demande au catalogue le moteur par défaut ;
+  2. elle l’exécute **en arrière-plan** sur une copie du document, via `DiagramViewModel.RunExclusiveAsync` ;
+  3. elle applique les positions en une seule entrée d’historique, sauf si le calcul a été annulé ou si l’onglet a
+     été fermé (`IsReleased`) ;
+  4. elle demande un recentrage et rédige le bilan (`LayoutCommand.Describe`).
+
+## Traitements en arrière-plan (`DiagramViewModel.Background.cs`)
+
+`RunExclusiveAsync(titre, travail)` exécute `travail(jeton)` par `Task.Run`, hors du fil de l’interface. La suite
+après `await` revient sur le fil de l’interface, grâce au `SynchronizationContext` de WPF.
+
+- **Pendant le travail**, `IsBusy` est vrai et `IsEditable` est faux. `BusyTitle` donne le nom affiché.
+  `CancelBackgroundWorkCommand` annule via un `CancellationTokenSource`. Un seul travail à la fois par diagramme.
+- **Immuabilité** :
+  - côté vue, la surface, la boîte à outils et le panneau des propriétés sont liés à `IsEditable` ;
+  - côté coquille, `Undo`/`Redo` (`CanExecute`) et la touche Suppr tiennent compte de `IsBusy` ;
+  - **règle** : le travail ne reçoit qu’une **copie** du document et ne touche jamais au document vivant.
+- **Fermeture** : `Release()` (onglet fermé) annule le travail et met `IsReleased` à vrai. Le résultat qui arrive
+  ensuite est ignoré.
+- **Affichage** : `DocumentHostView` superpose au canevas un voile, un anneau animé, le nom du traitement et un
+  bouton **Annuler**. L’onglet affiche ⟳.
+- **Réutilisation** : tout futur traitement long (import, export lourd, analyse) doit passer par
+  `RunExclusiveAsync` pour bénéficier du même comportement.
 
 ## Onglets (plusieurs documents)
 
@@ -116,6 +135,12 @@ Rien n’est partagé entre onglets, sauf `DiagramAppearance` (thème, police, g
   - active l’onglet si le fichier est déjà ouvert (chemin complet, casse ignorée) ;
   - sinon, remplace l’onglet actif s’il est vierge (`IsPristine`), ou crée un nouvel onglet.
 - **Enregistrer** (Ctrl+S) : écrit dans `FilePath`, ou demande un chemin pour un nouveau document.
+- **Quitter l’application** : `ConfirmShutdown()` est appelée par l’événement `Closing` de la fenêtre.
+  - S’il y a des documents modifiés, une seule question Oui / Non / Annuler (`IDialogService.AskYesNoCancel`) les
+    liste.
+  - **Oui** active puis enregistre chacun d’eux (`Save(document)`). Un enregistrement abandonné ou en échec annule
+    la fermeture.
+  - Si l’application se ferme, les traitements en arrière-plan sont annulés.
 - **Fermer** : demande confirmation si le document est modifié, puis appelle `DiagramViewModel.Release()`. Cette
   méthode coupe les abonnements à l’apparence partagée et arrête les minuteries ; sans elle, l’onglet fermé
   resterait en mémoire.

@@ -104,15 +104,25 @@ Les **textes** sont traités à part :
 
 À la fin, la barre d’état donne un bilan, par exemple :
 
-> Diagramme optimisé (croisements de liens : 4 → 2) — Ctrl+Z permet d’annuler
+> Diagramme optimisé (croisements de liens : 4 → 6 ; liens passant sous une forme : 35 → 0) — Ctrl+Z permet d’annuler
+
+Dans cet exemple, l’optimiseur a accepté deux croisements de plus pour dégager 35 liens qui passaient sous des
+formes. Cette règle passe avant les croisements.
 
 Ce qu’il faut savoir :
 
 - **Rien de mieux** : si aucune meilleure disposition n’est trouvée, le diagramme n’est pas modifié et le message le dit.
 - **Défauts restants** : si des chevauchements ou des liens sous une forme subsistent, le bilan le précise.
+- **Annulation en cours de calcul** : le bouton **Annuler** de l’animation arrête le calcul sans rien modifier.
+  Fermer l’onglet arrête aussi le calcul.
 - **Un seul Ctrl+Z** : l’optimisation compte pour une seule action ; **Ctrl+Z** l’annule entièrement.
 - **Tracés manuels** : les ajustements manuels des tracés (points de spline, angles Manhattan) sont réinitialisés.
-- **Durée** : l’optimisation dure environ une seconde pour une trentaine de formes. L’application ne répond pas pendant ce temps.
+- **En arrière-plan** : le calcul dure environ une seconde pour une trentaine de formes, et l’application reste
+  utilisable pendant ce temps.
+  - Le diagramme concerné est **grisé et verrouillé** : ni modification, ni annulation, ni suppression.
+  - Une animation nommée « Optimisation du diagramme… » s’affiche au centre, avec un bouton **Annuler**.
+  - L’onglet affiche le symbole ⟳.
+  - Les menus, les autres onglets et les nouveaux diagrammes restent utilisables.
 - **Déterministe** : le même diagramme donne toujours le même résultat.
 
 ## Vue et navigation
@@ -133,7 +143,14 @@ Ce qu’il faut savoir :
 
 - **Fichiers invalides** : un fichier endommagé, ou écrit par une version plus récente, est refusé avec un message clair, et rien n’est modifié.
 - **Enregistrement sûr** : les enregistrements sont atomiques. Une coupure pendant l’écriture ne corrompt pas le fichier existant.
-- **Fermeture de l’application** : la liste des onglets ouverts est mémorisée, mais les diagrammes ne sont **pas** enregistrés automatiquement, et aucune confirmation n’est demandée. Enregistrez avant de quitter.
+- **Fermeture de l’application** : si des diagrammes ont des modifications non enregistrées, une question les
+  liste.
+  - **Oui** enregistre chacun d’eux. Pour un diagramme jamais enregistré, un emplacement est demandé.
+  - **Non** quitte sans enregistrer.
+  - **Annuler** garde l’application ouverte. Renoncer au choix d’un emplacement, ou un échec d’écriture, garde
+    aussi l’application ouverte.
+
+  Un calcul en cours est arrêté. La liste des onglets ouverts est mémorisée pour le prochain démarrage.
 
 ## Paramètres
 

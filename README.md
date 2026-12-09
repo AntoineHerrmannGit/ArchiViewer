@@ -1,6 +1,14 @@
 # ArchiViewer
 
-ArchiViewer est une application de bureau Windows permettant de créer et modifier des diagrammes sur un canevas : formes, textes, liens, mise en page, puis enregistrement ou export.
+ArchiViewer est une application de bureau Windows pour créer et modifier des diagrammes d’architecture sur un
+canevas. Elle permet de :
+
+- placer des formes et des textes, puis les relier par des liens ;
+- regrouper des formes ;
+- optimiser automatiquement la disposition ;
+- enregistrer en JSON, ou exporter en DOT ou en PNG.
+
+Plusieurs diagrammes peuvent être ouverts à la fois, chacun dans son onglet.
 
 ![ArchiViewer affichant un parcours simple de réservation](docs/images/archiviewer-diagramme.png)
 
@@ -13,42 +21,106 @@ ArchiViewer est une application de bureau Windows permettant de créer et modifi
 
 ## Lancer l’application
 
-Depuis le dossier racine de la solution :
+Depuis le dossier racine du dépôt :
 
 ```powershell
-dotnet run --project .\ArchiViewer.csproj
+dotnet run --project .\src\GUI\ArchiViewer.App
 ```
 
-Pour compiler toute la solution :
+Pour compiler toute la solution, puis lancer les tests :
 
 ```powershell
 dotnet build .\AchiViewer.slnx --configuration Release
+dotnet test  .\AchiViewer.slnx
 ```
 
 ## Créer un diagramme
 
-1. Dans **Fichier > Nouveau**, créez une feuille.
-2. Dans la boîte à outils à gauche, ajoutez un rectangle, une ellipse, un losange ou un élément texte. Sélectionnez une forme pour la déplacer ; double-cliquez sur son titre pour le modifier, ou utilisez le panneau de propriétés à droite.
-3. Pour ajouter un lien, choisissez son sens et son tracé dans la boîte à outils, cliquez sur **Relier deux formes**, puis sur la forme source et la forme cible. Sélectionnez ensuite le lien pour régler son libellé et ses propriétés.
-4. Au besoin, utilisez **Optimiser le diagramme** pour réorganiser les formes, ou les commandes de zoom et de recentrage au bas du canevas.
-5. Utilisez **Fichier > Enregistrer** pour sauvegarder le diagramme au format JSON. La première sauvegarde vous demande un emplacement.
+1. **Nouveau diagramme** : **Fichier › Nouveau** (`Ctrl+N`) ouvre un diagramme vierge dans un nouvel onglet.
+2. **Formes** :
+   - ajoutez un rectangle, une ellipse, un losange ou un texte depuis la boîte à outils, à gauche ;
+   - sélectionnez une forme pour la déplacer ;
+   - double-cliquez sur son titre pour le modifier, ou utilisez le panneau des propriétés, à droite.
+3. **Liens** :
+   - choisissez le sens et le tracé (droit, Manhattan ou spline) ;
+   - cliquez sur **Relier deux formes**, puis sur la forme source et la forme cible ;
+   - sélectionnez le lien pour régler son libellé et ses propriétés.
+4. **Groupes** : sélectionnez plusieurs formes (encadrement ou `Ctrl+clic`), puis **Grouper**.
+5. **Enregistrement** : **Fichier › Enregistrer** (`Ctrl+S`) sauvegarde au format JSON. La première sauvegarde
+   demande un emplacement.
 
-Pour essayer un exemple fourni avec le projet, ouvrez **Fichier > Ouvrir…** et sélectionnez [`Demo-Plateforme-Reservation.json`](Demo-Plateforme-Reservation.json).
+Un exemple est fourni avec le projet : ouvrez [`Demo-Plateforme-Reservation.json`](Demo-Plateforme-Reservation.json)
+avec **Fichier › Ouvrir…**.
+
+## Onglets
+
+- **Un onglet par diagramme**, avec son propre historique d’annulation et son propre zoom.
+- **Navigation** : `Ctrl+Tab` et `Ctrl+Maj+Tab` passent d’un onglet à l’autre.
+- **Fermeture** : `Ctrl+F4`, le bouton **×** ou un clic molette ferme l’onglet. Une confirmation est demandée s’il
+  a des modifications non enregistrées.
+- **Placement** : la barre d’onglets se place en haut, ou sur une barre verticale à gauche ou à droite
+  (**Affichage › Disposition des onglets**, ou **Paramètres**).
+- **Au redémarrage** : les onglets ouverts sont rouverts.
+- **Quitter l’application** : si des diagrammes ont des modifications non enregistrées, ArchiViewer propose de
+  les enregistrer (**Oui**), de quitter sans enregistrer (**Non**) ou de rester dans l’application (**Annuler**).
+
+## Optimiser le diagramme
+
+**Optimiser le diagramme** réorganise les formes comme un système physique :
+
+- les liens rapprochent les formes reliées ;
+- les formes trop proches se repoussent ;
+- des formes sont échangées pour défaire des croisements de liens.
+
+Le résultat respecte, par ordre de priorité :
+
+1. aucune forme ne doit en chevaucher une autre ;
+2. aucun lien ne doit passer sous une forme ;
+3. le moins possible de croisements de liens ;
+4. des groupes rassemblés et bien distincts ;
+5. une disposition proche de la vôtre.
+
+Un texte relié à une forme, comme un titre, reste collé à elle.
+
+Le calcul se fait **en arrière-plan**, et l’application reste utilisable :
+
+- le diagramme concerné est grisé et verrouillé ;
+- une animation « Optimisation du diagramme… » s’affiche, avec un bouton **Annuler** ;
+- vous pouvez continuer à travailler dans les autres onglets.
+
+À la fin, la barre d’état donne le bilan (croisements, chevauchements et liens dégagés). `Ctrl+Z` annule toute
+l’optimisation d’un coup. Si aucune meilleure disposition n’est trouvée, le diagramme n’est pas modifié.
 
 ## Enregistrer et exporter
 
-- Les diagrammes sont enregistrés au format JSON et peuvent être rouverts dans ArchiViewer.
-- **Fichier > Exporter en JSON…** crée une copie JSON.
-- **Fichier > Exporter en DOT…** exporte au format DOT, utilisable avec Graphviz.
-- **Fichier > Exporter en PNG…** produit une image du diagramme entier.
+- **Enregistrement** : les diagrammes sont enregistrés au format JSON et peuvent être rouverts dans ArchiViewer.
+  L’écriture est atomique : une coupure ne corrompt pas un fichier existant.
+- **Fichier › Exporter en JSON…** crée une copie JSON.
+- **Fichier › Exporter en DOT…** exporte au format DOT, utilisable avec Graphviz.
+- **Fichier › Exporter en PNG…** produit une image du diagramme entier.
 
-## Raccourcis et navigation
+## Raccourcis
 
-- `Ctrl+Z` : annuler.
-- `Ctrl+Y` ou `Ctrl+Maj+Z` : rétablir.
-- `Suppr` : supprimer la sélection.
-- `Ctrl` + molette : zoomer autour du pointeur.
-- `Maj` + molette : faire défiler horizontalement.
-- Le bouton avec la main bascule entre le déplacement du canevas et le mode sélection.
+| Raccourci | Action |
+|---|---|
+| `Ctrl+N` | Nouveau diagramme (nouvel onglet) |
+| `Ctrl+S` | Enregistrer le diagramme actif |
+| `Ctrl+F4` | Fermer l’onglet actif |
+| `Ctrl+Tab` / `Ctrl+Maj+Tab` | Onglet suivant / précédent |
+| `Ctrl+Z` | Annuler |
+| `Ctrl+Y` ou `Ctrl+Maj+Z` | Rétablir |
+| `Suppr` | Supprimer la sélection |
+| `Ctrl` + molette | Zoomer autour du pointeur |
+| `Maj` + molette | Défiler horizontalement |
 
-Le menu **Astuces** de l’application décrit également les interactions et options disponibles.
+Le bouton avec la main bascule entre le déplacement du canevas et le mode sélection. Le menu **Astuces** de
+l’application décrit les autres interactions.
+
+## Documentation
+
+La documentation complète est dans [`docs/`](docs/README.md) :
+
+- le [guide d’utilisation](docs/utilisateur/guide.md) ;
+- la documentation technique pour les développeurs : [architecture](docs/technique/architecture.md),
+  [moteur de mise en page](docs/technique/mise-en-page-physique.md)… ;
+- la [vision d’architecture](docs/architecture/vision.md).

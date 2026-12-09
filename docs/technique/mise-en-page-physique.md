@@ -197,11 +197,12 @@ Sinon, `Compute` renvoie des positions vides avec `LayoutReport.IsImproved = fal
 
 ## Résultat
 
-`LayoutResult(NodePositions, Report)` contient :
+`LayoutResult(NodePositions, Report)` est calculé en arrière-plan (voir
+[Édition et historique](edition-historique.md#traitements-en-arrière-plan-diagramviewmodelbackgroundcs)). Il contient :
 
 - les positions : les coins supérieurs gauches de **toutes** les formes, avec X et Y ≥ 0 grâce au décalage
   d’ensemble ;
-- le rapport : `IsImproved`, croisements avant et après, chevauchements et liens sous une forme restants.
+- le rapport : `IsImproved`, croisements avant et après, chevauchements et liens sous une forme avant et après.
 
 `DiagramEditor.ApplyNodePositions` applique les positions et efface les réglages manuels des tracés, en **une**
 entrée d’historique.
@@ -254,9 +255,12 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 - **Coût quadratique.** Le calcul est en O(n²) par itération (toutes les paires de formes), et l’évaluation en
   O(liens² + liens × formes). Au-delà de quelques centaines de formes, il faudra une grille spatiale ou un arbre de
   Barnes-Hut.
-- **Calcul synchrone.** Le calcul tourne sur le fil de l’interface, qui ne répond pas pendant environ une seconde
-  pour une trentaine de formes. Le moteur accepte déjà un `CancellationToken` ; il reste à l’appeler dans une
-  `Task` avec une indication de progression.
+- **Pas de progression chiffrée.** Le calcul tourne en arrière-plan et peut être annulé (`CancellationToken`),
+  mais l’animation n’indique pas d’avancement.
+- **Croisements contre liens sous une forme.** Le moteur élimine d’abord les liens qui passent sous une forme et
+  peut, pour cela, ajouter des croisements. Exemple dans l’application, où les textes sont mesurés par WPF :
+  4 → 6 croisements, mais 35 → 0 liens sous une forme. Le bilan le montre :
+  `LayoutReport.OverlapsBefore` / `EdgesThroughShapesBefore`.
 - **Tracés réinitialisés.** Les ajustements manuels des tracés (points de spline, angles Manhattan) sont effacés,
   car ils ne seraient plus pertinents après déplacement.
 - **Pas d’optimum global.** Le résultat est un bon équilibre, pas un optimum garanti. Minimiser les croisements est
