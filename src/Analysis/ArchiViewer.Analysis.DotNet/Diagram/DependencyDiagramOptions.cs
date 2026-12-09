@@ -25,6 +25,12 @@ public sealed record DependencyDiagramOptions
     /// <summary>Un groupe par dossier de solution contenant au moins deux projets affichés.</summary>
     public bool GroupBySolutionFolder { get; init; } = true;
 
+    /// <summary>
+    /// Projets de la solution coloriés selon leur dossier de solution (<see cref="SolutionFolderPalette"/>) ; sinon,
+    /// bleus, et verts pour les projets de tests.
+    /// </summary>
+    public bool ColorBySolutionFolder { get; init; } = true;
+
     /// <summary>Nombre maximal de formes par rangée ; une couche plus large est répartie sur plusieurs rangées.</summary>
     public int MaximumNodesPerRow { get; init; } = 8;
 

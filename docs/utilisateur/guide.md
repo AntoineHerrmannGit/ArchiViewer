@@ -46,6 +46,8 @@ Ajouter une forme depuis le menu ou un raccourci quitte aussi la page d’accuei
   - frameworks cibles sous le nom des projets ;
   - grouper les projets par **dossier de solution** : les projets rangés dans un même dossier virtuel de la
     solution (au moins deux) forment un groupe ;
+  - colorier les projets par **dossier de solution** : une couleur par dossier de premier niveau, de plus en plus
+    soutenue dans ses sous-dossiers (5 niveaux) ; un projet à la racine reste bleu ;
   - nombre maximal de formes par rangée (4, 6, 8 ou 12) avant de passer à la rangée suivante.
 - **Optimiser la disposition après l’analyse** : lance l’optimiseur sur le résultat (annulable par Ctrl+Z).
 

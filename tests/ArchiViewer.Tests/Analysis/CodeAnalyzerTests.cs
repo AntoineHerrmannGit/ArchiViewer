@@ -56,7 +56,7 @@ public sealed class CodeAnalyzerTests
             new Dictionary<string, string>
             {
                 ["paquets"] = "sans-systeme", ["tests"] = "false", ["externes"] = "true",
-                ["frameworks"] = "true", ["groupes"] = "true", ["rangee"] = "8",
+                ["frameworks"] = "true", ["groupes"] = "true", ["couleurs"] = "true", ["rangee"] = "8",
             },
             AnalysisOptionValues.Normalize(Catalog().Analyzers[0].Options, values));
     }
@@ -80,6 +80,7 @@ public sealed class CodeAnalyzerTests
             [nameof(DependencyDiagramOptions.IncludeExternalProjects)] = "externes",
             [nameof(DependencyDiagramOptions.ShowTargetFrameworks)] = "frameworks",
             [nameof(DependencyDiagramOptions.GroupBySolutionFolder)] = "groupes",
+            [nameof(DependencyDiagramOptions.ColorBySolutionFolder)] = "couleurs",
             [nameof(DependencyDiagramOptions.MaximumNodesPerRow)] = "rangee",
         };
 
@@ -87,7 +88,8 @@ public sealed class CodeAnalyzerTests
         Assert.Equal(exposed.Values.Distinct().Order(), Catalog().Analyzers[0].Options.Select(option => option.Key).Order());
         Assert.Equal(
             ["Paquets NuGet", "Projets de tests", "Projets référencés hors de la solution",
-             "Frameworks cibles sous le nom des projets", "Grouper les projets par dossier de solution", "Formes par rangée, au plus"],
+             "Frameworks cibles sous le nom des projets", "Grouper les projets par dossier de solution",
+             "Colorier les projets par dossier de solution", "Formes par rangée, au plus"],
             Catalog().Analyzers[0].Options.Select(option => option.Label));
     }
 

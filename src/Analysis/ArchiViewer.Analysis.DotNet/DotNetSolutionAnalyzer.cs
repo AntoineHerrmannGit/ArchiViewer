@@ -25,6 +25,8 @@ public sealed class DotNetSolutionAnalyzer(ISolutionAnalyzer analyzer, IDependen
 
     public static readonly ToggleOption SolutionFolderGroups = new("groupes", "Grouper les projets par dossier de solution", true);
 
+    public static readonly ToggleOption SolutionFolderColors = new("couleurs", "Colorier les projets par dossier de solution", true);
+
     public static readonly ChoiceOption RowWidth = new("rangee", "Formes par rangée, au plus",
     [
         new AnalysisChoice("4", "4"),
@@ -47,7 +49,7 @@ public sealed class DotNetSolutionAnalyzer(ISolutionAnalyzer analyzer, IDependen
     public IReadOnlyList<string> FilePatterns { get; } = [".sln", ".slnx"];
 
     public IReadOnlyList<AnalysisOption> Options { get; } =
-        [Packages, TestProjects, ExternalProjects, TargetFrameworks, SolutionFolderGroups, RowWidth];
+        [Packages, TestProjects, ExternalProjects, TargetFrameworks, SolutionFolderGroups, SolutionFolderColors, RowWidth];
 
     public AnalysisResult Analyze(string sourcePath, AnalysisOptionValues options, CancellationToken cancellation = default)
     {
@@ -64,6 +66,7 @@ public sealed class DotNetSolutionAnalyzer(ISolutionAnalyzer analyzer, IDependen
             IncludeExternalProjects = options.Get(ExternalProjects),
             ShowTargetFrameworks = options.Get(TargetFrameworks),
             GroupBySolutionFolder = options.Get(SolutionFolderGroups),
+            ColorBySolutionFolder = options.Get(SolutionFolderColors),
             MaximumNodesPerRow = int.Parse(options.Get(RowWidth), CultureInfo.InvariantCulture),
         };
 

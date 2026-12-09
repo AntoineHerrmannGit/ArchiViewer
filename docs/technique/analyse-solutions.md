@@ -125,6 +125,17 @@ le diagramme, marqué « (introuvable) ». Seul un fichier de solution illisible
   | projet hors solution | rectangle | `Graphite100` / `Graphite500` | tireté |
   | projet introuvable | rectangle | `Red100` / `Red500` | tireté |
 
+  **Couleur par dossier de solution** (option cochée par défaut, `SolutionFolderPalette`) : elle remplace le bleu
+  et le vert des projets de la solution, tests compris.
+  - Chaque dossier de premier niveau reçoit une famille de la palette, par ordre alphabétique des dossiers de toute
+    la solution. La couleur d’un dossier ne change donc pas quand des projets sont masqués. Les familles sont, dans
+    l’ordre : Teal, Rose, Amber, Lavender, Lime, Terracotta, Cyan, Indigo, Purple, Sage, Orange, Yellow, reprises
+    au-delà.
+  - La profondeur du sous-dossier fonce la nuance, sur 5 niveaux (fond / contour) : 100/300, 100/400, 200/400,
+    200/500, 300/500. Les niveaux plus profonds gardent la dernière nuance.
+  - Un projet à la racine de la solution reste bleu. Les projets hors solution et introuvables gardent le gris et le
+    rouge tiretés.
+
   Un projet qui affiche des paquets garde ces couleurs, en forme de note. Le texte est toujours `Graphite500`
   (lisible sur ces fonds clairs, quel que soit le thème). La taille est estimée d’après le texte, faute de mesure
   WPF dans ce projet ; la hauteur d’une note est recalculée à l’ouverture avec la police réelle.

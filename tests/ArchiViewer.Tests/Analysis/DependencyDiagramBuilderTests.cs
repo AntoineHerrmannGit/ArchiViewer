@@ -90,7 +90,8 @@ public sealed class DependencyDiagramBuilderTests
             Project("Appli", ["Externe", "Absent"], [Package("Serilog", "4.0.0")]),
             Project("Externe", inSolution: false),
             Project("Absent", loaded: false),
-            Project("Essais", ["Appli"], test: true)));
+            Project("Essais", ["Appli"], test: true)),
+            new DependencyDiagramOptions { ColorBySolutionFolder = false });
 
         Assert.Equal("Appli\nnet10.0", Node(document, "Appli").Title);
         Assert.Equal("Absent\n(introuvable)", Node(document, "Absent").Title);
@@ -160,6 +161,56 @@ public sealed class DependencyDiagramBuilderTests
         var document = Builder.Build(Solution(Project("A", ["B"]), Project("B")));
         Assert.Equal(DiagramKind.Dependencies, document.Kind);
         new DiagramValidator().Validate(document);
+    }
+
+    [Fact]
+    public void Couleurs_FamilleParDossierEtNuanceParProfondeur()
+    {
+        var document = Builder.Build(Solution(
+            Project("Racine"),
+            Project("Appli", folder: "GUI"),
+            Project("Noyau", folder: "Core"),
+            Project("Outils", folder: "Core/Outils"),
+            Project("Xml", folder: "core/outils/Xml"),
+            Project("Profond", folder: "Core/A/B/C/D/E"),
+            Project("Essais", folder: "Tests", test: true),
+            Project("Externe", folder: "Core", inSolution: false),
+            Project("Absent", folder: "Core", loaded: false)));
+
+        // Dossiers de premier niveau par ordre alphabétique : Core → Teal, GUI → Rose, Tests → Amber.
+        Assert.Equal(
+            [("Racine", ColorEnum.Blue100, ColorEnum.Blue500),
+             ("Appli", ColorEnum.Rose100, ColorEnum.Rose300),
+             ("Noyau", ColorEnum.Teal100, ColorEnum.Teal300),
+             ("Outils", ColorEnum.Teal100, ColorEnum.Teal400),
+             ("Xml", ColorEnum.Teal200, ColorEnum.Teal400),
+             ("Profond", ColorEnum.Teal300, ColorEnum.Teal500),
+             ("Essais", ColorEnum.Amber100, ColorEnum.Amber300),
+             ("Externe", ColorEnum.Graphite100, ColorEnum.Graphite500),
+             ("Absent", ColorEnum.Red100, ColorEnum.Red500)],
+            document.Nodes.Select(node => (node.Title.Split('\n')[0], node.FillColor, node.BorderColor)));
+        new DiagramValidator().Validate(document);
+    }
+
+    [Fact]
+    public void Couleurs_StablesQuandDesProjetsSontMasques()
+    {
+        var solution = Solution(Project("Essais", folder: "Aaa", test: true), Project("Appli", folder: "Zzz"));
+        var hidden = Builder.Build(solution, new DependencyDiagramOptions { IncludeTestProjects = false });
+        Assert.Equal(ColorEnum.Rose100, Node(hidden, "Appli").FillColor);
+    }
+
+    [Fact]
+    public void Couleurs_FamillesContiguesDansLaPalette()
+    {
+        foreach (var family in SolutionFolderPalette.Families)
+        {
+            var name = family.ToString()[..^3];
+            Assert.Equal(
+                Enumerable.Range(1, 5).Select(shade => $"{name}{shade}00"),
+                Enumerable.Range(0, 5).Select(offset => ((ColorEnum)((int)family + offset)).ToString()));
+        }
+        Assert.DoesNotContain(SolutionFolderPalette.Families, family => family is ColorEnum.Blue100 or ColorEnum.Red100 or ColorEnum.Graphite100);
     }
 
     [Fact]

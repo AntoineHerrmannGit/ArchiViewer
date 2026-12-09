@@ -84,8 +84,11 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
             Title = string.IsNullOrWhiteSpace(solution.Name) ? DiagramDocument.UntitledTitle : solution.Name,
             Kind = DiagramKind.Dependencies
         };
+        // Palette établie sur tous les projets de la solution : un dossier garde sa couleur quels que soient les
+        // projets affichés.
+        var palette = new SolutionFolderPalette(solution.Projects.Where(project => project.IsInSolution).Select(project => project.SolutionFolder));
         foreach (var item in items)
-            item.Node = CreateNode(item, options);
+            item.Node = CreateNode(item, options, palette);
 
         Place(layers, options);
         AssignGroups(items, options);
@@ -232,7 +235,7 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
 
     // ----- Formes et liens -----
 
-    private static DiagramNode CreateNode(DependencyItem item, DependencyDiagramOptions options)
+    private static DiagramNode CreateNode(DependencyItem item, DependencyDiagramOptions options, SolutionFolderPalette palette)
     {
         var project = item.Project;
         var title = new List<string> { item.Name };
@@ -244,11 +247,13 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
             .Select(package => package.Version is { } version ? $"{package.Id} {version}" : package.Id)
             .ToList();
 
+        var folderColors = options.ColorBySolutionFolder ? palette.ColorsOf(project.SolutionFolder) : null;
         var (fill, border, style) = project switch
         {
             { IsLoaded: false } => (ColorEnum.Red100, ColorEnum.Red500, LineStyle.Dashed),
             { IsInSolution: false } => (ColorEnum.Graphite100, ColorEnum.Graphite500, LineStyle.Dashed),
-            { IsTestProject: true } => (ColorEnum.Sage100, ColorEnum.Sage500, LineStyle.Solid),
+            _ when folderColors is { } colors => (colors.Fill, colors.Border, LineStyle.Solid),
+            { IsTestProject: true } when !options.ColorBySolutionFolder => (ColorEnum.Sage100, ColorEnum.Sage500, LineStyle.Solid),
             _ => (ColorEnum.Blue100, ColorEnum.Blue500, LineStyle.Solid),
         };
         var (width, height) = EstimateSize(title, body);

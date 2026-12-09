@@ -148,6 +148,8 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Analyse .NET : couleur par dossier de solution** (`SolutionFolderPalette`, option « couleurs ») : une famille
+  par dossier de premier niveau, nuance par profondeur (5 niveaux, fond 100→300, contour 300→500).
 - **Optimiseur « Arbre de dépendances »** (`ArchiViewer.Layout.Layered`) : nature du diagramme (`Kind`), cycles
   refusés partout pour les dépendances, liens à points de passage, choix du moteur par un menu sous « Optimiser »
   (moteur conseillé marqué), « Nature du diagramme » dans les propriétés. Solution ArchiViewer : 90 → 26 croisements,
