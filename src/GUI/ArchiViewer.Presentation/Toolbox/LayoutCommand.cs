@@ -84,16 +84,26 @@ public sealed class LayoutCommand
         _diagram.Status.Message = Describe(result.Report);
     }
 
-    /// <summary>Message de la barre d’état : croisements avant et après, défauts restants.</summary>
+    /// <summary>
+    /// Message de la barre d’état : croisements avant et après, et l’évolution des chevauchements et des liens
+    /// passant sous une forme quand il y en avait au départ (le moteur les élimine en priorité, quitte à accepter
+    /// quelques croisements de plus) ; sinon, les défauts qui restent.
+    /// </summary>
     public static string Describe(LayoutReport? report)
     {
         if (report is null)
             return "Diagramme optimisé — Ctrl+Z permet d’annuler";
 
-        var message = $"Diagramme optimisé (croisements de liens : {report.CrossingsBefore} → {report.CrossingsAfter})";
-        if (report.OverlapsAfter > 0)
+        var changes = new List<string> { $"croisements de liens : {report.CrossingsBefore} → {report.CrossingsAfter}" };
+        if (report.OverlapsBefore > 0)
+            changes.Add($"chevauchements : {report.OverlapsBefore} → {report.OverlapsAfter}");
+        if (report.EdgesThroughShapesBefore > 0)
+            changes.Add($"liens passant sous une forme : {report.EdgesThroughShapesBefore} → {report.EdgesThroughShapesAfter}");
+
+        var message = $"Diagramme optimisé ({string.Join(" ; ", changes)})";
+        if (report.OverlapsBefore == 0 && report.OverlapsAfter > 0)
             message += report.OverlapsAfter == 1 ? " ; 1 chevauchement subsiste" : $" ; {report.OverlapsAfter} chevauchements subsistent";
-        if (report.EdgesThroughShapesAfter > 0)
+        if (report.EdgesThroughShapesBefore == 0 && report.EdgesThroughShapesAfter > 0)
             message += report.EdgesThroughShapesAfter == 1
                 ? " ; 1 lien passe encore sous une forme"
                 : $" ; {report.EdgesThroughShapesAfter} liens passent encore sous une forme";

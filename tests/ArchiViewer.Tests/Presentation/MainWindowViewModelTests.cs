@@ -246,6 +246,8 @@ public sealed class MainWindowViewModelTests : IDisposable
             ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 4, 1, 0, 0)));
         Assert.Equal("Diagramme optimisé (croisements de liens : 2 → 2) ; 1 chevauchement subsiste ; 3 liens passent encore sous une forme — Ctrl+Z permet d’annuler",
             ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 2, 2, 1, 3)));
+        Assert.Equal("Diagramme optimisé (croisements de liens : 4 → 6 ; chevauchements : 2 → 0 ; liens passant sous une forme : 35 → 0) — Ctrl+Z permet d’annuler",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 4, 6, 0, 0, OverlapsBefore: 2, EdgesThroughShapesBefore: 35)));
     }
 
     [Fact]
@@ -258,7 +260,7 @@ public sealed class MainWindowViewModelTests : IDisposable
 
         await fixture.Shell.Toolbox.OptimizeCommand.ExecuteAsync(null);
 
-        Assert.StartsWith("Diagramme optimisé (croisements de liens : 0 → 0)", fixture.Status, StringComparison.Ordinal);
+        Assert.Equal("Diagramme optimisé (croisements de liens : 0 → 0 ; chevauchements : 1 → 0) — Ctrl+Z permet d’annuler", fixture.Status);
         Assert.All(fixture.Diagram.Editor.Document.Nodes, node => Assert.True(node.X >= 0 && node.Y >= 0));
         fixture.Diagram.Undo();
         Assert.Equal((130.0, 120.0), (fixture.Diagram.Editor.Document.Nodes[1].X, fixture.Diagram.Editor.Document.Nodes[1].Y));

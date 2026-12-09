@@ -66,13 +66,15 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
         {
             return new LayoutResult(
                 new Dictionary<Guid, Point2D>(),
-                new LayoutReport(false, initialScore.Crossings, initialScore.Crossings, initialScore.Overlaps, initialScore.EdgesThroughShapes));
+                new LayoutReport(false, initialScore.Crossings, initialScore.Crossings, initialScore.Overlaps, initialScore.EdgesThroughShapes,
+                    initialScore.Overlaps, initialScore.EdgesThroughShapes));
         }
 
         reference.Restore(outcomes[best].Snapshot);
         return new LayoutResult(
             ToPositions(reference),
-            new LayoutReport(true, initialScore.Crossings, bestScore.Crossings, bestScore.Overlaps, bestScore.EdgesThroughShapes));
+            new LayoutReport(true, initialScore.Crossings, bestScore.Crossings, bestScore.Overlaps, bestScore.EdgesThroughShapes,
+                initialScore.Overlaps, initialScore.EdgesThroughShapes));
     }
 
     /// <summary>
