@@ -29,4 +29,19 @@ public static class NodeGeometry
         var scale = Math.Min(scaleX, scaleY);
         return new Point2D(centerX + dx * scale, centerY + dy * scale);
     }
+
+    /// <summary>
+    /// Raccord orthogonal vers un point de passage : à la verticale du point s’il est au-dessus ou au-dessous de la
+    /// forme, à l’horizontale s’il est à gauche ou à droite ; sinon, le point de connexion habituel.
+    /// </summary>
+    public static Point2D GetOrthogonalAttachment(DiagramNode node, Point2D waypoint)
+    {
+        var withinX = waypoint.X >= node.X && waypoint.X <= node.X + node.Width;
+        var withinY = waypoint.Y >= node.Y && waypoint.Y <= node.Y + node.Height;
+        if (withinX && !withinY)
+            return new Point2D(waypoint.X, waypoint.Y < node.Y ? node.Y : node.Y + node.Height);
+        if (withinY && !withinX)
+            return new Point2D(waypoint.X < node.X ? node.X : node.X + node.Width, waypoint.Y);
+        return GetConnectionPoint(node, waypoint);
+    }
 }

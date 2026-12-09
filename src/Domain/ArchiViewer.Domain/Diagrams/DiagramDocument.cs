@@ -10,6 +10,9 @@ public sealed class DiagramDocument
     public const string UntitledTitle = "Diagramme sans titre";
 
     public string Title { get; set; } = UntitledTitle;
+
+    /// <summary>Nature du diagramme : dessin libre ou dépendances entre projets.</summary>
+    public DiagramKind Kind { get; set; } = DiagramKind.Drawing;
     public List<DiagramNode> Nodes { get; set; } = [];
     public List<DiagramEdge> Edges { get; set; } = [];
 
@@ -17,6 +20,7 @@ public sealed class DiagramDocument
     public DiagramDocument Clone() => new()
     {
         Title = Title,
+        Kind = Kind,
         Nodes = Nodes.Select(node => node.Clone()).ToList(),
         Edges = Edges.Select(edge => edge.Clone()).ToList()
     };

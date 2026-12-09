@@ -20,10 +20,21 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
     public EdgeRouteAdjustment? DragEditHandle(DiagramEdge edge, DiagramNode source, DiagramNode target, Point2D point) =>
         routers.Get(edge.Routing).DragEditHandle(CreateRoute(edge, source, target), point);
 
-    private static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target) =>
-        new(edge, source, target,
+    private static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target)
+    {
+        if (edge.HasWaypoints)
+        {
+            var first = edge.Waypoints[0];
+            var last = edge.Waypoints[^1];
+            return new(edge, source, target,
+                NodeGeometry.GetOrthogonalAttachment(source, new Point2D(first.X, first.Y)),
+                NodeGeometry.GetOrthogonalAttachment(target, new Point2D(last.X, last.Y)));
+        }
+
+        return new(edge, source, target,
             NodeGeometry.GetConnectionPoint(source, target),
             NodeGeometry.GetConnectionPoint(target, source));
+    }
 
     private static EdgeShape BuildShape(IEdgeRouter router, DiagramEdge edge, DiagramNode source, DiagramNode target)
     {

@@ -25,6 +25,10 @@ public sealed class DiagramEditor
     private readonly DiagramIndex _index = new();
     private ChangeSet _pending = new();
 
+    // Déplacement en cours : points de passage des liens au début du geste (voir PreviewMoveNodes).
+    private IReadOnlyDictionary<Guid, Point2D>? _moveStarts;
+    private Dictionary<Guid, List<DiagramPoint>> _moveWaypoints = [];
+
     public DiagramEditor(IEdgeShapeBuilder edgeShapes, INodeTextMeasurer textMeasurer)
     {
         _edgeShapes = edgeShapes;
@@ -143,8 +147,20 @@ public sealed class DiagramEditor
     /// Aperçu d’un déplacement : chaque forme part de sa position initiale et se décale de <paramref name="delta"/>,
     /// sans jamais passer en coordonnées négatives.
     /// </summary>
+    /// <para>
+    /// Les points de passage d’un lien dont les deux extrémités bougent suivent le déplacement ; ceux d’un lien dont
+    /// une seule extrémité bouge sont effacés (le lien reprend un tracé Manhattan ordinaire).
+    /// </para>
     public void PreviewMoveNodes(IReadOnlyDictionary<Guid, Point2D> startPositions, Vector2D delta)
     {
+        if (!ReferenceEquals(startPositions, _moveStarts))
+        {
+            _moveStarts = startPositions;
+            _moveWaypoints = Document.Edges
+                .Where(edge => edge.Waypoints.Count > 0)
+                .ToDictionary(edge => edge.Id, edge => edge.Waypoints.ToList());
+        }
+
         foreach (var (nodeId, start) in startPositions)
         {
             if (!_index.TryGetNode(nodeId, out var node))
@@ -153,6 +169,22 @@ public sealed class DiagramEditor
             node.X = Math.Max(0, start.X + delta.X);
             node.Y = Math.Max(0, start.Y + delta.Y);
             TouchNode(node.Id);
+        }
+
+        foreach (var edge in Document.Edges)
+        {
+            if (!_moveWaypoints.TryGetValue(edge.Id, out var waypoints))
+                continue;
+
+            var sourceMoves = startPositions.ContainsKey(edge.SourceId);
+            var targetMoves = startPositions.ContainsKey(edge.TargetId);
+            if (!sourceMoves && !targetMoves)
+                continue;
+
+            edge.Waypoints = sourceMoves && targetMoves
+                ? waypoints.Select(point => new DiagramPoint(Math.Max(0, point.X + delta.X), Math.Max(0, point.Y + delta.Y))).ToList()
+                : [];
+            _pending.Edges.Add(edge.Id);
         }
         Flush();
     }
@@ -339,13 +371,28 @@ public sealed class DiagramEditor
             node.Y += offsetY;
             TouchNode(node.Id);
         }
+        foreach (var edge in Document.Edges.Where(edge => edge.Waypoints.Count > 0))
+        {
+            edge.Waypoints = edge.Waypoints.Select(point => new DiagramPoint(point.X + offsetX, point.Y + offsetY)).ToList();
+            _pending.Edges.Add(edge.Id);
+        }
+        foreach (var (edgeId, waypoints) in _moveWaypoints)
+            _moveWaypoints[edgeId] = waypoints.Select(point => new DiagramPoint(point.X + offsetX, point.Y + offsetY)).ToList();
         _history.Translate(offsetX, offsetY);
         Flush();
     }
 
     /// <summary>Place les formes aux positions données (mise en page) et réinitialise les tracés réglés.</summary>
-    public bool ApplyNodePositions(IReadOnlyDictionary<Guid, Point2D> positions)
+    public bool ApplyNodePositions(IReadOnlyDictionary<Guid, Point2D> positions) => ApplyLayout(positions, null);
+
+    /// <summary>
+    /// Applique une mise en page en une seule entrée d’historique : positions des formes, puis tracés. Un lien qui a
+    /// un tracé calculé passe en Manhattan et suit ses points de passage ; les autres reviennent à leur tracé
+    /// ordinaire.
+    /// </summary>
+    public bool ApplyLayout(IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes)
     {
+        ArgumentNullException.ThrowIfNull(positions);
         foreach (var node in Document.Nodes)
         {
             if (!positions.TryGetValue(node.Id, out var position))
@@ -359,6 +406,12 @@ public sealed class DiagramEditor
         foreach (var edge in Document.Edges)
         {
             edge.ClearRouteOffsets();
+            if (edgeRoutes is not null && edgeRoutes.TryGetValue(edge.Id, out var route) && route.Count > 0)
+            {
+                edge.Routing = EdgeRouting.Manhattan;
+                edge.ManhattanBendCount = 1;
+                edge.Waypoints = route.Select(point => new DiagramPoint(Math.Max(0, point.X), Math.Max(0, point.Y))).ToList();
+            }
             _pending.Edges.Add(edge.Id);
         }
         return Record();
@@ -375,9 +428,51 @@ public sealed class DiagramEditor
         Flush();
     }
 
+    // ----- Nature et dépendances -----
+
+    /// <summary>
+    /// Change la nature du diagramme ; refusé (faux) si l’on passe en diagramme de dépendances alors qu’il contient
+    /// une dépendance circulaire, alors indiquée par <paramref name="cycle"/>.
+    /// </summary>
+    public bool TrySetKind(DiagramKind kind, out DependencyCycle? cycle)
+    {
+        cycle = null;
+        if (Document.Kind == kind)
+            return true;
+
+        if (kind == DiagramKind.Dependencies)
+        {
+            cycle = DependencyGraph.FindCycle(Document);
+            if (cycle is not null)
+                return false;
+        }
+
+        Document.Kind = kind;
+        _pending.DocumentReplaced = true;
+        Record();
+        return true;
+    }
+
+    /// <summary>
+    /// Dépendance circulaire qu’introduirait ce lien (nouveau, ou version modifiée d’un lien existant de même
+    /// identifiant) dans un diagramme de dépendances ; null s’il n’en crée pas, ou si le diagramme est un dessin.
+    /// </summary>
+    public DependencyCycle? FindCycleWith(DiagramEdge candidate)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        if (Document.Kind != DiagramKind.Dependencies)
+            return null;
+
+        var edges = Document.Edges.Where(edge => edge.Id != candidate.Id).Append(candidate).ToList();
+        return DependencyGraph.FindCycle(new DiagramDocument { Nodes = Document.Nodes, Edges = edges });
+    }
+
     // ----- Liens -----
 
-    /// <summary>Crée un lien entre deux formes distinctes ; renvoie null si c’est impossible.</summary>
+    /// <summary>
+    /// Crée un lien entre deux formes distinctes ; renvoie null si c’est impossible, ou si le lien fermerait une
+    /// dépendance circulaire dans un diagramme de dépendances.
+    /// </summary>
     public DiagramEdge? AddEdge(Guid sourceId, Guid targetId, EdgeDirection direction, EdgeRouting routing)
     {
         if (sourceId == targetId || !_index.ContainsNode(sourceId) || !_index.ContainsNode(targetId))
@@ -391,6 +486,9 @@ public sealed class DiagramEditor
             Routing = routing,
             LayerOrder = LayerOrdering.GetFrontLayerOrder(Document)
         };
+        if (FindCycleWith(edge) is not null)
+            return null;
+
         Document.Edges.Add(edge);
         _index.Rebuild(Document);
         _pending.Edges.Add(edge.Id);
@@ -399,7 +497,10 @@ public sealed class DiagramEditor
         return edge;
     }
 
-    /// <summary>Change la source et la cible d’un lien ; refusé (faux) si la cible est la source.</summary>
+    /// <summary>
+    /// Change la source et la cible d’un lien ; refusé (faux) si la cible est la source, ou si le lien fermerait une
+    /// dépendance circulaire dans un diagramme de dépendances.
+    /// </summary>
     public bool SetEdgeEndpoints(Guid edgeId, Guid sourceId, Guid targetId)
     {
         if (!_index.TryGetEdge(edgeId, out var edge) || targetId == sourceId ||
@@ -409,8 +510,15 @@ public sealed class DiagramEditor
         if (edge.SourceId == sourceId && edge.TargetId == targetId)
             return true;
 
+        var candidate = edge.Clone();
+        candidate.SourceId = sourceId;
+        candidate.TargetId = targetId;
+        if (FindCycleWith(candidate) is not null)
+            return false;
+
         edge.SourceId = sourceId;
         edge.TargetId = targetId;
+        edge.Waypoints = [];
         _index.Rebuild(Document);
         _pending.Edges.Add(edge.Id);
         Record();
@@ -420,11 +528,29 @@ public sealed class DiagramEditor
     public void SetEdgeLabel(Guid edgeId, string label, bool coalesceTextInput = false) =>
         UpdateEdge(edgeId, edge => edge.Label = label ?? string.Empty, coalesceTextInput);
 
-    public void SetEdgeDirection(Guid edgeId, EdgeDirection direction) =>
-        UpdateEdge(edgeId, edge => edge.Direction = direction);
+    /// <summary>Change le sens d’un lien ; refusé (faux) s’il fermerait une dépendance circulaire.</summary>
+    public bool SetEdgeDirection(Guid edgeId, EdgeDirection direction)
+    {
+        if (!_index.TryGetEdge(edgeId, out var edge))
+            return false;
 
+        var candidate = edge.Clone();
+        candidate.Direction = direction;
+        if (FindCycleWith(candidate) is not null)
+            return false;
+
+        UpdateEdge(edgeId, target => target.Direction = direction);
+        return true;
+    }
+
+    /// <summary>Change le tracé d’un lien ; ses points de passage éventuels sont effacés.</summary>
     public void SetEdgeRouting(Guid edgeId, EdgeRouting routing) =>
-        UpdateEdge(edgeId, edge => edge.Routing = routing);
+        UpdateEdge(edgeId, edge =>
+        {
+            if (edge.Routing != routing)
+                edge.Waypoints = [];
+            edge.Routing = routing;
+        });
 
     public void SetEdgeStrokeStyle(Guid edgeId, LineStyle style) =>
         UpdateEdge(edgeId, edge => edge.StrokeStyle = style);
@@ -446,13 +572,14 @@ public sealed class DiagramEditor
             edge.ManhattanBendCount = bendCount;
             edge.ManhattanPointOffsetX = null;
             edge.ManhattanPointOffsetY = null;
+            edge.Waypoints = [];
         });
     }
 
     /// <summary>Efface les réglages de la spline.</summary>
     public void ResetSpline(Guid edgeId) => UpdateEdge(edgeId, edge => edge.ClearSplineOffsets());
 
-    /// <summary>Revient à un tracé Manhattan à un coude sans point milieu.</summary>
+    /// <summary>Revient à un tracé Manhattan à un coude, sans point milieu ni points de passage.</summary>
     public void ResetManhattan(Guid edgeId)
     {
         if (!_index.TryGetEdge(edgeId, out var edge) || edge.Routing != EdgeRouting.Manhattan)
@@ -463,6 +590,7 @@ public sealed class DiagramEditor
             target.ManhattanPointOffsetX = null;
             target.ManhattanPointOffsetY = null;
             target.ManhattanBendCount = 1;
+            target.Waypoints = [];
         });
     }
 

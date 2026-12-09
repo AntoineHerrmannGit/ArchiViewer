@@ -30,12 +30,22 @@ public sealed class DiagramEdge
     public double? ManhattanPointOffsetX { get; set; }
     public double? ManhattanPointOffsetY { get; set; }
 
-    /// <summary>Efface tous les points de contrôle de spline et de Manhattan.</summary>
+    /// <summary>
+    /// Points de passage d’un tracé Manhattan calculé par une mise en page (coordonnées absolues). Vide : tracé
+    /// Manhattan ordinaire, à un ou deux coudes. Les extrémités se raccrochent orthogonalement aux formes.
+    /// </summary>
+    public List<DiagramPoint> Waypoints { get; set; } = [];
+
+    /// <summary>Vrai si le tracé suit des points de passage.</summary>
+    public bool HasWaypoints => Routing == EdgeRouting.Manhattan && Waypoints.Count > 0;
+
+    /// <summary>Efface tous les points de contrôle de spline et de Manhattan, et les points de passage.</summary>
     public void ClearRouteOffsets()
     {
         ClearSplineOffsets();
         ManhattanPointOffsetX = null;
         ManhattanPointOffsetY = null;
+        Waypoints = [];
     }
 
     /// <summary>Efface les points de contrôle de spline.</summary>
@@ -50,5 +60,10 @@ public sealed class DiagramEdge
     }
 
     /// <summary>Copie du lien.</summary>
-    public DiagramEdge Clone() => (DiagramEdge)MemberwiseClone();
+    public DiagramEdge Clone()
+    {
+        var clone = (DiagramEdge)MemberwiseClone();
+        clone.Waypoints = [.. Waypoints];
+        return clone;
+    }
 }

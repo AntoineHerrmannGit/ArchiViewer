@@ -209,6 +209,14 @@ public sealed partial class DiagramViewModel
         if (sourceId == node.Id)
             return;
 
+        var candidate = new DiagramEdge { SourceId = sourceId, TargetId = node.Id, Direction = NewEdgeDirection };
+        if (Editor.FindCycleWith(candidate) is { } cycle)
+        {
+            CancelConnection();
+            Status.Message = CycleRefusedMessage(cycle);
+            return;
+        }
+
         Editor.AddEdge(sourceId, node.Id, NewEdgeDirection, NewEdgeRouting);
         AfterEdit();
         CancelConnection();

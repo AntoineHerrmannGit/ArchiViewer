@@ -4,7 +4,10 @@ using ArchiViewer.Geometry.Primitives;
 
 namespace ArchiViewer.Geometry.Edges;
 
-/// <summary>Tracé orthogonal à un coude (angle droit) ou à deux coudes (point milieu réglable).</summary>
+/// <summary>
+/// Tracé orthogonal à un coude (angle droit) ou à deux coudes (point milieu réglable), ou suivant les points de
+/// passage calculés par une mise en page (aucune poignée : on les efface en revenant au tracé ordinaire).
+/// </summary>
 public sealed class ManhattanEdgeRouter : IEdgeRouter
 {
     public EdgeRouting Routing => EdgeRouting.Manhattan;
@@ -12,6 +15,17 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
     /// <summary>Points du tracé, extrémités comprises, sans doublons consécutifs.</summary>
     public static Point2D[] GetRoutePoints(DiagramEdge edge, Point2D start, Point2D end)
     {
+        if (edge.HasWaypoints)
+        {
+            var route = new List<Point2D> { start };
+            foreach (var point in edge.Waypoints.Select(waypoint => new Point2D(waypoint.X, waypoint.Y)).Append(end))
+            {
+                if (route[^1] != point)
+                    route.Add(point);
+            }
+            return route.ToArray();
+        }
+
         if (edge.ManhattanBendCount == 1)
         {
             var corner = Math.Abs(end.X - start.X) >= Math.Abs(end.Y - start.Y)
@@ -66,6 +80,9 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
 
     public Point2D? GetEditHandle(SingleTargetRoute route)
     {
+        if (route.Edge.HasWaypoints)
+            return null;
+
         var points = GetRoutePoints(route.Edge, route.Start, route.End);
         return route.Edge.ManhattanBendCount == 1 && points.Length > 2
             ? points[1]
@@ -74,6 +91,9 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
 
     public EdgeRouteAdjustment? DragEditHandle(SingleTargetRoute route, Point2D point)
     {
+        if (route.Edge.HasWaypoints)
+            return null;
+
         var (start, end) = (route.Start, route.End);
         return Math.Abs(end.X - start.X) >= Math.Abs(end.Y - start.Y)
             ? new ManhattanPointAdjustment(0, point.Y - (start.Y + end.Y) / 2)

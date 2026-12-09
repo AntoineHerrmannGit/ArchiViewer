@@ -1,5 +1,6 @@
 {
   "Title": "Demo - Plateforme de r\u00E9servation",
+  "Kind": "Drawing",
   "Nodes": [
     {
       "Id": "10000000-0000-4000-8000-000000000001",
@@ -569,7 +570,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000002",
@@ -591,7 +593,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000003",
@@ -613,7 +616,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000004",
@@ -635,7 +639,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000005",
@@ -657,7 +662,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000006",
@@ -679,7 +685,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000007",
@@ -701,7 +708,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000008",
@@ -723,7 +731,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000009",
@@ -745,7 +754,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000010",
@@ -767,7 +777,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000011",
@@ -789,7 +800,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "b8dc31c7-9ae5-3a55-3989-0132a03691ae",
@@ -811,7 +823,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "f954e7ec-cf0a-5398-ae09-3cbc10c4ab0d",
@@ -833,7 +846,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000012",
@@ -855,7 +869,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000013",
@@ -877,7 +892,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000014",
@@ -899,7 +915,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000015",
@@ -921,7 +938,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000016",
@@ -943,7 +961,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000017",
@@ -965,7 +984,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000018",
@@ -987,7 +1007,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000019",
@@ -1009,7 +1030,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000020",
@@ -1031,7 +1053,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000021",
@@ -1053,7 +1076,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000022",
@@ -1075,7 +1099,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000023",
@@ -1097,7 +1122,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000024",
@@ -1119,7 +1145,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000025",
@@ -1141,7 +1168,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000026",
@@ -1163,7 +1191,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000027",
@@ -1185,7 +1214,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000028",
@@ -1207,7 +1237,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     },
     {
       "Id": "20000000-0000-4000-8000-000000000029",
@@ -1229,7 +1260,8 @@
       "SplinePointOffsetY": null,
       "ManhattanBendCount": 1,
       "ManhattanPointOffsetX": null,
-      "ManhattanPointOffsetY": null
+      "ManhattanPointOffsetY": null,
+      "Waypoints": []
     }
   ]
 }

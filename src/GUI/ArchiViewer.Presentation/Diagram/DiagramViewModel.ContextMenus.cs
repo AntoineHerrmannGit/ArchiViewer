@@ -88,9 +88,17 @@ public sealed partial class DiagramViewModel
         SelectEdge(edgeId);
         var items = new List<MenuItemViewModel>
         {
-            EdgeChoiceMenu("Sens", Labels.Directions, edge.Direction, value => Editor.SetEdgeDirection(edgeId, value)),
-            EdgeChoiceMenu("Tracé", Labels.Routings, edge.Routing, value => Editor.SetEdgeRouting(edgeId, value)),
-            EdgeChoiceMenu("Style du trait", Labels.LineStyles, edge.StrokeStyle, value => Editor.SetEdgeStrokeStyle(edgeId, value))
+            EdgeChoiceMenu("Sens", Labels.Directions, edge.Direction, value => TrySetEdgeDirection(edgeId, value)),
+            EdgeChoiceMenu("Tracé", Labels.Routings, edge.Routing, value =>
+            {
+                Editor.SetEdgeRouting(edgeId, value);
+                return true;
+            }),
+            EdgeChoiceMenu("Style du trait", Labels.LineStyles, edge.StrokeStyle, value =>
+            {
+                Editor.SetEdgeStrokeStyle(edgeId, value);
+                return true;
+            })
         };
 
         items.Add(MenuItemViewModel.Separator);
@@ -119,7 +127,8 @@ public sealed partial class DiagramViewModel
             }).ToList()
         };
 
-    private MenuItemViewModel EdgeChoiceMenu<T>(string header, IReadOnlyList<Option<T>> options, T current, Action<T> apply) =>
+    /// <summary>Sous-menu de choix ; <paramref name="apply"/> renvoie faux si la modification est refusée.</summary>
+    private MenuItemViewModel EdgeChoiceMenu<T>(string header, IReadOnlyList<Option<T>> options, T current, Func<T, bool> apply) =>
         new()
         {
             Header = header,
@@ -128,7 +137,12 @@ public sealed partial class DiagramViewModel
                 Header = option.Label,
                 IsCheckable = true,
                 IsChecked = EqualityComparer<T>.Default.Equals(current, option.Value),
-                Command = new RelayCommand(() => ApplyMenuChange(() => apply(option.Value), $"{header} : {option.Label}"))
+                Command = new RelayCommand(() =>
+                {
+                    if (apply(option.Value))
+                        AfterEdit($"{header} : {option.Label}");
+                    RaiseSelectionChanged();
+                })
             }).ToList()
         };
 
