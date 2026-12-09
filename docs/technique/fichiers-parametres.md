@@ -15,6 +15,7 @@ Un diagramme est enregistré en JSON indenté, en UTF-8 :
 ```json
 {
   "Title": "Demo - Plateforme de réservation",
+  "Kind": "Drawing",
   "Nodes": [
     { "Id": "10000000-…-0001", "Title": "Utilisateur", "Body": "", "Shape": "Ellipse",
       "X": 1920, "Y": 2153, "Width": 220, "Height": 128,
@@ -27,7 +28,8 @@ Un diagramme est enregistré en JSON indenté, en UTF-8 :
   "Edges": [
     { "Id": "…", "SourceId": "…", "TargetId": "…", "Label": "HTTPS",
       "Direction": "Forward", "Routing": "Spline", "StrokeColor": "Gray", "StrokeStyle": "Solid",
-      "ManhattanBendCount": 1, "SplinePointOffsetX": null, "SplinePointOffsetY": null }
+      "ManhattanBendCount": 1, "SplinePointOffsetX": null, "SplinePointOffsetY": null,
+      "Waypoints": [ { "X": 180, "Y": 240 }, { "X": 420, "Y": 240 } ] }
   ]
 }
 ```
@@ -47,7 +49,10 @@ IFileStorage.ReadAllText
 
 La validation est **stricte** : un fichier qui viole une règle est refusé en entier, rien n’est chargé à moitié.
 
-- **Document** : titre non vide, listes présentes.
+- **Document** : titre non vide, nature (`Kind` : `Drawing` ou `Dependencies`) définie, listes présentes.
+- **Diagramme de dépendances** : aucune dépendance circulaire. Le message cite le cycle : « Le diagramme de
+  dépendances contient une dépendance circulaire : A → B → A. » Un lien fléché ou sans flèche fait dépendre sa
+  source de sa cible ; un lien à double flèche est une dépendance mutuelle. Un dessin peut contenir des cycles.
 - **Formes** :
   - identifiant non vide et unique ;
   - titre et texte (`Body`) présents ;
@@ -64,7 +69,9 @@ La validation est **stricte** : un fichier qui viole une règle est refusé en e
   - source et cible existantes ;
   - décalages par paires (X et Y tous deux présents ou tous deux absents, et finis) ;
   - libellé décalé d’au plus 48 px le long du lien et 24 px perpendiculairement ;
-  - `ManhattanBendCount` ∈ {1, 2}.
+  - `ManhattanBendCount` ∈ {1, 2} ;
+  - points de passage (`Waypoints`, liste éventuellement vide) aux coordonnées finies et ≥ 0. Ils sont calculés
+    par une mise en page ; un lien Manhattan qui en a les suit au lieu de ses angles.
 
 L’enregistrement valide aussi le document avant d’écrire. Un état invalide ne peut donc jamais être écrit sur le
 disque.

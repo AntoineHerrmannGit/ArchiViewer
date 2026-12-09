@@ -73,7 +73,8 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
 | Nom du fichier de solution | `AchiViewer.slnx` (faute de frappe historique) | le renommer en `ArchiViewer.slnx` (scripts et documentation à mettre à jour) |
 | Taille des formes d’une analyse | estimée (9 px par caractère), sans la police réelle | passer une mesure de largeur du texte au langage d’analyse |
 | Analyses ouvertes à la sortie | mémorisées dans les récents, pas rouvertes en onglet | rouvrir aussi les onglets d’analyse au démarrage |
-| Sélection d’un moteur de mise en page | le catalogue prend le moteur par défaut, et il n’existe pas de choix dans l’interface | menu ou paramètre quand un second moteur existera |
+| Groupes dans l’arbre de dépendances | ignorés : les membres d’un groupe peuvent être à des étages différents | rapprocher les membres d’un groupe dans chaque étage |
+| Étages très larges | un étage reste une seule ligne | replier un étage trop large, ou laisser le choix de l’orientation |
 
 ## Évolutions possibles
 

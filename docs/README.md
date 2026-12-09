@@ -14,7 +14,8 @@ Cette documentation s’adresse à trois lecteurs. Chacun peut lire sa partie sa
 | | [Géométrie et rendu](technique/geometrie-rendu.md) | Tracés des liens, formes, rendu WPF, export PNG |
 | | [Fichiers et paramètres](technique/fichiers-parametres.md) | Format JSON, validation, exports, paramètres utilisateur |
 | | [Analyse des solutions .NET](technique/analyse-solutions.md) | Lecture des solutions et projets, diagramme de dépendances |
-| | [Moteur de mise en page physique](technique/mise-en-page-physique.md) | Algorithme d’« Optimiser le diagramme », réglages, limites |
+| | [Moteur de mise en page physique](technique/mise-en-page-physique.md) | Algorithme d’« Optimiser le diagramme » (dessins), réglages, limites |
+| | [Moteur « Arbre de dépendances »](technique/mise-en-page-arbre.md) | Étages, croisements, tracé des liens entre étages (diagrammes de dépendances) |
 | | [Tests et compilation](technique/tests-build.md) | Lancer, tester, ajouter un test, diagnostics |
 | **Architecte** | [Vision et décisions](architecture/vision.md) | Principes, décisions structurantes, dette, évolutions possibles |
 

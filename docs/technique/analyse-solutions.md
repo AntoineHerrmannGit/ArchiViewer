@@ -102,6 +102,10 @@ le diagramme, marqué « (introuvable) ». Seul un fichier de solution illisible
 
 ## Le diagramme produit
 
+- **Nature** : le diagramme est un diagramme de **dépendances** (`DiagramKind.Dependencies`). L’optimisation après
+  l’analyse utilise donc le moteur [« Arbre de dépendances »](mise-en-page-arbre.md).
+- **Référence circulaire** : une solution dont des projets se référencent en boucle (invalide pour MSBuild) est
+  **refusée**, avec le cycle cité : « la solution contient une dépendance circulaire entre projets (A → B → A) ».
 - **Disposition en couches** : un projet est placé au-dessus de tous les projets dont il dépend. Une couche de plus de `MaximumNodesPerRow` formes (8 par défaut) s’étale sur plusieurs
   rangées. L’ordre dans chaque couche est affiné par barycentres (trois balayages) pour limiter les croisements.
   L’optimiseur peut ensuite améliorer la disposition.

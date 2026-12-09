@@ -134,9 +134,32 @@ Comportements à connaître :
 - **Au redémarrage** : les onglets associés à un fichier sont rouverts. Les analyses restent accessibles depuis les
   récents.
 
+## Nature du diagramme
+
+Quand rien n’est sélectionné, le panneau des propriétés montre la **nature du diagramme** :
+
+- **Dessin** : formes et liens libres, boucles comprises ;
+- **Dépendances** : chaque lien va d’un projet vers un projet dont il dépend. Aucune dépendance circulaire n’est
+  admise. Un lien qui en fermerait une est refusé, que ce soit à sa création ou en changeant son sens ou ses
+  extrémités. La barre d’état cite alors la boucle, par exemple « Lien refusé : il créerait une dépendance
+  circulaire (A → B → C → A) ».
+
+Une analyse de solution produit un diagramme de dépendances. Passer un dessin en dépendances est refusé s’il
+contient une boucle. Un fichier de dépendances qui contient une boucle est refusé à l’ouverture.
+
 ## Optimiser le diagramme
 
-Le bouton **Optimiser le diagramme** réorganise les formes automatiquement. Il cherche, dans cet ordre de priorité :
+Le bouton **Optimiser le diagramme** propose deux moteurs dans un menu. Celui qui convient à la nature du diagramme
+est marqué « (conseillé) » :
+
+- **Disposition physique**, conseillée pour un dessin (ci-dessous) ;
+- **Arbre de dépendances**, conseillé pour un diagramme de dépendances (voir plus bas).
+
+L’optimisation après une analyse utilise le moteur conseillé.
+
+### Disposition physique
+
+Elle réorganise les formes automatiquement. Elle cherche, dans cet ordre de priorité :
 
 1. **Aucune forme qui en chevauche une autre**, et aucun libellé de lien posé sur une forme (ou caché par elle).
 2. **Aucun lien qui passe sous une forme.**
@@ -172,12 +195,33 @@ Ce qu’il faut savoir :
 - **Annulation en cours de calcul** : le bouton **Annuler** de l’animation arrête le calcul sans rien modifier.
   Fermer l’onglet arrête aussi le calcul.
 - **Un seul Ctrl+Z** : l’optimisation compte pour une seule action ; **Ctrl+Z** l’annule entièrement.
-- **Tracés manuels** : les ajustements manuels des tracés (points de spline, angles Manhattan) sont réinitialisés.
+- **Tracés manuels** : les ajustements manuels des tracés (points de spline, angles Manhattan, points de passage)
+  sont réinitialisés.
 - **En arrière-plan** : le calcul dure environ une seconde pour une trentaine de formes, et l’application reste
   utilisable pendant ce temps.
   - Le diagramme concerné est **grisé et verrouillé** : ni modification, ni annulation, ni suppression.
   - Une animation nommée « Optimisation du diagramme… » s’affiche au centre, avec un bouton **Annuler**.
   - L’onglet affiche le symbole ⟳.
+
+### Arbre de dépendances
+
+Il range les projets par **étages** :
+
+- en bas, les projets qui ne dépendent de rien ;
+- chaque projet juste au-dessus de la plus haute de ses dépendances ;
+- en haut, les projets dont personne ne dépend.
+
+Deux projets qui dépendent l’un de l’autre, même indirectement, ne sont jamais au même étage. Dans chaque étage,
+l’ordre des projets réduit au mieux les croisements. Les formes ne se chevauchent pas.
+
+Chaque lien part du bas de son projet et arrive en haut de sa dépendance, à angles droits, en passant entre les
+étages. Aucun lien ne passe sur ou sous une forme. Ces tracés suivent des **points de passage** :
+
+- déplacer les deux formes d’un lien les déplace ;
+- déplacer une seule des deux les efface : le lien redevient un tracé Manhattan ordinaire ;
+- changer le tracé du lien les efface aussi.
+
+Un diagramme qui contient une dépendance circulaire est refusé par ce moteur, avec la boucle citée.
   - Les menus, les autres onglets et les nouveaux diagrammes restent utilisables.
 - **Déterministe** : le même diagramme donne toujours le même résultat.
 

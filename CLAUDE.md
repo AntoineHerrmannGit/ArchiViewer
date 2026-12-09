@@ -8,8 +8,9 @@ de parcourir le code.
 
 - **Application** : éditeur de diagrammes d’architecture, WPF, .NET 10, Windows. Formes (dont la note : titre et
   zone de texte), liens (droit, Manhattan,
-  spline ; une source et une cible par lien), groupes, plans, onglets multi-documents, optimiseur physique en arrière-plan, JSON / DOT /
-  PNG. Page d’accueil (tuiles « Dessiner » / « Analyser du code », 10 récents) et analyse de solutions .NET.
+  spline ; une source et une cible par lien), groupes, plans, onglets multi-documents, JSON / DOT / PNG.
+  Nature du diagramme : « Dessin » ou « Dépendances » (sans cycle). Deux optimiseurs en arrière-plan, choisis par un
+  menu : physique (dessins) et arbre de dépendances (étages, liens à points de passage). Page d’accueil (tuiles « Dessiner » / « Analyser du code », 10 récents) et analyse de solutions .NET.
 - **Branche de travail** : `refactor/architecture` (branche principale : `main`). Solution : `AchiViewer.slnx`
   (faute de frappe historique, à conserver).
 - **Paquets** : CommunityToolkit.Mvvm 8.4.0, Microsoft.Extensions.DependencyInjection 10.0.x, xUnit 2.9.3.
@@ -18,7 +19,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\AchiViewer.slnx                       # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\AchiViewer.slnx                       # ≈ 380 tests, ~12 s ; tous verts avant chaque commit
+dotnet test  .\AchiViewer.slnx                       # ≈ 420 tests, ~12 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -48,10 +49,11 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
-| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes), `DiagramEdge.cs` (décalages de tracé nullables, `ClearRouteOffsets`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
-| `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
-| `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine`, `LayoutResult` / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier) |
+| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes), `DiagramEdge.cs` (décalages de tracé nullables, `Waypoints`, `ClearRouteOffsets`), `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
+| `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
+| `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
+| `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Routing/ChannelRouter` (pistes entre étages), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()` |
 | `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `DotNetSolutionAnalyzer.cs` (id `dotnet`) ; voir `docs/technique/analyse-solutions.md` |
@@ -73,8 +75,8 @@ Fichiers principaux de **Presentation** :
 | `CodeAnalysis/*` | `AnalysisDialogViewModel` (`TryAccept`, messages exacts), options rendues génériquement |
 | `Documents/DocumentViewModel.cs`, `DocumentFactory.cs` | un document par onglet : Diagram, Properties, Toolbox ; `ShowsStartPage`, `Analysis` (origine), `IsPristine` |
 | `Diagram/DiagramViewModel*.cs` | canevas, sélection, gestes, menus contextuels ; `.Background.cs` : `RunExclusiveAsync`, `IsBusy` / `IsEditable`, annulation, `Release()` |
-| `Toolbox/LayoutCommand.cs` | optimisation asynchrone, bilan (`Describe`) |
-| `Properties/*` | panneaux forme / lien / groupe / plans |
+| `Toolbox/LayoutCommand.cs` | optimisation asynchrone (moteur conseillé, ou choisi via `ChooseCommand` → `EngineChoiceRequested`), bilan (`Describe`) |
+| `Properties/*` | panneaux forme / lien / groupe / plans / nature du diagramme (`DiagramPropertiesViewModel`) |
 | `Infrastructure/*` | interfaces des services d’interface (`IDialogService`…), `StatusBarViewModel`, `Labels` |
 
 Tests (`tests/ArchiViewer.Tests`) :
@@ -116,6 +118,11 @@ Tests (`tests/ArchiViewer.Tests`) :
 - **Analyses** : résultat marqué enregistré ; état mémorisé à la fermeture de l’onglet et à la sortie ; enregistrer en
   JSON retire l’origine. Un état orphelin (plus dans les récents) est supprimé.
 
+- **Diagrammes de dépendances** : aucun cycle (validateur, éditeur, analyse, moteur « arbre »). Un lien fléché ou
+  sans flèche : la source dépend de la cible ; double flèche = cycle. Seul l’arbre refuse un dessin avec cycle.
+- **Points de passage** (`DiagramEdge.Waypoints`) : posés par une mise en page ; suivis si les deux extrémités
+  bougent, effacés sinon (et par tout changement de tracé).
+
 - **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur. Ne pas
   réintroduire `AdditionalTargetIds` sans revoir l’optimiseur. L’ancien code se trouve avant le commit qui les retire.
 
@@ -141,6 +148,10 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Optimiseur « Arbre de dépendances »** (`ArchiViewer.Layout.Layered`) : nature du diagramme (`Kind`), cycles
+  refusés partout pour les dépendances, liens à points de passage, choix du moteur par un menu sous « Optimiser »
+  (moteur conseillé marqué), « Nature du diagramme » dans les propriétés. Solution ArchiViewer : 90 → 26 croisements,
+  0 lien sous une forme.
 - **Analyse .NET : paquets dans la forme de leur projet** (note : projet en titre, paquets en dessous), liens
   Manhattan. **Règle « un fichier, un type »** appliquée à toute la solution.
 - **Page d’accueil et analyse dans l’interface** : tuiles (`IStartAction`), 10 récents (clic droit › « Supprimer de
@@ -173,7 +184,7 @@ Voir `docs/architecture/vision.md`, section « Dette et risques » :
 - autres langages d’analyse (C++, Python…) : un projet `ArchiViewer.Analysis.Xxx` chacun ;
 - taille des formes d’une analyse selon la police réelle ;
 - progression chiffrée de l’optimisation ;
+- groupes rapprochés dans l’arbre de dépendances ; repli des étages très larges ;
 - optimisation de la sélection seule ;
 - conservation des tracés manuels ;
-- tests d’interface ;
-- choix du moteur dans l’interface.
+- tests d’interface.

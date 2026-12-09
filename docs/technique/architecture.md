@@ -33,7 +33,8 @@ langage. Chaque langage est un projet à part, enregistré par l’application.
 | `ArchiViewer.Geometry` | Core | Primitives 2D, contours des formes, tracés des liens (droit, Manhattan, spline), Bézier | Domain |
 | `ArchiViewer.Editing` | Core | `DiagramEditor` : toutes les modifications, l’historique, l’index, les plans, la mesure du texte | Domain, Geometry |
 | `ArchiViewer.Layout` | Core | Contrat des moteurs de mise en page (`ILayoutEngine`, `LayoutResult`, `LayoutReport`) et catalogue | Domain, Geometry |
-| `ArchiViewer.Layout.Physics` | Core | Moteur physique d’« Optimiser le diagramme » | Layout, Geometry |
+| `ArchiViewer.Layout.Physics` | Core | Moteur physique d’« Optimiser le diagramme », conseillé pour les dessins | Layout, Geometry |
+| `ArchiViewer.Layout.Layered` | Core | Moteur « Arbre de dépendances », conseillé pour les diagrammes de dépendances | Layout, Geometry |
 | `ArchiViewer.Analysis` | Analysis | Contrat des langages d’analyse (`ICodeAnalyzer`, options, catalogue) | Domain |
 | `ArchiViewer.Analysis.DotNet` | Analysis | Analyse d’une solution .NET (`.sln`, `.slnx`, projets) et diagramme de ses dépendances ; voir [Analyse des solutions](analyse-solutions.md) | Analysis |
 | `ArchiViewer.Storage` | Services | Écriture atomique de fichiers (`IFileStorage`) | — |
@@ -74,7 +75,8 @@ fois, et un test peut remplacer un service en l’enregistrant d’abord.
 // App.xaml.cs — composition de l’application
 services.AddArchiViewerStorage();
 services.AddArchiViewerPresentation();        // Editing, Layout, Persistence, Settings…
-services.AddArchiViewerPhysicsLayout();       // moteur « physique » ajouté au catalogue
+services.AddArchiViewerPhysicsLayout();       // moteur « physique » ajouté au catalogue (moteur par défaut)
+services.AddArchiViewerLayeredLayout();       // moteur « arbre de dépendances »
 services.AddArchiViewerDotNetAnalysis();      // langage d’analyse .NET ajouté au catalogue
 services.AddSingleton<INodeTextMeasurer, WpfTextMeasurer>();
 services.AddSingleton<IDialogService, WpfDialogService>();
@@ -96,7 +98,7 @@ Durées de vie à retenir :
 |---|---|
 | `IEdgeRouter` | `IEdgeRouterCatalog` |
 | `IDiagramExporter` | `IDiagramExporterCatalog` |
-| `ILayoutEngine` | `ILayoutEngineCatalog` (via `AddLayoutEngine<T>()`) |
+| `ILayoutEngine` | `ILayoutEngineCatalog` (via `AddLayoutEngine<T>()`) ; `RecommendedFor(kind)` choisit le moteur conseillé (`IsRecommendedFor`) |
 | `ICodeAnalyzer` | `ICodeAnalyzerCatalog` (via `AddCodeAnalyzer<T>()`) |
 | `IStartAction` | tuiles de la page d’accueil (`StartPageViewModel`, triées par `Order`) |
 
