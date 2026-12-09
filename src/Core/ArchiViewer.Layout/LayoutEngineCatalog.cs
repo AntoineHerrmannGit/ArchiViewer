@@ -1,3 +1,5 @@
+using ArchiViewer.Domain.Diagrams;
+
 namespace ArchiViewer.Layout;
 
 /// <summary>Catalogue alimenté par les moteurs enregistrés ; le premier enregistré est le moteur par défaut.</summary>
@@ -14,4 +16,7 @@ public sealed class LayoutEngineCatalog : ILayoutEngineCatalog
     public IReadOnlyList<ILayoutEngine> Engines { get; }
 
     public ILayoutEngine? Default => Engines.Count > 0 ? Engines[0] : null;
+
+    public ILayoutEngine? RecommendedFor(DiagramKind kind) =>
+        Engines.FirstOrDefault(engine => engine.IsRecommendedFor(kind)) ?? Default;
 }

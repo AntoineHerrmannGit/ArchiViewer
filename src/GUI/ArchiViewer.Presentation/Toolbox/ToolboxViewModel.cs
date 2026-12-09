@@ -17,5 +17,11 @@ public sealed class ToolboxViewModel(DiagramViewModel diagram, LayoutCommand lay
     /// <summary>« Optimiser le diagramme » : désactivée tant qu’aucun moteur de mise en page n’est enregistré.</summary>
     public AsyncRelayCommand OptimizeCommand => layout.Command;
 
+    /// <summary>Bouton « Optimiser » : propose le choix du moteur s’il y en a plusieurs.</summary>
+    public RelayCommand ChooseOptimizerCommand => layout.ChooseCommand;
+
+    /// <summary>Choix du moteur à afficher (menu sous le bouton).</summary>
+    public LayoutCommand Layout => layout;
+
     public string OptimizeToolTip => layout.ToolTip;
 }

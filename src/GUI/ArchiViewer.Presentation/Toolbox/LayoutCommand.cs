@@ -1,6 +1,7 @@
 using ArchiViewer.Layout;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.Presentation.Infrastructure;
+using ArchiViewer.Presentation.Menus;
 using CommunityToolkit.Mvvm.Input;
 
 namespace ArchiViewer.Presentation.Toolbox;
@@ -9,6 +10,10 @@ namespace ArchiViewer.Presentation.Toolbox;
 /// Commande « Optimiser le diagramme » : calcule la disposition en arrière-plan (l’interface reste réactive,
 /// le diagramme est grisé et immuable pendant le calcul), puis l’applique en une seule entrée d’historique.
 /// Elle reste désactivée si aucun moteur n’est enregistré ou si un traitement est déjà en cours.
+/// <para>
+/// <see cref="Command"/> utilise le moteur conseillé pour la nature du diagramme ; <see cref="ChooseCommand"/>
+/// (le bouton) propose le choix du moteur dès qu’il y en a plusieurs.
+/// </para>
 /// </summary>
 public sealed class LayoutCommand
 {
@@ -21,26 +26,65 @@ public sealed class LayoutCommand
         _diagram = diagram;
         _engines = engines;
         _dialogs = dialogs;
-        Command = new AsyncRelayCommand(OptimizeAsync, () => _engines.Default is not null && !_diagram.IsBusy);
+        Command = new AsyncRelayCommand(OptimizeAsync, CanOptimize);
+        ChooseCommand = new RelayCommand(Choose, CanOptimize);
         diagram.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(DiagramViewModel.IsBusy))
+            {
                 Command.NotifyCanExecuteChanged();
+                ChooseCommand.NotifyCanExecuteChanged();
+            }
         };
     }
 
     /// <summary>Nom du traitement, affiché sous l’animation d’attente.</summary>
     public const string BusyTitle = "Optimisation du diagramme…";
 
+    /// <summary>Optimise avec le moteur conseillé pour la nature du diagramme.</summary>
     public AsyncRelayCommand Command { get; }
+
+    /// <summary>Bouton « Optimiser » : un seul moteur, il est lancé ; sinon, le choix est demandé à la vue.</summary>
+    public RelayCommand ChooseCommand { get; }
+
+    /// <summary>La vue affiche ces choix de moteur (menu sous le bouton).</summary>
+    public event EventHandler<IReadOnlyList<MenuItemViewModel>>? EngineChoiceRequested;
+
+    /// <summary>Un élément par moteur, dans l’ordre du catalogue ; le moteur conseillé est marqué.</summary>
+    public IReadOnlyList<MenuItemViewModel> EngineChoices()
+    {
+        var recommended = _engines.RecommendedFor(_diagram.Editor.Document.Kind);
+        return _engines.Engines.Select(engine => new MenuItemViewModel
+        {
+            Header = ReferenceEquals(engine, recommended) ? $"{engine.DisplayName} (conseillé)" : engine.DisplayName,
+            Command = new AsyncRelayCommand(() => OptimizeAsync(engine))
+        }).ToList();
+    }
 
     public string ToolTip => _engines.Default is null
         ? "Aucun moteur de mise en page n’est disponible"
-        : "Réorganiser les formes : liens attractifs, formes et groupes bien séparés, croisements réduits";
+        : _engines.Engines.Count > 1
+            ? "Réorganiser les formes ; le moteur conseillé pour la nature du diagramme est indiqué"
+            : "Réorganiser les formes : liens attractifs, formes et groupes bien séparés, croisements réduits";
 
-    public async Task OptimizeAsync()
+    private bool CanOptimize() => _engines.Default is not null && !_diagram.IsBusy;
+
+    private void Choose()
     {
-        if (_engines.Default is not { } engine || _diagram.IsBusy)
+        if (_engines.Engines.Count > 1 && EngineChoiceRequested is not null)
+            EngineChoiceRequested(this, EngineChoices());
+        else
+            _ = Command.ExecuteAsync(null);
+    }
+
+    public Task OptimizeAsync() =>
+        _engines.RecommendedFor(_diagram.Editor.Document.Kind) is { } engine ? OptimizeAsync(engine) : Task.CompletedTask;
+
+    /// <summary>Optimise avec le moteur donné.</summary>
+    public async Task OptimizeAsync(ILayoutEngine engine)
+    {
+        ArgumentNullException.ThrowIfNull(engine);
+        if (_diagram.IsBusy)
             return;
 
         if (_diagram.Editor.Document.Nodes.Count < 2)
@@ -78,7 +122,7 @@ public sealed class LayoutCommand
             return;
         }
 
-        _diagram.Editor.ApplyNodePositions(result.NodePositions);
+        _diagram.Editor.ApplyLayout(result.NodePositions, result.EdgeRoutes);
         _diagram.AfterEdit();
         _diagram.RequestRecenter();
         _diagram.Status.Message = Describe(result.Report);

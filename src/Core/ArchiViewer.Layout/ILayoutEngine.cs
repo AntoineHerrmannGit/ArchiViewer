@@ -3,9 +3,9 @@ using ArchiViewer.Domain.Diagrams;
 namespace ArchiViewer.Layout;
 
 /// <summary>
-/// Moteur de mise en page : calcule une nouvelle position pour les formes d’un document.
-/// Le moteur ne modifie pas le document ; le résultat est appliqué par l’éditeur, en une seule
-/// entrée d’historique, et les réglages de tracé des liens sont alors réinitialisés.
+/// Moteur de mise en page : calcule une nouvelle position pour les formes d’un document et, s’il le souhaite, le
+/// tracé des liens. Le moteur ne modifie pas le document ; le résultat est appliqué par l’éditeur, en une seule
+/// entrée d’historique, et les réglages de tracé des liens sans tracé calculé sont alors réinitialisés.
 /// </summary>
 public interface ILayoutEngine
 {
@@ -14,6 +14,9 @@ public interface ILayoutEngine
 
     /// <summary>Nom affiché à l’utilisateur.</summary>
     string DisplayName { get; }
+
+    /// <summary>Vrai si le moteur est le choix conseillé pour cette nature de diagramme (par défaut : le dessin).</summary>
+    bool IsRecommendedFor(DiagramKind kind) => kind == DiagramKind.Drawing;
 
     /// <summary>Calcule les positions (coin supérieur gauche) des formes.</summary>
     /// <exception cref="LayoutException">La mise en page est impossible.</exception>
