@@ -46,11 +46,3 @@ public sealed record ProjectModel(
 /// <param name="Id">Identifiant du paquet, tel qu’écrit dans le projet.</param>
 /// <param name="Version">Version (directe, <c>VersionOverride</c> ou version centrale), ou null si inconnue.</param>
 public sealed record PackageReferenceModel(string Id, string? Version);
-
-/// <summary>Problème non bloquant rencontré pendant l’analyse.</summary>
-/// <param name="Path">Fichier concerné.</param>
-/// <param name="Message">Message destiné à l’utilisateur.</param>
-public sealed record AnalysisWarning(string Path, string Message)
-{
-    public override string ToString() => $"{System.IO.Path.GetFileName(Path)} : {Message}";
-}

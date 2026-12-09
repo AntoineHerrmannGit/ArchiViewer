@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\Domain\ArchiViewer.Domain\ArchiViewer.Domain.csproj" />
+    <ProjectReference Include="..\ArchiViewer.Analysis\ArchiViewer.Analysis.csproj" />
   </ItemGroup>
 </Project>

@@ -5,15 +5,18 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArchiViewer.Analysis.DotNet;
 
-/// <summary>Enregistrement du module d’analyse des solutions .NET.</summary>
+/// <summary>Enregistrement du langage « .NET ».</summary>
 public static class DotNetAnalysisServiceCollectionExtensions
 {
-    /// <summary>Enregistre l’analyse des solutions (.sln, .slnx) et la construction de leur diagramme de dépendances.</summary>
+    /// <summary>
+    /// Enregistre la lecture des solutions (.sln, .slnx), la construction du diagramme de dépendances, et ajoute le
+    /// langage « .NET » au catalogue des analyses.
+    /// </summary>
     public static IServiceCollection AddArchiViewerDotNetAnalysis(this IServiceCollection services)
     {
         services.TryAddSingleton<ISolutionAnalyzer, SolutionAnalyzer>();
         services.TryAddSingleton<IDependencyDiagramBuilder, DependencyDiagramBuilder>();
-        services.TryAddSingleton<ISolutionDiagramGenerator, SolutionDiagramGenerator>();
+        services.AddCodeAnalyzer<DotNetSolutionAnalyzer>();
         return services;
     }
 }

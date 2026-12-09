@@ -78,7 +78,7 @@ public sealed class SolutionAnalyzerTests
         Assert.All(solution.Projects, project => Assert.True(project.IsInSolution && project.IsLoaded));
         Assert.Equal(["net10.0"], Project("ArchiViewer.Domain").TargetFrameworks);
         Assert.Empty(Project("ArchiViewer.Domain").ProjectReferences);
-        Assert.Equal(["ArchiViewer.Domain"], Project("ArchiViewer.Analysis.DotNet").ProjectReferences.Select(NameOf));
+        Assert.Equal(["ArchiViewer.Domain", "ArchiViewer.Analysis"], Project("ArchiViewer.Analysis.DotNet").ProjectReferences.Select(NameOf));
         Assert.Contains(new PackageReferenceModel("CommunityToolkit.Mvvm", "8.4.0"), Project("ArchiViewer.Presentation").PackageReferences);
         Assert.True(Project("ArchiViewer.Tests").IsTestProject);
         Assert.Equal(["ArchiViewer.Tests"], solution.Projects.Where(project => project.IsTestProject).Select(project => project.Name));

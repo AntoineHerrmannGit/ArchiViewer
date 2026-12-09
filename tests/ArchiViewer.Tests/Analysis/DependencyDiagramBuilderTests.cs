@@ -1,11 +1,9 @@
-using ArchiViewer.Analysis.DotNet;
 using ArchiViewer.Analysis.DotNet.Diagram;
 using ArchiViewer.Analysis.DotNet.Model;
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Domain.Styling;
 using ArchiViewer.Persistence.Validation;
 using ArchiViewer.Tests.Support;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchiViewer.Tests.Analysis;
 
@@ -157,36 +155,6 @@ public sealed class DependencyDiagramBuilderTests
 
         var rows = document.Nodes.Where(node => node.Shape == DiagramShapeKind.Ellipse).GroupBy(node => node.Y).ToList();
         Assert.Equal([2, 2, 1], rows.Select(row => row.Count()));
-        AssertNoOverlap(document);
-    }
-
-    [Fact]
-    public void SolutionDuDepot_DiagrammeValideSansChevauchement()
-    {
-        var generator = new ServiceCollection().AddArchiViewerDotNetAnalysis().BuildServiceProvider()
-            .GetRequiredService<ISolutionDiagramGenerator>();
-
-        var result = generator.Generate(Path.Combine(SolutionWorkspace.RepositoryRoot, "AchiViewer.slnx"));
-
-        new DiagramValidator().Validate(result.Document);
-        AssertNoOverlap(result.Document);
-        Assert.Equal("AchiViewer", result.Document.Title);
-        Assert.True(Node(result.Document, "ArchiViewer.App").Y < Node(result.Document, "ArchiViewer.Presentation").Y);
-        Assert.True(Node(result.Document, "ArchiViewer.Presentation").Y < Node(result.Document, "ArchiViewer.Domain").Y);
-        Assert.Equal("CommunityToolkit.Mvvm\n8.4.0", Node(result.Document, "CommunityToolkit.Mvvm").Title);
-    }
-
-    private static void AssertNoOverlap(DiagramDocument document)
-    {
-        var nodes = document.Nodes;
-        for (var i = 0; i < nodes.Count; i++)
-        {
-            for (var j = i + 1; j < nodes.Count; j++)
-            {
-                var (a, b) = (nodes[i], nodes[j]);
-                var overlap = a.X < b.X + b.Width && b.X < a.X + a.Width && a.Y < b.Y + b.Height && b.Y < a.Y + a.Height;
-                Assert.False(overlap, $"{a.Title} chevauche {b.Title}");
-            }
-        }
+        DiagramAssert.NoOverlap(document);
     }
 }
