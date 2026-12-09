@@ -11,15 +11,14 @@ namespace ArchiViewer.Persistence.Validation;
 public sealed class DiagramValidator : IDiagramValidator
 {
     public const string InvalidDocumentMessage =
-        "Le fichier ne contient pas un diagramme ArchiViewer valide ou utilise une version non prise en charge.";
+        "Le fichier ne contient pas un diagramme ArchiViewer valide.";
     public const string InvalidNodeMessage = "Le diagramme contient une forme invalide.";
     public const string InvalidGroupMessage = "Le diagramme contient un groupe invalide.";
     public const string InvalidEdgeMessage = "Le diagramme contient un lien invalide.";
 
     public void Validate(DiagramDocument document)
     {
-        if (document is null || document.Version != DiagramDocument.CurrentVersion ||
-            string.IsNullOrWhiteSpace(document.Title) || document.Nodes is null || document.Edges is null)
+        if (document is null || string.IsNullOrWhiteSpace(document.Title) || document.Nodes is null || document.Edges is null)
         {
             throw new InvalidDataException(InvalidDocumentMessage);
         }

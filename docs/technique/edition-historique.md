@@ -4,7 +4,6 @@
 
 Un diagramme est un `DiagramDocument` :
 
-- `Version` (aujourd’hui 2) ;
 - `Title` ;
 - `Nodes`, la liste des formes ;
 - `Edges`, la liste des liens.

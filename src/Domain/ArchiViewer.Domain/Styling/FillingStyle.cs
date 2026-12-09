@@ -1,9 +1,9 @@
 namespace ArchiViewer.Domain.Styling;
 
-/// <summary>Style de remplissage. La valeur 0 (« Transparent ») n’existe plus : voir le convertisseur de l’ancien format.</summary>
+/// <summary>Style de remplissage. La transparence s’obtient par une couleur de remplissage transparente.</summary>
 public enum FillingStyle
 {
-    Solid = 1,
-    Striped = 2,
-    Watercolor = 3,
+    Solid,
+    Striped,
+    Watercolor,
 }

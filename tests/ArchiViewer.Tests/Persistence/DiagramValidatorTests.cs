@@ -28,7 +28,6 @@ public sealed class DiagramValidatorTests
 
     public static TheoryData<string, Action<DiagramDocument, DiagramNode, DiagramNode, DiagramNode, DiagramEdge>> InvalidCases() => new()
     {
-        { "version", (d, _, _, _, _) => d.Version = 3 },
         { "titre vide", (d, _, _, _, _) => d.Title = "" },
         { "identifiant vide", (_, a, _, _, _) => a.Id = Guid.Empty },
         { "identifiant en double", (_, a, b, _, e) => { b.Id = a.Id; e.TargetId = a.Id; } },
@@ -36,7 +35,7 @@ public sealed class DiagramValidatorTests
         { "forme inconnue", (_, a, _, _, _) => a.Shape = (DiagramShapeKind)42 },
         { "texte transparent", (_, a, _, _, _) => a.TextColor = ColorEnum.Transparent },
         { "texte inconnu", (_, a, _, _, _) => a.TextColor = (ColorEnum)999 },
-        { "remplissage 0", (_, a, _, _, _) => a.Filling = 0 },
+        { "remplissage inconnu", (_, a, _, _, _) => a.Filling = (FillingStyle)9 },
         { "X négatif", (_, a, _, _, _) => a.X = -1 },
         { "Y infini", (_, a, _, _, _) => a.Y = double.PositiveInfinity },
         { "largeur nulle", (_, a, _, _, _) => a.Width = 0 },

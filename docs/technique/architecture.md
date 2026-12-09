@@ -31,7 +31,7 @@ Domain                       ▼        ▼
 | `ArchiViewer.Layout` | Core | Contrat des moteurs de mise en page (`ILayoutEngine`, `LayoutResult`, `LayoutReport`) et catalogue | Domain, Geometry |
 | `ArchiViewer.Layout.Physics` | Core | Moteur physique d’« Optimiser le diagramme » | Layout, Geometry |
 | `ArchiViewer.Storage` | Services | Écriture atomique de fichiers (`IFileStorage`) | — |
-| `ArchiViewer.Persistence` | Services | JSON (sérialisation, validation, migrations), exports JSON et DOT, `IDiagramFileService` | Domain, Storage |
+| `ArchiViewer.Persistence` | Services | JSON (sérialisation stricte, validation), exports JSON et DOT, `IDiagramFileService` | Domain, Storage |
 | `ArchiViewer.Settings` | Services | Paramètres utilisateur (`UserSettings`, `IUserSettingsStore`) | Storage |
 | `ArchiViewer.Presentation` | GUI | ViewModels MVVM **sans référence à WPF** : coquille, onglets, diagramme, propriétés, boîte à outils | Editing, Layout, Persistence, Settings |
 | `ArchiViewer.UI.Controls` | GUI | Briques WPF réutilisables : thèmes, convertisseurs, palette, rendu des remplissages | Domain |
@@ -89,7 +89,6 @@ Durées de vie à retenir :
 |---|---|
 | `IEdgeRouter` | `IEdgeRouterCatalog` |
 | `IDiagramExporter` | `IDiagramExporterCatalog` |
-| `IDiagramFormatMigration` | — |
 | `ILayoutEngine` | `ILayoutEngineCatalog` (via `AddLayoutEngine<T>()`) |
 
 Ajouter un format d’export, un tracé de lien ou un moteur de mise en page revient à écrire une classe et à

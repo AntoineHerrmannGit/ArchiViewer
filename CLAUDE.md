@@ -46,13 +46,13 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
-| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (Version = 2), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes), `DiagramEdge.cs` (décalages de tracé nullables, `ClearRouteOffsets`), `Styling/*` |
+| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes), `DiagramEdge.cs` (décalages de tracé nullables, `ClearRouteOffsets`), `Styling/*` |
 | `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/EdgeLabelMeasurer.cs`, `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine`, `LayoutResult` / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier) |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Services/ArchiViewer.Storage` | écriture atomique | `AtomicFileStorage.cs` |
-| `Services/ArchiViewer.Persistence` | JSON, validation, migrations, exports | `Json/JsonDiagramSerializer.cs`, `Validation/DiagramValidator.cs` (strict), `Migrations/`, `Export/` |
+| `Services/ArchiViewer.Persistence` | JSON strict, validation, exports | `Json/JsonDiagramSerializer.cs` (toutes les propriétés exigées, inconnues refusées), `Validation/DiagramValidator.cs`, `Export/` |
 | `Services/ArchiViewer.Settings` | `UserSettings` (record, `Equals` sur le contenu des listes) | `JsonUserSettingsStore.cs`, `DocumentTabPlacement*.cs` |
 | `GUI/ArchiViewer.Presentation` | ViewModels **sans WPF** | voir ci-dessous |
 | `GUI/ArchiViewer.UI.Controls` | thèmes, pinceaux, convertisseurs | `Themes/ThemeResources.cs`, `Rendering/DiagramBrushes.cs` |
@@ -81,8 +81,10 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 - **Écriture** : toute modification passe par `DiagramEditor`. Une action de l’utilisateur produit **une** entrée
   d’historique.
-- **Format** : coordonnées ≥ 0, groupe ≥ 2 membres. Un fichier invalide est refusé en entier. Changer le format
-  demande d’incrémenter `CurrentVersion`, d’écrire une migration et d’ajouter un test.
+- **Format** : coordonnées ≥ 0, groupe ≥ 2 membres. Un fichier invalide est refusé en entier.
+  - **Un seul format**, sans numéro de version ni migration, sans rétrocompatibilité (décision du 2026-12-09).
+  - Changer le format : modifier le domaine, le validateur, réécrire `Demo-Plateforme-Reservation.json` (le test
+    d’aller-retour exige un JSON identique) et adapter les tests.
 - **Onglets** :
   - il y a toujours au moins un onglet ;
   - un `DiagramEditor` et un `DiagramViewModel` par onglet, en transient ;
@@ -102,10 +104,8 @@ Tests (`tests/ArchiViewer.Tests`) :
     appelé depuis plusieurs fils : pas de `TextBlock`) ;
   - un texte relié à une forme garde exactement son décalage par rapport à elle.
 
-- **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur.
-  - `MultiTargetEdgeMigration` découpe à l’ouverture un ancien lien multi-cibles en liens simples.
-  - Ne pas réintroduire `AdditionalTargetIds` sans revoir l’optimiseur. L’ancien code se trouve avant le commit qui
-    les retire.
+- **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur. Ne pas
+  réintroduire `AdditionalTargetIds` sans revoir l’optimiseur. L’ancien code se trouve avant le commit qui les retire.
 
 ## Pièges connus (gain de temps)
 
@@ -129,11 +129,12 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
-- **Forme « Note »** : titre et zone de texte, trait de séparation réglable, hauteur automatique ; format en
-  version 2 (`FormatVersion2Migration`).
+- **Format unique** : migrations et `Version` retirées, JSON strict (propriétés exigées, inconnues refusées,
+  énumérations par leur nom), `FillingStyle` renuméroté à partir de 0, démo réécrite.
+- **Forme « Note »** : titre et zone de texte, trait de séparation réglable, hauteur automatique.
 - **Optimiseur : libellés des liens** dégagés des formes (démo dans l’application : 11 → 0, ≈ 2,6 s).
 - **Optimiseur : longs déplacements** (`RelocationSearch`, `BlockMoveSearch`, `AnnealingSearch`, `Starts/GlobalStarts`) ; démo 4 → 0 croisement, ≈ 1,6 s.
-- **Liens multi-cibles retirés** : migration à l’ouverture, démo convertie.
+- **Liens multi-cibles retirés** : démo convertie.
 - **Bilan d’optimisation** : il montre les chevauchements et liens dégagés.
 - **Fermeture de l’application** : confirmation Oui / Non / Annuler pour les diagrammes modifiés.
 - **Optimisation en arrière-plan** : voile, anneau animé, bouton Annuler, ⟳ dans l’onglet.

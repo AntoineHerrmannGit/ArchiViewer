@@ -12,7 +12,7 @@ Cette documentation s’adresse à trois lecteurs. Chacun peut lire sa partie sa
 | **Développeur** | [Architecture technique](technique/architecture.md) | Projets, dépendances, injection, MVVM, conventions |
 | | [Édition et historique](technique/edition-historique.md) | `DiagramEditor`, annuler/rétablir, sélection, onglets |
 | | [Géométrie et rendu](technique/geometrie-rendu.md) | Tracés des liens, formes, rendu WPF, export PNG |
-| | [Fichiers et paramètres](technique/fichiers-parametres.md) | Format JSON, validation, migrations, exports, paramètres utilisateur |
+| | [Fichiers et paramètres](technique/fichiers-parametres.md) | Format JSON, validation, exports, paramètres utilisateur |
 | | [Moteur de mise en page physique](technique/mise-en-page-physique.md) | Algorithme d’« Optimiser le diagramme », réglages, limites |
 | | [Tests et compilation](technique/tests-build.md) | Lancer, tester, ajouter un test, diagnostics |
 | **Architecte** | [Vision et décisions](architecture/vision.md) | Principes, décisions structurantes, dette, évolutions possibles |

@@ -58,7 +58,7 @@ public sealed class ExportTests
         var path = directory.File("essai.json");
         File.WriteAllText(path, "contenu précédent");
 
-        Assert.Throws<InvalidDataException>(() => files.Save(path, new DiagramDocument { Version = 7 }));
+        Assert.Throws<InvalidDataException>(() => files.Save(path, new DiagramDocument { Title = " " }));
         Assert.Equal("contenu précédent", File.ReadAllText(path));
     }
 }
