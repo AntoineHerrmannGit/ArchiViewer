@@ -46,6 +46,13 @@ public static class Labels
         new(EdgeDirection.Both, "Double flèche")
     ];
 
+    /// <summary>Nature d’un diagramme.</summary>
+    public static IReadOnlyList<Option<DiagramKind>> DiagramKinds { get; } =
+    [
+        new(DiagramKind.Drawing, "Dessin"),
+        new(DiagramKind.Dependencies, "Dépendances")
+    ];
+
     public static IReadOnlyList<Option<EdgeRouting>> Routings { get; } =
     [
         new(EdgeRouting.Straight, "Ligne droite"),

@@ -19,6 +19,7 @@ public sealed class PropertiesViewModel : ObservableObject
         Edge = new EdgePropertiesViewModel(diagram);
         Group = new GroupPropertiesViewModel(diagram);
         Layer = new LayerPropertiesViewModel(diagram);
+        Diagram = new DiagramPropertiesViewModel(diagram);
         diagram.SelectionChanged += (_, _) => Refresh();
         diagram.DocumentChanged += (_, _) => Refresh();
         diagram.FocusTitleRequested += (_, _) => FocusTitleRequested?.Invoke(this, EventArgs.Empty);
@@ -32,6 +33,7 @@ public sealed class PropertiesViewModel : ObservableObject
     public EdgePropertiesViewModel Edge { get; }
     public GroupPropertiesViewModel Group { get; }
     public LayerPropertiesViewModel Layer { get; }
+    public DiagramPropertiesViewModel Diagram { get; }
 
     public string Header
     {
@@ -49,6 +51,7 @@ public sealed class PropertiesViewModel : ObservableObject
     public void Refresh()
     {
         Layer.Refresh();
+        Diagram.Refresh();
         Shape.Refresh();
         Edge.Refresh();
         Group.Refresh();
