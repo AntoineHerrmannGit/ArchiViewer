@@ -1,0 +1,156 @@
+# ArchiViewer : contexte de travail pour Claude
+
+Ce fichier est un résumé dense, chargé à chaque session pour éviter de relire toute la solution. Il faut **le
+tenir à jour** à chaque changement structurant. Les détails sont dans `docs/` : consulter la page utile plutôt que
+de parcourir le code.
+
+## En bref
+
+- **Application** : éditeur de diagrammes d’architecture, WPF, .NET 10, Windows. Formes (dont la note : titre et
+  zone de texte), liens (droit, Manhattan,
+  spline ; une source et une cible par lien), groupes, plans, onglets multi-documents, optimiseur physique en arrière-plan, JSON / DOT /
+  PNG.
+- **Branche de travail** : `refactor/architecture` (branche principale : `main`). Solution : `AchiViewer.slnx`
+  (faute de frappe historique, à conserver).
+- **Paquets** : CommunityToolkit.Mvvm 8.4.0, Microsoft.Extensions.DependencyInjection 10.0.x, xUnit 2.9.3.
+- **Configuration commune** : versions centralisées dans `Directory.Packages.props`. `Directory.Build.props` active
+  `Nullable` et `TreatWarningsAsErrors`.
+
+```powershell
+dotnet build .\AchiViewer.slnx                       # doit finir avec 0 erreur (avertissement = erreur)
+dotnet test  .\AchiViewer.slnx                       # ≈ 300 tests, ~10 s ; tous verts avant chaque commit
+dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
+dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
+```
+
+## Règles de travail (validées par l’utilisateur)
+
+- **Langue** : code, commentaires, messages d’interface et messages de commit en **français**. Typographie
+  française : ’ « » →.
+- **MVVM** : CommunityToolkit.Mvvm **sans générateurs de source**. `SetProperty` écrit à la main, `RelayCommand` /
+  `AsyncRelayCommand` créées dans le constructeur.
+- **Injection** : une extension `AddArchiViewerXxx()` par projet, enregistrements en `TryAdd…`. Les points
+  d’extension sont enregistrés par `TryAddEnumerable`.
+- **Discipline** :
+  - compiler et lancer les tests à chaque étape ;
+  - petits commits ;
+  - signaler toute différence fonctionnelle ;
+  - **demander avant toute décision importante**.
+- **Tests** : xUnit pour tout ce qui n’est pas WPF. Les messages visibles (barre d’état, dialogues) sont vérifiés
+  au texte exact.
+- **Commits** : terminer par `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Ne pas pousser sans demande.
+- **Paramètres utilisateur** : `%AppData%\ArchiViewer\settings.json`. Le sauvegarder puis le restaurer si on le
+  modifie pour une capture.
+
+## Carte de la solution (dépendances vers le bas)
+
+| Projet (`src/…`) | Rôle | Fichiers clés |
+|---|---|---|
+| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (Version = 2), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes), `DiagramEdge.cs` (décalages de tracé nullables, `ClearRouteOffsets`), `Styling/*` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/EdgeLabelMeasurer.cs`, `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
+| `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
+| `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine`, `LayoutResult` / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier) |
+| `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
+| `Services/ArchiViewer.Storage` | écriture atomique | `AtomicFileStorage.cs` |
+| `Services/ArchiViewer.Persistence` | JSON, validation, migrations, exports | `Json/JsonDiagramSerializer.cs`, `Validation/DiagramValidator.cs` (strict), `Migrations/`, `Export/` |
+| `Services/ArchiViewer.Settings` | `UserSettings` (record, `Equals` sur le contenu des listes) | `JsonUserSettingsStore.cs`, `DocumentTabPlacement*.cs` |
+| `GUI/ArchiViewer.Presentation` | ViewModels **sans WPF** | voir ci-dessous |
+| `GUI/ArchiViewer.UI.Controls` | thèmes, pinceaux, convertisseurs | `Themes/ThemeResources.cs`, `Rendering/DiagramBrushes.cs` |
+| `GUI/ArchiViewer.UI.Views` | vues XAML | `Documents/DocumentHostView.xaml` (onglets et voile « occupé »), `Diagram/DiagramSurface.xaml(.cs)`, `NodeElement`, `EdgeElement`, `Toolbox/`, `Properties/`, `Settings/` |
+| `GUI/ArchiViewer.App` | composition, fenêtre | `App.xaml.cs` (`AddArchiViewerApplication`), `MainWindow.xaml(.cs)` (raccourcis, `Closing` → `ConfirmShutdown`), `Services/Wpf*.cs`, `PngDiagramExporter.cs` |
+
+Fichiers principaux de **Presentation** :
+
+| Fichier | Contenu |
+|---|---|
+| `Shell/MainWindowViewModel.cs` | onglets, Nouveau / Ouvrir / Enregistrer / Fermer, `ConfirmShutdown`, paramètres, raccourcis vers l’onglet actif |
+| `Documents/DocumentViewModel.cs`, `DocumentFactory.cs` | un document par onglet : Diagram, Properties, Toolbox |
+| `Diagram/DiagramViewModel*.cs` | canevas, sélection, gestes, menus contextuels ; `.Background.cs` : `RunExclusiveAsync`, `IsBusy` / `IsEditable`, annulation, `Release()` |
+| `Toolbox/LayoutCommand.cs` | optimisation asynchrone, bilan (`Describe`) |
+| `Properties/*` | panneaux forme / lien / groupe / plans |
+| `Infrastructure/*` | interfaces des services d’interface (`IDialogService`…), `StatusBarViewModel`, `Labels` |
+
+Tests (`tests/ArchiViewer.Tests`) :
+
+- un dossier par projet testé ;
+- `Support/PresentationFixture.cs` : vrais services et faux services d’interface (`FakeDialogService` avec files de
+  réponses et `YesNoCancelResult`) ;
+- `Layout/PhysicsLayoutDiagnostics.cs` : inactif sans la variable d’environnement `ARCHIVIEWER_LAYOUT_SVG`.
+
+## Invariants à ne pas casser
+
+- **Écriture** : toute modification passe par `DiagramEditor`. Une action de l’utilisateur produit **une** entrée
+  d’historique.
+- **Format** : coordonnées ≥ 0, groupe ≥ 2 membres. Un fichier invalide est refusé en entier. Changer le format
+  demande d’incrémenter `CurrentVersion`, d’écrire une migration et d’ajouter un test.
+- **Onglets** :
+  - il y a toujours au moins un onglet ;
+  - un `DiagramEditor` et un `DiagramViewModel` par onglet, en transient ;
+  - `DiagramAppearance` et la barre d’état sont partagés ;
+  - fermer un onglet appelle `Diagram.Release()`.
+- **Traitements longs** :
+  - ils passent par `DiagramViewModel.RunExclusiveAsync` ;
+  - ils travaillent sur une **copie** du document ;
+  - le diagramme est grisé et immuable (`IsEditable`), le reste de l’application reste utilisable ;
+  - un résultat arrivé après la fermeture de l’onglet est ignoré.
+- **Moteur physique** :
+  - déterministe : budget compté en itérations, seul hasard = `DeterministicRandom` à graine fixe (recuit) ;
+  - longs déplacements : relocalisations, blocs, recuit, départs globaux (7 départs en tout) ;
+  - priorités : chevauchements (formes entre elles, et libellé de lien sur une forme), puis liens sous une forme,
+    puis coût pondéré (croisements ×100, groupes, familles, déplacement) ;
+  - taille des libellés : `IEdgeLabelMeasurer` (estimation par défaut, `WpfEdgeLabelMeasurer` dans l’application,
+    appelé depuis plusieurs fils : pas de `TextBlock`) ;
+  - un texte relié à une forme garde exactement son décalage par rapport à elle.
+
+- **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur.
+  - `MultiTargetEdgeMigration` découpe à l’ouverture un ancien lien multi-cibles en liens simples.
+  - Ne pas réintroduire `AdditionalTargetIds` sans revoir l’optimiseur. L’ancien code se trouve avant le commit qui
+    les retire.
+
+## Pièges connus (gain de temps)
+
+- **Fins de ligne** : les sources sont souvent en CRLF. Pour un remplacement multiligne, préférer l’outil Edit.
+  Dans un heredoc Python, `\n` dans une chaîne C# devient un vrai saut de ligne : écrire `\\n`.
+- **Ajout au `.csproj` et à `.slnx`** : un `perl` qui suppose des LF échoue silencieusement ; utiliser Python ou Edit.
+- **Nom ambigu `Geometry`** dans les vues WPF : qualifier `System.Windows.Media.Geometry`.
+- **Formulaire d’ouverture** : SendKeys n’atteint pas ArchiViewer si Windows refuse de la mettre au premier plan
+  (vérifier `GetForegroundWindow` avant toute frappe). Le dialogue Ouvrir se remplit par `WM_SETTEXT` sur l’`Edit`
+  d’identifiant 1148, puis `BM_CLICK` sur le bouton d’identifiant 1 (ses contrôles n’exposent pas les motifs UIA).
+- **Captures de l’application** :
+  - ne **jamais** utiliser `CopyFromScreen`, qui capture ce qui est au premier plan, éventuellement une autre
+    application privée ;
+  - utiliser `PrintWindow(hwnd, hdc, 2)` sur la fenêtre d’ArchiViewer ;
+  - piloter l’interface par UI Automation : le nom d’un bouton inclut son icône, par exemple
+    `"✣   Optimiser le diagramme"`, donc filtrer avec `-like "*Optimiser*"`.
+- **Diagramme de démonstration** : `Demo-Plateforme-Reservation.json` (26 formes, 29 liens). Dans l’application, la
+  hauteur des textes mesurée par WPF diffère de celle des tests, et les résultats de l’optimiseur aussi.
+- **Tests asynchrones** : `await command.ExecuteAsync(null)` (`AsyncRelayCommand`). Un moteur « à porte »
+  (`ManualResetEventSlim`) permet d’observer l’état occupé.
+
+## Historique récent (le plus récent en premier)
+
+- **Forme « Note »** : titre et zone de texte, trait de séparation réglable, hauteur automatique ; format en
+  version 2 (`FormatVersion2Migration`).
+- **Optimiseur : libellés des liens** dégagés des formes (démo dans l’application : 11 → 0, ≈ 2,6 s).
+- **Optimiseur : longs déplacements** (`RelocationSearch`, `BlockMoveSearch`, `AnnealingSearch`, `Starts/GlobalStarts`) ; démo 4 → 0 croisement, ≈ 1,6 s.
+- **Liens multi-cibles retirés** : migration à l’ouverture, démo convertie.
+- **Bilan d’optimisation** : il montre les chevauchements et liens dégagés.
+- **Fermeture de l’application** : confirmation Oui / Non / Annuler pour les diagrammes modifiés.
+- **Optimisation en arrière-plan** : voile, anneau animé, bouton Annuler, ⟳ dans l’onglet.
+- **Documentation** `docs/` et README à jour.
+- **Moteur de mise en page physique** et bouton « Optimiser ».
+- **Plus tôt** :
+  - retrait du bouton « Dégrouper » du panneau des propriétés ;
+  - raccourcis `Ctrl+N` / `Ctrl+S` ;
+  - onglets multi-documents ;
+  - nettoyage de l’ancien code.
+
+## Pistes ouvertes
+
+Voir `docs/architecture/vision.md`, section « Dette et risques » :
+
+- progression chiffrée de l’optimisation ;
+- optimisation de la sélection seule ;
+- conservation des tracés manuels ;
+- tests d’interface ;
+- choix du moteur dans l’interface.

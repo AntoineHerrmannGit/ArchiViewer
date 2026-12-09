@@ -1,0 +1,11 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:conv="clr-namespace:ArchiViewer.UI.Controls.Converters">
+    <conv:ColorBrushConverter x:Key="ColorBrush"/>
+    <conv:FillBrushConverter x:Key="FillBrush"/>
+    <conv:LineBrushConverter x:Key="LineBrush"/>
+    <conv:DashArrayConverter x:Key="DashArray"/>
+    <conv:VisibilityConverter x:Key="Visibility"/>
+    <conv:InverseBooleanConverter x:Key="InverseBoolean"/>
+    <conv:FontFamilyConverter x:Key="FontFamily"/>
+</ResourceDictionary>

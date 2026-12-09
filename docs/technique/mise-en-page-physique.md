@@ -1,0 +1,378 @@
+# Moteur de mise en page physique (« Optimiser le diagramme »)
+
+Projet : `src/Core/ArchiViewer.Layout.Physics`. Point d’entrée : `PhysicsLayoutEngine`, implémentation de
+`ILayoutEngine`. Son identifiant est `physique` et son nom affiché « Disposition physique ».
+
+## Le besoin
+
+| # | Règle | Traitement |
+|---|---|---|
+| 1 | Pas de chevauchement de formes | **impérative** : priorité 1 |
+| 2 | Aucun lien ne recouvre une forme ni ne passe dessous | **impérative** : priorité 2 |
+| 3 | Les membres d’un groupe restent proches **et** les groupes sont distinguables (distance moyenne intra-groupe < distance aux autres formes) | coût pondéré |
+| 4 | Nombre de croisements de liens minimal | coût pondéré, fortement pondéré |
+| 5 | Positions proches des positions de départ | coût pondéré, faible |
+| — | Un texte relié à une forme lui reste attaché exactement ; un texte isolé est libre | contrainte du modèle |
+
+La règle 5 n’est pas une fin en soi. Elle sert à **ne pas détruire l’organisation conceptuelle** imaginée par
+l’utilisateur et à éviter les dispositions « carrées » ou uniformes. Une disposition mieux regroupée (règles 3 et 4)
+peut donc l’emporter sur la proximité.
+
+## Pourquoi un modèle physique plutôt qu’une grille
+
+Une recherche sur grille produit des diagrammes alignés et uniformes : toutes les formes finissent sur les nœuds de
+la grille, et l’intention de l’auteur disparaît. Ici, les formes sont des **corps dans un plan continu**, comme les
+molécules d’un gaz :
+
+- elles peuvent aller dans n’importe quelle direction ;
+- elles peuvent passer en coordonnées négatives pendant le calcul ; tout le diagramme est décalé d’un bloc à la fin ;
+- elles s’arrangent sous l’effet de forces locales.
+
+Le résultat garde la « forme » du diagramme d’origine.
+
+## Vue d’ensemble
+
+```
+Compute(document)
+ ├─ LayoutModel.Build            corps, satellites (textes collés), groupes, familles (matrice d’adjacence)
+ ├─ note de départ (LayoutEvaluator)
+ ├─ Parallel.For sur 7 « départs » ── pour chacun, GlobalStarts.Apply puis Search() :
+ │     répéter au plus Rounds fois :
+ │        1. ForceSimulation.Run       relaxation, température décroissante
+ │        2. OverlapRemover.Apply      supprime les chevauchements restants
+ │        3. ObstacleSearch.Run        pousse les formes traversées par un lien
+ │        4. RelocationSearch.Run      essaie les formes en faute loin de leur place
+ │        5. BlockMoveSearch.Run       retourne, tourne ou échange des groupes et des familles
+ │        6. CrossingSwapSearch.Run    échange des formes pour défaire des croisements
+ │        garder le meilleur état ; arrêter si un tour n’apporte rien
+ │     AnnealingSearch.Run             recuit depuis le meilleur état, puis étapes 3 à 6 s’il trouve mieux
+ ├─ choisir le meilleur départ (à égalité : le premier → déterministe)
+ ├─ IsWorthApplying ?  sinon : résultat vide, IsImproved = false
+ └─ ToPositions        coins supérieurs gauches, décalage d’ensemble si coordonnée < 0
+```
+
+## Le modèle (`Model/LayoutModel.cs`)
+
+Chaque forme est un **corps** rectangulaire repéré par son **centre**. Les forces sont ainsi symétriques, et échanger
+deux formes de tailles différentes revient à échanger leurs centres.
+
+- **Satellite** : une forme Texte reliée à au moins une forme non texte. Elle devient le satellite de la plus proche
+  de ces formes (écart bord à bord au départ ; à égalité, la première dans l’ordre du document), appelée sa
+  **porteuse** :
+  - elle garde **exactement** son décalage par rapport à sa porteuse ;
+  - elle peut la chevaucher (un titre posé sur une forme) ;
+  - les forces qu’elle subit sont transmises à sa porteuse.
+
+  Une porteuse n’est jamais un texte : il n’existe pas de chaîne de satellites.
+- **Note** : traitée comme un rectangle (corps ordinaire, jamais satellite).
+- **Texte libre** : un texte sans lien. Il se comporte comme un rectangle, mais son ressort d’ancrage est réduit
+  (`FreeTextAnchorFactor`) : il est « très libre ».
+- **Groupes** : l’indice de groupe de chaque corps est tiré de `GroupId`.
+- **Familles** : l’indice de famille vient de la matrice d’adjacence (voir plus bas).
+- **Ancrage** : le point vers lequel tire le ressort d’ancrage. C’est d’abord la position initiale. Un échange
+  accepté échange aussi les ancrages, sinon le ressort annulerait l’échange.
+- **Instantanés** : `Snapshot()` et `Restore()` copient toutes les positions et les ancrages. Ils servent à tester
+  un mouvement puis à revenir exactement en arrière.
+
+## Les forces (`Simulation/ForceSimulation.cs`)
+
+À chaque itération, on calcule la force totale sur chaque corps. Chaque corps se déplace ensuite dans la direction
+de cette force, d’une distance plafonnée par la **température** T. Celle-ci décroît linéairement :
+
+- en début de relaxation, le « gaz » est chaud et les formes traversent le plan ;
+- à la fin, elles se figent dans un équilibre.
+
+Les forces ci-dessous sont exprimées en fonction de l’**écart** `gap` entre les rectangles, c’est-à-dire la
+distance bord à bord, négative s’ils se chevauchent. Une force positive éloigne les deux corps.
+
+| Force | Formule | Rôle |
+|---|---|---|
+| **Contact** (cœur de Van der Waals) | `ContactStiffness · (Margin − gap)` si `gap < Margin` | forte répulsion à courte distance ; c’est l’équilibre recherché par l’utilisateur |
+| **Lien** (ressort) | `LinkStiffness · (LinkRestLength − gap)` | attire deux formes reliées trop éloignées, repousse deux formes trop proches |
+| **Répulsion faible** (formes non reliées) | `RepulsionStrength · (1 − gap / RepulsionRange)` si `gap < RepulsionRange` | répartit l’espace sans action à distance illimitée : le diagramme n’« explose » pas |
+| **Séparation des groupes** | `GroupSeparationStiffness · (GroupSeparation − gap)` entre groupes différents | garde les groupes distincts |
+| **Cohésion des groupes** | `GroupStiffness ·` (centre du groupe − position) | le groupe est une molécule souple, pas un bloc rigide |
+| **Cohésion des familles** | `BlockStiffness ·` excès au-delà du rayon naturel `LinkRestLength · √n` | rapproche les formes très reliées sans tasser une famille déjà compacte |
+| **Ancrage** | `AnchorStiffness ·` (ancre − position) | garde la disposition proche de l’intention de départ |
+| **Dégagement des liens** | `EdgeClearanceStiffness ·` (marge − distance au segment), selon la normale | écarte une forme d’un lien qui ne la concerne pas ; les extrémités du lien reçoivent la réaction opposée |
+| **Dégagement des libellés** | `EdgeClearanceStiffness ·` (marge / 2 − écart au cadre du libellé), depuis le centre du libellé | écarte une forme du libellé d’un lien ; les extrémités du lien (qui emportent le libellé) reçoivent la réaction. Si la forme est une extrémité, la réaction va à l’autre : le lien s’allonge |
+
+Le dégagement utilise le **vrai tracé** des liens (droit, spline ou Manhattan), recalculé toutes les
+`RouteRefreshInterval` itérations : entre deux calculs, les formes ne bougent que de quelques pixels.
+
+Deux corps qui se déplacent ensemble (un satellite et sa porteuse) n’exercent aucune force l’un sur l’autre.
+
+Lorsque deux centres coïncident, une direction fixe, déduite des indices, les sépare. Les forces n’utilisent **aucun
+hasard** ; seul le recuit tire des mouvements, avec une suite pseudo-aléatoire à graine fixe (voir plus bas).
+
+## La matrice d’adjacence (`Clustering/AdjacencyOrdering.cs`)
+
+L’idée vient de l’utilisateur : « diagonaliser par blocs » la matrice d’adjacence **uniquement par échanges de
+lignes et de colonnes**. Réordonner les formes revient à appliquer la même permutation aux lignes et aux colonnes.
+Une bonne permutation rassemble les 1 près de la diagonale, et des blocs carrés apparaissent : ce sont les familles.
+
+1. **Ordre initial** (Cuthill–McKee). Pour chaque composante connexe, on part d’une forme de degré minimal, puis on
+   ajoute ses voisins par degré croissant, en largeur d’abord. C’est une simple permutation.
+2. **Raffinement par échanges.** On échange deux positions de l’ordre tant que cela diminue la somme
+   Σ |rang(u) − rang(v)| sur les liens, c’est-à-dire la largeur de bande. Seuls des additions et des échanges sont
+   utilisés, sans multiplication ni division sur la matrice. Le raffinement s’arrête après au plus 20 passes.
+3. **Découpage en blocs.** On parcourt l’ordre en comptant les liens qui franchissent chaque coupure :
+   - on coupe toujours quand ce nombre vaut 0 ;
+   - on coupe aussi quand il vaut 1, si chaque côté compte au moins 3 formes.
+
+   Une forme seule n’appartient à aucune famille (indice −1).
+
+Les familles servent à deux choses :
+
+- une **force** : une attraction faible vers le centre de la famille, au-delà de son rayon naturel ;
+- un **coût** : l’étalement de la famille, `BlockSpreadWeight`.
+
+Elles orientent la disposition vers des grappes lisibles sans jamais l’imposer.
+
+## Évaluation (`Evaluation/LayoutEvaluator.cs`)
+
+Chaque disposition candidate reçoit une note `LayoutScore` **exacte** :
+
+- **Tracé** : les liens sont tracés par `IEdgeShapeBuilder`, exactement comme à l’écran. Leurs réglages manuels sont
+  effacés, comme ils le seront après l’optimisation. Chaque Bézier est échantillonnée en 12 points.
+- **Comparaison lexicographique**, dans cet ordre :
+  1. `Overlaps`, le nombre de chevauchements :
+     - paires de formes qui se chevauchent (satellite et porteuse exceptés) ;
+     - paires (libellé de lien, forme) à moins de `LabelClearance` (4 px), extrémités du lien comprises : un
+       libellé ne doit ni recouvrir une forme ni être recouvert par elle. Seul un lien entre une forme et un texte
+       collé à elle est ignoré, puisqu’ils se déplacent ensemble ;
+  2. `EdgesThroughShapes`, le nombre de paires (lien, forme) où le lien entre dans une forme qui ne le concerne pas :
+     - le test se fait sur la **vraie** forme (ellipse, losange ou rectangle) ;
+     - le contour est réduit de 2 px, pour qu’un lien qui frôle un bord ne compte pas ;
+  3. `Weighted`, le coût pondéré, qui fait la somme de :
+     - `CrossingWeight ×` croisements, comptés une fois par paire de liens ; un croisement situé dans une forme
+       commune aux deux liens est ignoré ;
+     - `SpacingWeight ×` manque d’espacement sous la marge ;
+     - `GroupWeight ×` max(0, distance moyenne intra-groupe − distance moyenne à la forme étrangère la plus proche) ;
+     - `GroupIntrusionWeight ×` nombre de formes étrangères dans le rectangle englobant d’un groupe ;
+     - `BlockSpreadWeight ×` étalement des familles au-delà de leur rayon naturel ;
+     - `DisplacementWeight ×` déplacement depuis le départ, **translation d’ensemble retirée** : faire glisser tout
+       le diagramme ne coûte rien.
+
+## Recherches discrètes (`Search/`)
+
+Les forces seules restent prises dans des minima locaux : deux liens croisés ne se décroisent pas en tirant
+dessus. Des recherches s’en chargent. Elles suivent toutes le schéma *essayer → laisser évoluer un peu
+(`Trial.Settle`) → évaluer → garder ou revenir exactement*. Un déplacement emporte toujours l’ancrage de la forme
+(`LayoutModel.MoveBody`), sinon le ressort d’ancrage le défairait.
+
+- **`CrossingSwapSearch`** : pour chaque paire de liens a–b et c–d qui se croisent, on essaie d’échanger une
+  extrémité de l’un avec une extrémité de l’autre (a↔c, a↔d, b↔c, b↔d).
+  - On échange les centres **et** les ancrages ; un satellite part avec sa porteuse.
+  - Le système évolue ensuite pendant `SwapRelaxationIterations` itérations, car les formes n’ont pas la même
+    taille. Puis les chevauchements sont supprimés.
+  - L’essai est gardé seulement si la note s’améliore.
+  - Le nombre d’essais est plafonné par `MaximumSwapEvaluations`.
+- **`ObstacleSearch`** : pour chaque lien qui passe encore sous une forme, on pousse la forme hors du segment en
+  cause, perpendiculairement à lui, juste assez pour laisser la marge. On essaie d’abord le côté où elle se trouve
+  déjà, puis l’autre. Le nombre d’essais est plafonné par `MaximumObstacleEvaluations`.
+- **`OverlapRemover`** : il sépare les paires encore trop proches selon l’axe qui demande le moins de déplacement,
+  en 200 passes au plus. Il garantit en pratique la règle 1.
+
+### Libellés des liens
+
+Le cadre d’un libellé est centré sur le point que calcule `IEdgeShapeBuilder` (comme à l’écran, décalages de
+l’utilisateur compris). Sa taille vient de `IEdgeLabelMeasurer` (Geometry), avec l’apparence commune de
+`EdgeLabelStyle` (police 11, marges 4 × 2, largeur maximale 220 avant retour à la ligne) :
+
+- **`EstimatedEdgeLabelMeasurer`**, enregistré par défaut et utilisé par les tests : estimation prudente
+  (largeur moyenne par caractère, retour à la ligne mot par mot) ;
+- **`WpfEdgeLabelMeasurer`** (application) : mesure exacte avec la police du diagramme. Il utilise
+  `FormattedText`, utilisable hors du fil de l’interface, et un cache partagé, car l’optimiseur l’appelle depuis
+  plusieurs fils. L’écart avec le `TextBlock` affiché est inférieur à 1 px (arrondi vers le haut).
+
+`LayoutModel.Build` mesure chaque libellé une fois (`LayoutLink.LabelSize`) ; `LayoutEvaluator.BuildRoutes` rend les
+tracés et les cadres des libellés (`LinkRoutes`).
+
+`OverlapRemover`, avec les tracés, dégage ensuite les libellés : une forme étrangère au lien sort du libellé par
+le plus court chemin ; si c’est une extrémité, les deux extrémités s’écartent selon l’axe du lien, ce qui éloigne
+le libellé. On pousse 1 px au-delà de l’écart demandé (sinon l’arrondi laisse le libellé « trop près »). Formes et
+libellés alternent, 8 fois au plus : dans une zone encombrée, une forme sortie d’un libellé peut heurter une autre
+forme qui la renvoie ; la note écarte alors cette disposition.
+
+### Longs déplacements
+
+Les recherches ci-dessus ne font que des pas courts : une meilleure disposition qui demande de faire traverser le
+diagramme à une forme, ou de retourner tout un groupe, restait hors d’atteinte. Quatre mécanismes s’en chargent.
+Sur des cas construits, chacun résout seul au moins un cas où les autres échouent (`LongMoveTests`).
+
+- **Relocalisations (`RelocationSearch`)** : les formes « en faute » (`Trial.Penalties` : croisements et liens
+  sous une forme qui les concernent) sont essayées, de la plus pénalisée à la moins pénalisée :
+  - au point d’équilibre de leurs voisins et aux huit places autour de chaque voisin, à une longueur de lien
+    (`RelocationCandidates`). Une **estimation rapide**, avec des liens droits de centre à centre, classe ces
+    places, et seules les `RelocationCandidates` (4) meilleures sont jugées avec le vrai tracé ;
+  - à la place des deux formes les plus proches du point d’équilibre des voisins (échange à longue distance).
+
+  Le meilleur essai est gardé s’il améliore la note. Budget : `MaximumRelocationEvaluations`.
+- **Blocs (`BlockMoveSearch`)** : un groupe ou une famille de la matrice qui contient une forme en faute est
+  retourné (horizontalement, verticalement), tourné (¼, ½, ¾ de tour) autour de son centre, ou échangé avec un
+  autre bloc, d’un seul coup. Pièce par pièce, ces mouvements passeraient par des chevauchements. Les satellites
+  gardent leur décalage. Budget : `MaximumBlockEvaluations`.
+- **Recuit simulé (`AnnealingSearch`)** : depuis la meilleure disposition d’un départ, s’il reste des fautes ou
+  des croisements, `AnnealingSteps` mouvements tirés au hasard (relocalisation, échange de deux formes, bloc),
+  de préférence sur les formes en faute. Un mouvement qui dégrade la note de Δ est accepté avec la probabilité
+  e<sup>−Δ/T</sup> ; T baisse géométriquement de `AnnealingStartTemperature` à `AnnealingEndTemperature`. Cela
+  permet de franchir une étape moins bonne vers une meilleure disposition.
+  - Le recuit a besoin d’une seule valeur : chaque faute prioritaire y coûte `AnnealingFaultCost`. La meilleure
+    disposition rencontrée est, elle, choisie avec la note lexicographique habituelle.
+  - Le hasard vient de `DeterministicRandom` (SplitMix64), à graine fixe (`AnnealingSeed`, différente pour chaque
+    départ) : le calcul reste reproductible, indépendamment de l’implémentation de `System.Random`.
+  - Si le recuit trouve mieux, les recherches locales affinent son résultat.
+- **Départs globaux (`Starts/GlobalStarts.cs`)** : voir la section suivante.
+
+## Plusieurs départs
+
+Le système de forces est **chaotique** : un réglage légèrement différent mène à un autre équilibre, parfois bien
+meilleur, parfois pire. Sur le diagramme de démonstration, un seul départ donnait selon les réglages entre 2 et 9
+croisements.
+
+`StartPlans` lance donc sept départs déterministes **en parallèle** (`Parallel.For`) :
+
+| Départ | Disposition initiale | Réglages |
+|---|---|---|
+| 1 | celle de l’utilisateur | les réglages de base |
+| 2 | celle de l’utilisateur | liens et marges plus longs (×1,25 et ×1,2), ce qui laisse plus de place pour démêler |
+| 3 | celle de l’utilisateur | liens et marges encore plus longs (×1,5 et ×1,4) |
+| 4 | celle de l’utilisateur | sans les familles de la matrice |
+| 5 | par couches, de haut en bas | les réglages de base |
+| 6 | par couches, de gauche à droite | les réglages de base |
+| 7 | grille en serpentin, dans l’ordre de la matrice | les réglages de base |
+
+Les départs 5 à 7 (`UseGlobalStarts`) sont calculés à partir des seuls liens :
+
+- **Par couches** (à la Sugiyama) : les cycles sont rompus par un parcours en profondeur ; chaque forme va dans
+  la couche qui suit la plus éloignée de ses sources ; dans une couche, les formes sont d’abord rangées comme chez
+  l’utilisateur, puis par barycentre de leurs voisins des couches adjacentes (8 passes).
+- **Grille par familles** : grille presque carrée parcourue en serpentin, dans l’ordre de la matrice d’adjacence ;
+  deux formes consécutives, souvent reliées, restent voisines.
+- Seules les formes reliées sont replacées ; les formes isolées (souvent des annotations) restent où elles sont.
+  La nouvelle disposition est centrée sur l’ancienne et les ancrages suivent.
+- L’éloignement (`DisplacementWeight`) reste mesuré depuis la disposition de l’utilisateur : un départ global
+  ne l’emporte que s’il apporte nettement plus, par exemple plusieurs croisements en moins.
+
+Tous les départs sont notés avec les **réglages de base**, et on garde le meilleur. À égalité, c’est le premier :
+le résultat ne dépend donc pas de l’ordre d’exécution des fils.
+
+## Appliquer ou non
+
+`IsWorthApplying` décide si le résultat vaut d’être appliqué :
+
+- **Fautes prioritaires différentes** (chevauchements, liens sous une forme) : on applique si la nouvelle note est
+  meilleure.
+- **Fautes prioritaires égales** : on exige que le coût pondéré baisse d’au moins `MinimumImprovement` (25). Un
+  diagramme déjà correct n’est pas bousculé pour un gain insignifiant.
+
+Sinon, `Compute` renvoie des positions vides avec `LayoutReport.IsImproved = false`. Le bouton affiche alors
+« Aucune meilleure disposition trouvée : le diagramme n’a pas été modifié ».
+
+## Résultat
+
+`LayoutResult(NodePositions, Report)` est calculé en arrière-plan (voir
+[Édition et historique](edition-historique.md#traitements-en-arrière-plan-diagramviewmodelbackgroundcs)). Il contient :
+
+- les positions : les coins supérieurs gauches de **toutes** les formes, avec X et Y ≥ 0 grâce au décalage
+  d’ensemble ;
+- le rapport : `IsImproved`, croisements avant et après, chevauchements et liens sous une forme avant et après.
+
+`DiagramEditor.ApplyNodePositions` applique les positions et efface les réglages manuels des tracés, en **une**
+entrée d’historique.
+
+## Réglages (`PhysicsLayoutOptions`)
+
+`AddArchiViewerPhysicsLayout(options)` accepte un jeu de réglages personnalisé. Les valeurs par défaut ont été
+ajustées sur `Demo-Plateforme-Reservation.json`.
+
+| Groupe | Réglage | Défaut | Sens |
+|---|---|---|---|
+| Distances (px) | `Margin` | 50 | écart visé entre deux formes (cœur répulsif) |
+| | `MinimumGap` | 16 | écart minimal garanti par `OverlapRemover` |
+| | `LabelClearance` | 4 | écart minimal entre le cadre d’un libellé de lien et une forme |
+| | `LinkRestLength` | 160 | longueur de repos d’un lien (bord à bord) |
+| | `RepulsionRange` | 300 | portée de la répulsion faible |
+| | `GroupSeparation` | 90 | écart minimal entre deux groupes |
+| Raideurs | `ContactStiffness` | 0,5 | contact |
+| | `LinkStiffness` | 0,06 | ressort des liens |
+| | `RepulsionStrength` | 6 | répulsion faible |
+| | `GroupStiffness` | 0,05 | cohésion des groupes |
+| | `GroupSeparationStiffness` | 0,3 | séparation des groupes |
+| | `BlockStiffness` | 0,01 | cohésion des familles |
+| | `AnchorStiffness` | 0,02 | ancrage |
+| | `FreeTextAnchorFactor` | 0,3 | réduction de l’ancrage des textes libres |
+| | `EdgeClearanceStiffness` | 0,4 | dégagement des liens |
+| Budget | `Rounds` | 4 | tours au plus par départ |
+| | `RelaxationIterations` | 250 | itérations par relaxation |
+| | `SwapRelaxationIterations` | 20 | évolution après un échange |
+| | `InitialTemperature` / `RefinementTemperature` / `FinalTemperature` | 40 / 15 / 0,5 | pas maximal (px) au premier tour, aux suivants, en fin de relaxation |
+| | `RouteRefreshInterval` | 5 | itérations entre deux calculs des vrais tracés |
+| | `MaximumObstacleEvaluations` / `MaximumSwapEvaluations` | 120 / 150 | essais au plus par départ |
+| Longs déplacements | `MaximumRelocationEvaluations` / `RelocationCandidates` | 160 / 4 | relocalisations au plus par départ / places jugées par forme |
+| | `MaximumBlockEvaluations` | 60 | déplacements de blocs au plus par départ |
+| | `AnnealingSteps` | 120 | pas du recuit (0 : pas de recuit) |
+| | `AnnealingStartTemperature` / `AnnealingEndTemperature` | 150 / 3 | température du recuit, en unités du coût pondéré |
+| | `AnnealingFaultCost` | 400 | coût d’une faute prioritaire pour le recuit |
+| | `AnnealingSeed` | 20261209 | graine du recuit (+ numéro du départ) |
+| | `UseGlobalStarts` | vrai | départs par couches et en grille |
+| Note | `CrossingWeight` | 100 | coût d’un croisement |
+| | `SpacingWeight` | 1 | coût d’un pixel d’espacement manquant |
+| | `GroupWeight` / `GroupIntrusionWeight` | 1 / 150 | groupes non distinguables / intrusion |
+| | `BlockSpreadWeight` | 0,2 | étalement des familles |
+| | `DisplacementWeight` | 0,05 | éloignement du départ |
+| | `MinimumImprovement` | 25 | gain minimal pour appliquer |
+
+## Mesures (diagramme de démonstration : 26 formes, 29 liens)
+
+| | Avant | Après |
+|---|---|---|
+| Chevauchements | 0 | 0 |
+| Liens sous une forme | 36 | 0 |
+| Libellés sur une forme (comptés dans les chevauchements) | 15 (estimation) ; 11 (mesure WPF, dans l’application) | 0 |
+| Croisements | 2 | 0 (4 sans les longs déplacements) |
+| Durée | — | ≈ 2,6 s (sept départs en parallèle, libellés compris ; ≈ 1,6 s sans les libellés, ≈ 0,75 s sans les longs déplacements) |
+
+Sur des cas construits (`LongMoveTests`), sans puis avec les longs déplacements : grille 4 × 4 mélangée, 2 et 5
+croisements → 0 ; deux familles dont l’une est à l’envers, 3 → 0.
+
+## Limites connues
+
+- **Coût quadratique.** Le calcul est en O(n²) par itération (toutes les paires de formes), et l’évaluation en
+  O(liens² + liens × formes). Au-delà de quelques centaines de formes, il faudra une grille spatiale ou un arbre de
+  Barnes-Hut.
+- **Pas de progression chiffrée.** Le calcul tourne en arrière-plan et peut être annulé (`CancellationToken`),
+  mais l’animation n’indique pas d’avancement.
+- **Croisements contre liens sous une forme.** Le moteur élimine d’abord les liens qui passent sous une forme et
+  peut, pour cela, ajouter des croisements. Exemple dans l’application, où les textes sont mesurés par WPF :
+  4 → 6 croisements, mais 35 → 0 liens sous une forme. Le bilan le montre :
+  `LayoutReport.OverlapsBefore` / `EdgesThroughShapesBefore`.
+- **Tracés réinitialisés.** Les ajustements manuels des tracés (points de spline, angles Manhattan) sont effacés,
+  car ils ne seraient plus pertinents après déplacement.
+- **Pas d’optimum global garanti.** Les longs déplacements et le recuit explorent beaucoup plus loin, mais
+  minimiser les croisements est un problème NP-difficile : le résultat reste le meilleur trouvé dans le budget.
+- **Durée.** Les longs déplacements doublent à peu près le temps de calcul. Chaque mécanisme se désactive par
+  son budget (0) ou par `UseGlobalStarts = false`.
+
+## Tester et régler
+
+- **Tests** : `tests/ArchiViewer.Tests/Layout/PhysicsLayoutEngineTests.cs` couvre la matrice, la géométrie,
+  l’évaluation, le modèle (satellites), et le moteur :
+  - chevauchements, liens sous une forme, croisement défait par échange ;
+  - textes collés, groupes distincts ;
+  - absence de modification d’un diagramme déjà correct ;
+  - déterminisme, coordonnées positives ;
+  - démonstration, annulation.
+
+  `LongMoveTests.cs` couvre les longs déplacements : grille mélangée, famille à l’envers, chaque mécanisme seul,
+  transformations de blocs, départ par couches, ordre des départs, suite pseudo-aléatoire.
+- **Diagnostics** : `PhysicsLayoutDiagnostics.cs` ne fait rien sauf si la variable d’environnement
+  `ARCHIVIEWER_LAYOUT_SVG` est définie. Elle indique un dossier :
+  - `Diagnostic_Demo` y écrit `avant.svg` et `apres.svg` ;
+  - `Diagnostic_Reglages` compare des variantes de réglages (croisements, durée, déplacement moyen).
+
+```powershell
+$env:ARCHIVIEWER_LAYOUT_SVG = "$env:TEMP\layout"; mkdir $env:ARCHIVIEWER_LAYOUT_SVG -Force
+dotnet test .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~PhysicsLayoutDiagnostics" --logger "console;verbosity=detailed"
+```

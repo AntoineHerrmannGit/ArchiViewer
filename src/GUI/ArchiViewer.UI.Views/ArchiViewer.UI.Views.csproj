@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Vues WPF liées aux ViewModels de Presentation. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>ArchiViewer.UI.Views</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ArchiViewer.Presentation\ArchiViewer.Presentation.csproj" />
+    <ProjectReference Include="..\ArchiViewer.UI.Controls\ArchiViewer.UI.Controls.csproj" />
+  </ItemGroup>
+</Project>
