@@ -15,12 +15,13 @@ internal static class Trial
     {
         model.SyncSatellites();
         simulation.Run(options.SwapRelaxationIterations, options.RefinementTemperature / 2, options.FinalTemperature, cancellationToken);
-        OverlapRemover.Apply(model, options);
+        OverlapRemover.Apply(model, options, simulation.Routes);
     }
 
     /// <summary>
     /// « Pénalité » de chaque corps mobile : 1 par croisement d’un lien qui le touche, 1 par lien qui le touche et
-    /// passe sous une forme, 2 s’il est lui-même traversé par un lien. Les corps sans pénalité sont bien placés.
+    /// passe sous une forme ou dont le libellé recouvre une forme, 2 s’il est lui-même traversé par un lien ou
+    /// recouvert par un libellé. Les corps sans pénalité sont bien placés.
     /// </summary>
     public static int[] Penalties(LayoutModel model, LayoutEvaluator evaluator)
     {
@@ -31,7 +32,8 @@ internal static class Trial
             foreach (var end in model.Links[first].Ends.Concat(model.Links[second].Ends))
                 penalties[model.Owner[end]]++;
         }
-        foreach (var (link, body, _, _) in evaluator.FindEdgesThroughShapes())
+        foreach (var (link, body) in evaluator.FindEdgesThroughShapes().Select(found => (found.Link, found.Body))
+                     .Concat(evaluator.FindLabelOverlaps().Select(found => (found.Link, found.Body))))
         {
             penalties[model.Owner[body]] += 2;
             foreach (var end in model.Links[link].Ends)

@@ -17,7 +17,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\AchiViewer.slnx                       # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\AchiViewer.slnx                       # ≈ 270 tests, ~6 s ; tous verts avant chaque commit
+dotnet test  .\AchiViewer.slnx                       # ≈ 280 tests, ~10 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -46,7 +46,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
 | `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (Version = 1), `DiagramNode.cs`, `DiagramEdge.cs` (décalages de tracé nullables, `ClearRouteOffsets`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/EdgeLabelMeasurer.cs`, `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine`, `LayoutResult` / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier) |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
@@ -95,8 +95,10 @@ Tests (`tests/ArchiViewer.Tests`) :
 - **Moteur physique** :
   - déterministe : budget compté en itérations, seul hasard = `DeterministicRandom` à graine fixe (recuit) ;
   - longs déplacements : relocalisations, blocs, recuit, départs globaux (7 départs en tout) ;
-  - priorités : chevauchements, puis liens sous une forme, puis coût pondéré (croisements ×100, groupes,
-    familles, déplacement) ;
+  - priorités : chevauchements (formes entre elles, et libellé de lien sur une forme), puis liens sous une forme,
+    puis coût pondéré (croisements ×100, groupes, familles, déplacement) ;
+  - taille des libellés : `IEdgeLabelMeasurer` (estimation par défaut, `WpfEdgeLabelMeasurer` dans l’application,
+    appelé depuis plusieurs fils : pas de `TextBlock`) ;
   - un texte relié à une forme garde exactement son décalage par rapport à elle.
 
 - **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur.
@@ -123,6 +125,7 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Optimiseur : libellés des liens** dégagés des formes (démo dans l’application : 11 → 0, ≈ 2,6 s).
 - **Optimiseur : longs déplacements** (`RelocationSearch`, `BlockMoveSearch`, `AnnealingSearch`, `Starts/GlobalStarts`) ; démo 4 → 0 croisement, ≈ 1,6 s.
 - **Liens multi-cibles retirés** : migration à l’ouverture, démo convertie.
 - **Bilan d’optimisation** : il montre les chevauchements et liens dégagés.

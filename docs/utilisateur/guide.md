@@ -88,7 +88,7 @@ Comportements à connaître :
 
 Le bouton **Optimiser le diagramme** réorganise les formes automatiquement. Il cherche, dans cet ordre de priorité :
 
-1. **Aucune forme qui en chevauche une autre.**
+1. **Aucune forme qui en chevauche une autre**, et aucun libellé de lien posé sur une forme (ou caché par elle).
 2. **Aucun lien qui passe sous une forme.**
 3. **Le moins possible de croisements entre liens.**
 4. **Des groupes rassemblés et distincts** : les membres d’un groupe sont plus proches entre eux que des autres formes.

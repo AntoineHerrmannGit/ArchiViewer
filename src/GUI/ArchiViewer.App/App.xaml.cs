@@ -2,12 +2,14 @@ using System.Windows;
 using System.Windows.Threading;
 using ArchiViewer.App.Services;
 using ArchiViewer.Editing.Text;
+using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Layout.Physics;
 using ArchiViewer.Presentation;
 using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Presentation.Shell;
 using ArchiViewer.Storage;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace ArchiViewer.App;
 
@@ -84,6 +86,7 @@ public static class AppServiceCollectionExtensions
         services.AddArchiViewerPresentation();
         services.AddArchiViewerPhysicsLayout();
         services.AddSingleton<INodeTextMeasurer, WpfTextMeasurer>();
+        services.Replace(ServiceDescriptor.Singleton<IEdgeLabelMeasurer, WpfEdgeLabelMeasurer>());
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<IImageLoader, WpfImageLoader>();
         services.AddSingleton<IUiTimerFactory, DispatcherTimerFactory>();

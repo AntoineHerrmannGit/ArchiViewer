@@ -8,7 +8,7 @@ namespace ArchiViewer.Layout.Physics.Evaluation;
 
 /// <summary>
 /// Note d’une disposition. Deux fautes sont éliminées en priorité (comparaison dans cet ordre) :
-/// les chevauchements de formes, puis les liens qui passent sous une forme. À égalité, c’est le coût pondéré
+/// les chevauchements (deux formes, ou un libellé de lien et une forme), puis les liens qui passent sous une forme. À égalité, c’est le coût pondéré
 /// qui départage : croisements, espacement, groupes, familles et éloignement de la position de départ.
 /// </summary>
 internal readonly record struct LayoutScore(
@@ -55,9 +55,13 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     public LayoutScore Evaluate(out IReadOnlyList<(int First, int Second)> crossingPairs)
     {
         var rects = Enumerable.Range(0, model.Count).Select(model.GetRect).ToArray();
-        var polylines = BuildPolylines();
+        var routes = BuildRoutes();
+        var polylines = routes.Polylines;
 
         var (overlaps, spacingShortfall) = MeasureSpacing(rects);
+        var labelOverlaps = FindLabelOverlaps(model, options, rects, routes.Labels);
+        overlaps += labelOverlaps.Count;
+        spacingShortfall += labelOverlaps.Sum(overlap => options.LabelClearance - overlap.Gap);
         var edgesThroughShapes = CountEdgesThroughShapes(rects, polylines);
         var pairs = FindCrossings(rects, polylines);
         var (groupPenalty, intrusions) = MeasureGroups(rects);
@@ -75,10 +79,14 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         return new LayoutScore(overlaps, edgesThroughShapes, pairs.Count, weighted);
     }
 
-    /// <summary>Tracé exact de chaque lien, sous forme de ligne brisée (vide si le tracé est impossible).</summary>
-    public List<Point2D>[] BuildPolylines()
+    /// <summary>
+    /// Tracé exact de chaque lien, sous forme de ligne brisée (vide si le tracé est impossible), et cadre de son
+    /// libellé, centré sur le point calculé par <see cref="IEdgeShapeBuilder"/> comme à l’écran (null sans libellé).
+    /// </summary>
+    public LinkRoutes BuildRoutes()
     {
         var result = new List<Point2D>[model.Links.Count];
+        var labels = new Rect2D?[model.Links.Count];
         for (var index = 0; index < model.Links.Count; index++)
         {
             var link = model.Links[index];
@@ -95,8 +103,44 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
                 continue;
             }
             result[index] = Flatten(shape.Figure);
+            if (link.LabelSize is { } size)
+            {
+                labels[index] = new Rect2D(
+                    shape.LabelCenter.X - size.Width / 2, shape.LabelCenter.Y - size.Height / 2, size.Width, size.Height);
+            }
         }
-        return result;
+        return new LinkRoutes(result, labels);
+    }
+
+    /// <summary>Libellés qui recouvrent une forme (ou en sont trop près) : (indice du lien, forme, écart).</summary>
+    public List<(int Link, int Body, double Gap)> FindLabelOverlaps()
+    {
+        var rects = Enumerable.Range(0, model.Count).Select(model.GetRect).ToArray();
+        return FindLabelOverlaps(model, options, rects, BuildRoutes().Labels);
+    }
+
+    /// <summary>
+    /// Libellés à moins de <see cref="PhysicsLayoutOptions.LabelClearance"/> d’une forme, quelle qu’elle soit
+    /// (extrémités du lien comprises). Un lien entre une forme et un texte collé à elle est ignoré : ils se
+    /// déplacent ensemble, aucune disposition ne changerait rien.
+    /// </summary>
+    public static List<(int Link, int Body, double Gap)> FindLabelOverlaps(
+        LayoutModel model, PhysicsLayoutOptions options, Rect2D[] rects, Rect2D?[] labels)
+    {
+        var found = new List<(int, int, double)>();
+        for (var index = 0; index < model.Links.Count; index++)
+        {
+            var link = model.Links[index];
+            if (labels[index] is not { } label || model.MoveTogether(link.Source, link.Target))
+                continue;
+            for (var body = 0; body < model.Count; body++)
+            {
+                var gap = Geometry2D.Gap(label, rects[body]);
+                if (gap < options.LabelClearance)
+                    found.Add((index, body, gap));
+            }
+        }
+        return found;
     }
 
     private static List<Point2D> Flatten(PathFigure2D figure)
@@ -166,7 +210,7 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     public List<(int Link, int Body, Point2D From, Point2D To)> FindEdgesThroughShapes()
     {
         var rects = Enumerable.Range(0, model.Count).Select(model.GetRect).ToArray();
-        return FindEdgesThroughShapes(rects, BuildPolylines());
+        return FindEdgesThroughShapes(rects, BuildRoutes().Polylines);
     }
 
     private List<(int Link, int Body, Point2D From, Point2D To)> FindEdgesThroughShapes(Rect2D[] rects, List<Point2D>[] polylines)
@@ -349,3 +393,6 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         return bounds;
     }
 }
+
+/// <summary>Tracés des liens (lignes brisées) et cadres de leurs libellés, dans l’ordre de <see cref="LayoutModel.Links"/>.</summary>
+internal sealed record LinkRoutes(List<Point2D>[] Polylines, Rect2D?[] Labels);

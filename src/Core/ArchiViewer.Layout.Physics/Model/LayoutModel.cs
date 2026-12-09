@@ -1,4 +1,5 @@
 using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Layout.Physics.Clustering;
 
@@ -24,7 +25,7 @@ internal sealed class LayoutModel
 {
     private readonly bool[] _linked;
 
-    private LayoutModel(DiagramDocument document)
+    private LayoutModel(DiagramDocument document, IEdgeLabelMeasurer labels)
     {
         Nodes = document.Nodes.Select(node => node.Clone()).ToArray();
         Count = Nodes.Length;
@@ -52,7 +53,7 @@ internal sealed class LayoutModel
                 continue;
             var copy = edge.Clone();
             copy.ClearRouteOffsets();
-            links.Add(new LayoutLink(copy, source, target));
+            links.Add(new LayoutLink(copy, source, target, labels.Measure(copy.Label)));
         }
         Links = links;
 
@@ -95,7 +96,12 @@ internal sealed class LayoutModel
         BlockIndex = AdjacencyOrdering.FindBlocks(Neighbors);
     }
 
-    public static LayoutModel Build(DiagramDocument document) => new(document);
+    /// <summary>
+    /// Construit le modèle d’un document. Sans <paramref name="labels"/>, l’encombrement des libellés des liens
+    /// est estimé (<see cref="EstimatedEdgeLabelMeasurer"/>).
+    /// </summary>
+    public static LayoutModel Build(DiagramDocument document, IEdgeLabelMeasurer? labels = null) =>
+        new(document, labels ?? EstimatedEdgeLabelMeasurer.Instance);
 
     /// <summary>Copies des formes (seules leurs dimensions et leur nature servent au calcul).</summary>
     public DiagramNode[] Nodes { get; }
@@ -288,8 +294,11 @@ internal sealed class LayoutModel
     }
 }
 
-/// <summary>Un lien : sa copie (tracé réinitialisé), l’indice de sa source et celui de sa cible.</summary>
-internal sealed record LayoutLink(DiagramEdge Edge, int Source, int Target)
+/// <summary>
+/// Un lien : sa copie (tracé réinitialisé), l’indice de sa source et celui de sa cible, et la taille du cadre
+/// de son libellé (null s’il n’en a pas).
+/// </summary>
+internal sealed record LayoutLink(DiagramEdge Edge, int Source, int Target, Size2D? LabelSize = null)
 {
     /// <summary>Source puis cible (sans doublon).</summary>
     public IEnumerable<int> Ends => Source == Target ? [Source] : [Source, Target];

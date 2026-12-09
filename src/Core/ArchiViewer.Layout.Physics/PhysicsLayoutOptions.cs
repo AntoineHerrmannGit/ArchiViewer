@@ -15,6 +15,12 @@ public sealed record PhysicsLayoutOptions
     /// <summary>Écart toléré entre deux formes à la fin (suppression des chevauchements).</summary>
     public double MinimumGap { get; init; } = 16;
 
+    /// <summary>
+    /// Écart minimal entre le cadre du libellé d’un lien et une forme : en dessous, c’est un chevauchement,
+    /// faute prioritaire au même titre que deux formes qui se recouvrent.
+    /// </summary>
+    public double LabelClearance { get; init; } = 4;
+
     /// <summary>Longueur « au repos » d’un lien, de bord à bord : distance d’équilibre de deux formes reliées.</summary>
     public double LinkRestLength { get; init; } = 160;
 

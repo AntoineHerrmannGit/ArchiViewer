@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.UI.Controls.Rendering;
 using ArchiViewer.UI.Controls.Themes;
@@ -15,7 +16,7 @@ namespace ArchiViewer.UI.Views.Diagram;
 /// <summary>Dessin d’un lien : trait, flèches et libellé, en coordonnées du canevas.</summary>
 public sealed class EdgeElement : Canvas
 {
-    public const double LabelFontSize = 11;
+    public const double LabelFontSize = EdgeLabelStyle.FontSize;
     public const string LabelToolTip = "Glisser pour déplacer légèrement le libellé autour du milieu du lien";
 
     private readonly WpfPath _path = new()
@@ -31,10 +32,12 @@ public sealed class EdgeElement : Canvas
     private readonly TextBlock _label = new()
     {
         FontSize = LabelFontSize,
-        Padding = new Thickness(4, 2, 4, 2),
+        Padding = new Thickness(
+            EdgeLabelStyle.HorizontalPadding, EdgeLabelStyle.VerticalPadding,
+            EdgeLabelStyle.HorizontalPadding, EdgeLabelStyle.VerticalPadding),
         TextAlignment = TextAlignment.Center,
         TextWrapping = TextWrapping.Wrap,
-        MaxWidth = 220,
+        MaxWidth = EdgeLabelStyle.MaximumWidth,
         Cursor = Cursors.SizeAll,
         ToolTip = LabelToolTip
     };

@@ -1,4 +1,5 @@
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 
 namespace ArchiViewer.Layout.Physics.Simulation;
@@ -21,16 +22,21 @@ namespace ArchiViewer.Layout.Physics.Simulation;
 /// <item><b>Ancrage</b> : ressort faible vers la position de départ (plus faible encore pour un texte libre).</item>
 /// <item><b>Dégagement des liens</b> : une forme trop proche d’un lien qui ne la concerne pas en est repoussée,
 /// et les extrémités du lien sont poussées dans l’autre sens.</item>
+/// <item><b>Dégagement des libellés</b> : de même, une forme trop proche du libellé d’un lien en est repoussée,
+/// et les extrémités du lien (qui emportent le libellé) sont poussées dans l’autre sens.</item>
 /// </list>
 /// Les forces subies par un satellite (texte collé à une forme) sont transmises à sa forme porteuse ;
 /// deux formes qui se déplacent ensemble n’exercent aucune force l’une sur l’autre.
 /// Le calcul est déterministe : aucun hasard, ordre de parcours fixe.
 /// </summary>
-internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions options, Func<List<Point2D>[]>? routes = null)
+internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions options, Func<LinkRoutes>? routes = null)
 {
     private readonly double[] _forceX = new double[model.Count];
     private readonly double[] _forceY = new double[model.Count];
-    private List<Point2D>[]? _routes;
+    private LinkRoutes? _routes;
+
+    /// <summary>Fournisseur du vrai tracé des liens et de leurs libellés (null dans certains tests).</summary>
+    public Func<LinkRoutes>? Routes => routes;
     private int _iterationsSinceRoutes;
 
     /// <summary>Exécute <paramref name="iterations"/> itérations, la température baissant linéairement.</summary>
@@ -54,6 +60,7 @@ internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions op
         AddCentroidForces(model.BlockIndex, model.BlockIndex.Length == 0 ? 0 : model.BlockIndex.Max() + 1, options.BlockStiffness, useNaturalRadius: true);
         AddAnchorForces();
         AddEdgeClearanceForces();
+        AddLabelClearanceForces();
         Move(temperature);
     }
 
@@ -191,7 +198,7 @@ internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions op
     {
         if (_routes is not null)
         {
-            var polyline = _routes[index];
+            var polyline = _routes.Polylines[index];
             for (var point = 1; point < polyline.Count; point++)
                 yield return (polyline[point - 1], polyline[point]);
             yield break;
@@ -232,6 +239,53 @@ internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions op
         var share = force / ends.Length;
         foreach (var end in ends)
             Push(end, -side * normalX * share, -side * normalY * share);
+    }
+
+    /// <summary>
+    /// Dégagement des libellés (seulement avec le vrai tracé, qui seul donne leur position) : une forme à moins d’une
+    /// demi-marge du cadre d’un libellé est repoussée depuis le centre du libellé ; les extrémités du lien reçoivent
+    /// la réaction. Si la forme est une extrémité, la réaction va à l’autre : le lien s’allonge et le libellé, placé
+    /// vers son milieu, s’éloigne des deux.
+    /// </summary>
+    private void AddLabelClearanceForces()
+    {
+        if (_routes is null)
+            return;
+
+        var clearance = options.Margin / 2;
+        for (var index = 0; index < model.Links.Count; index++)
+        {
+            var link = model.Links[index];
+            if (_routes.Labels[index] is not { } label || model.MoveTogether(link.Source, link.Target))
+                continue;
+
+            for (var body = 0; body < model.Count; body++)
+            {
+                var gap = Geometry2D.Gap(label, model.GetRect(body));
+                if (gap >= clearance)
+                    continue;
+
+                var dx = model.CenterX[body] - label.Center.X;
+                var dy = model.CenterY[body] - label.Center.Y;
+                var length = Math.Sqrt(dx * dx + dy * dy);
+                if (length < 1e-6)
+                {
+                    // Centres confondus : on s’écarte dans le sens du lien.
+                    dx = model.CenterX[link.Target] - model.CenterX[link.Source];
+                    dy = model.CenterY[link.Target] - model.CenterY[link.Source];
+                    length = Math.Sqrt(dx * dx + dy * dy);
+                    if (length < 1e-6)
+                        continue;
+                }
+                var force = options.EdgeClearanceStiffness * (clearance - gap);
+                var (forceX, forceY) = (dx / length * force, dy / length * force);
+
+                Push(body, forceX, forceY);
+                var others = link.Ends.Where(end => !model.MoveTogether(end, body)).ToArray();
+                foreach (var end in others)
+                    Push(end, -forceX / others.Length, -forceY / others.Length);
+            }
+        }
     }
 
     /// <summary>Déplace chaque corps mobile, au plus de <paramref name="temperature"/> pixels, puis recolle les satellites.</summary>

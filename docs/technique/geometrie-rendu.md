@@ -40,6 +40,11 @@ le catalogue `IEdgeRouterCatalog` :
 Un lien relie toujours **une** source à **une** cible : l’`EdgeShape` contient une figure, une flèche de départ et
 une flèche d’arrivée.
 
+L’apparence du libellé (police 11, marges 4 × 2, largeur maximale 220) est définie une seule fois, dans
+`EdgeLabelStyle` ; `EdgeElement` l’affiche avec ces valeurs. `IEdgeLabelMeasurer` donne la taille de son cadre :
+une estimation par défaut (`EstimatedEdgeLabelMeasurer`), remplacée dans l’application par une mesure WPF exacte
+(`WpfEdgeLabelMeasurer`). L’optimiseur s’en sert pour qu’aucun libellé ne recouvre une forme.
+
 `EdgeRouteAdjustment` traduit le glisser d’une poignée en nouveaux décalages. `BezierMath` et `PolylineMath`
 calculent les points, les longueurs, les tangentes, le point le plus proche et l’échantillonnage.
 

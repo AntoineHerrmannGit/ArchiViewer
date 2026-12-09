@@ -94,6 +94,7 @@ distance bord à bord, négative s’ils se chevauchent. Une force positive élo
 | **Cohésion des familles** | `BlockStiffness ·` excès au-delà du rayon naturel `LinkRestLength · √n` | rapproche les formes très reliées sans tasser une famille déjà compacte |
 | **Ancrage** | `AnchorStiffness ·` (ancre − position) | garde la disposition proche de l’intention de départ |
 | **Dégagement des liens** | `EdgeClearanceStiffness ·` (marge − distance au segment), selon la normale | écarte une forme d’un lien qui ne la concerne pas ; les extrémités du lien reçoivent la réaction opposée |
+| **Dégagement des libellés** | `EdgeClearanceStiffness ·` (marge / 2 − écart au cadre du libellé), depuis le centre du libellé | écarte une forme du libellé d’un lien ; les extrémités du lien (qui emportent le libellé) reçoivent la réaction. Si la forme est une extrémité, la réaction va à l’autre : le lien s’allonge |
 
 Le dégagement utilise le **vrai tracé** des liens (droit, spline ou Manhattan), recalculé toutes les
 `RouteRefreshInterval` itérations : entre deux calculs, les formes ne bougent que de quelques pixels.
@@ -134,7 +135,11 @@ Chaque disposition candidate reçoit une note `LayoutScore` **exacte** :
 - **Tracé** : les liens sont tracés par `IEdgeShapeBuilder`, exactement comme à l’écran. Leurs réglages manuels sont
   effacés, comme ils le seront après l’optimisation. Chaque Bézier est échantillonnée en 12 points.
 - **Comparaison lexicographique**, dans cet ordre :
-  1. `Overlaps`, le nombre de paires de formes qui se chevauchent (satellite et porteuse exceptés) ;
+  1. `Overlaps`, le nombre de chevauchements :
+     - paires de formes qui se chevauchent (satellite et porteuse exceptés) ;
+     - paires (libellé de lien, forme) à moins de `LabelClearance` (4 px), extrémités du lien comprises : un
+       libellé ne doit ni recouvrir une forme ni être recouvert par elle. Seul un lien entre une forme et un texte
+       collé à elle est ignoré, puisqu’ils se déplacent ensemble ;
   2. `EdgesThroughShapes`, le nombre de paires (lien, forme) où le lien entre dans une forme qui ne le concerne pas :
      - le test se fait sur la **vraie** forme (ellipse, losange ou rectangle) ;
      - le contour est réduit de 2 px, pour qu’un lien qui frôle un bord ne compte pas ;
@@ -167,6 +172,27 @@ dessus. Des recherches s’en chargent. Elles suivent toutes le schéma *essayer
   déjà, puis l’autre. Le nombre d’essais est plafonné par `MaximumObstacleEvaluations`.
 - **`OverlapRemover`** : il sépare les paires encore trop proches selon l’axe qui demande le moins de déplacement,
   en 200 passes au plus. Il garantit en pratique la règle 1.
+
+### Libellés des liens
+
+Le cadre d’un libellé est centré sur le point que calcule `IEdgeShapeBuilder` (comme à l’écran, décalages de
+l’utilisateur compris). Sa taille vient de `IEdgeLabelMeasurer` (Geometry), avec l’apparence commune de
+`EdgeLabelStyle` (police 11, marges 4 × 2, largeur maximale 220 avant retour à la ligne) :
+
+- **`EstimatedEdgeLabelMeasurer`**, enregistré par défaut et utilisé par les tests : estimation prudente
+  (largeur moyenne par caractère, retour à la ligne mot par mot) ;
+- **`WpfEdgeLabelMeasurer`** (application) : mesure exacte avec la police du diagramme. Il utilise
+  `FormattedText`, utilisable hors du fil de l’interface, et un cache partagé, car l’optimiseur l’appelle depuis
+  plusieurs fils. L’écart avec le `TextBlock` affiché est inférieur à 1 px (arrondi vers le haut).
+
+`LayoutModel.Build` mesure chaque libellé une fois (`LayoutLink.LabelSize`) ; `LayoutEvaluator.BuildRoutes` rend les
+tracés et les cadres des libellés (`LinkRoutes`).
+
+`OverlapRemover`, avec les tracés, dégage ensuite les libellés : une forme étrangère au lien sort du libellé par
+le plus court chemin ; si c’est une extrémité, les deux extrémités s’écartent selon l’axe du lien, ce qui éloigne
+le libellé. On pousse 1 px au-delà de l’écart demandé (sinon l’arrondi laisse le libellé « trop près »). Formes et
+libellés alternent, 8 fois au plus : dans une zone encombrée, une forme sortie d’un libellé peut heurter une autre
+forme qui la renvoie ; la note écarte alors cette disposition.
 
 ### Longs déplacements
 
@@ -264,6 +290,7 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 |---|---|---|---|
 | Distances (px) | `Margin` | 50 | écart visé entre deux formes (cœur répulsif) |
 | | `MinimumGap` | 16 | écart minimal garanti par `OverlapRemover` |
+| | `LabelClearance` | 4 | écart minimal entre le cadre d’un libellé de lien et une forme |
 | | `LinkRestLength` | 160 | longueur de repos d’un lien (bord à bord) |
 | | `RepulsionRange` | 300 | portée de la répulsion faible |
 | | `GroupSeparation` | 90 | écart minimal entre deux groupes |
@@ -302,8 +329,9 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 |---|---|---|
 | Chevauchements | 0 | 0 |
 | Liens sous une forme | 36 | 0 |
+| Libellés sur une forme (comptés dans les chevauchements) | 15 (estimation) ; 11 (mesure WPF, dans l’application) | 0 |
 | Croisements | 2 | 0 (4 sans les longs déplacements) |
-| Durée | — | ≈ 1,6 s (sept départs en parallèle ; ≈ 0,75 s sans les longs déplacements) |
+| Durée | — | ≈ 2,6 s (sept départs en parallèle, libellés compris ; ≈ 1,6 s sans les libellés, ≈ 0,75 s sans les longs déplacements) |
 
 Sur des cas construits (`LongMoveTests`), sans puis avec les longs déplacements : grille 4 × 4 mélangée, 2 et 5
 croisements → 0 ; deux familles dont l’une est à l’envers, 3 → 0.

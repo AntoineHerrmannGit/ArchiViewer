@@ -29,7 +29,13 @@ namespace ArchiViewer.Layout.Physics;
 /// </list>
 /// Le budget est un nombre d’itérations, pas une durée : le même diagramme donne le même résultat sur toutes les machines.
 /// </summary>
-public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLayoutOptions? options = null) : ILayoutEngine
+/// <param name="edgeShapes">Tracé des liens, le même qu’à l’écran.</param>
+/// <param name="options">Réglages ; par défaut, ceux de <see cref="PhysicsLayoutOptions"/>.</param>
+/// <param name="labels">Encombrement des libellés des liens ; par défaut, une estimation.</param>
+public sealed class PhysicsLayoutEngine(
+    IEdgeShapeBuilder edgeShapes,
+    PhysicsLayoutOptions? options = null,
+    IEdgeLabelMeasurer? labels = null) : ILayoutEngine
 {
     public const string EngineId = "physique";
 
@@ -42,7 +48,7 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
     public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var reference = LayoutModel.Build(document);
+        var reference = LayoutModel.Build(document, labels);
         if (reference.Count < 2)
             return new LayoutResult(new Dictionary<Guid, Point2D>(), new LayoutReport(false, 0, 0, 0, 0));
 
@@ -53,7 +59,7 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
         var outcomes = new (LayoutSnapshot Snapshot, LayoutScore Score)[plans.Count];
         Parallel.For(0, plans.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
         {
-            var model = LayoutModel.Build(document);
+            var model = LayoutModel.Build(document, labels);
             GlobalStarts.Apply(model, plans[index].Options, plans[index].Kind);
             Search(model, plans[index].Options, cancellationToken);
             outcomes[index] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
@@ -120,7 +126,7 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
     private void Search(LayoutModel model, PhysicsLayoutOptions options, CancellationToken cancellationToken)
     {
         var evaluator = new LayoutEvaluator(model, edgeShapes, options);
-        var simulation = new ForceSimulation(model, options, evaluator.BuildPolylines);
+        var simulation = new ForceSimulation(model, options, evaluator.BuildRoutes);
         var swaps = new CrossingSwapSearch(model, simulation, evaluator, options);
         var obstacles = new ObstacleSearch(model, simulation, evaluator, options);
         var relocations = new RelocationSearch(model, simulation, evaluator, options);
@@ -140,7 +146,7 @@ public sealed class PhysicsLayoutEngine(IEdgeShapeBuilder edgeShapes, PhysicsLay
         {
             var temperature = round == 0 ? options.InitialTemperature : options.RefinementTemperature;
             simulation.Run(options.RelaxationIterations, temperature, options.FinalTemperature, cancellationToken);
-            OverlapRemover.Apply(model, options);
+            OverlapRemover.Apply(model, options, simulation.Routes);
             var score = Local(evaluator.Evaluate());
 
             if (!score.IsBetterThan(bestScore))

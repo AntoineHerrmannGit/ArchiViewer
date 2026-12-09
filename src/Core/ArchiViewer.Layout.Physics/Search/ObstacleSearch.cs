@@ -56,7 +56,7 @@ internal sealed class ObstacleSearch(
                     model.AnchorY[owner] += direction * normalY * distance;
                     model.SyncSatellites();
                     simulation.Run(options.SwapRelaxationIterations, options.RefinementTemperature / 3, options.FinalTemperature, cancellationToken);
-                    OverlapRemover.Apply(model, options);
+                    OverlapRemover.Apply(model, options, simulation.Routes);
                     _evaluations++;
 
                     var score = evaluator.Evaluate();
