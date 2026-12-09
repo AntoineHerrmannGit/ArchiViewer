@@ -49,6 +49,12 @@ public sealed partial class DiagramViewModel
                 value => Editor.SetBorderThickness(targetIds, value)));
         }
 
+        if (targets.All(target => target.IsNote))
+        {
+            items.Add(ChoiceMenu("Séparer le titre du texte", Labels.YesNo, targets, item => item.ShowBodySeparator,
+                value => Editor.SetBodySeparator(targetIds, value)));
+        }
+
         items.Add(MenuItemViewModel.Separator);
         items.Add(new MenuItemViewModel
         {

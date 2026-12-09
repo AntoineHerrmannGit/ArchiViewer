@@ -9,6 +9,8 @@
                 <Button Style="{StaticResource ToolButton}" Content="◯   Ellipse" Command="{Binding Diagram.AddEllipseCommand}"/>
                 <Button Style="{StaticResource ToolButton}" Content="◇   Losange" Command="{Binding Diagram.AddDiamondCommand}"/>
                 <Button Style="{StaticResource ToolButton}" Content="T   Texte" Command="{Binding Diagram.AddTextCommand}"/>
+                <Button Style="{StaticResource ToolButton}" Content="▤   Note" Command="{Binding Diagram.AddNoteCommand}"
+                        ToolTip="Un titre et une zone de texte, séparés par un trait"/>
                 <TextBlock Text="LIENS" Style="{StaticResource SidebarHeader}"/>
                 <Button Content="↗   Relier deux formes" Command="{Binding Diagram.StartConnectionCommand}">
                     <Button.Style>

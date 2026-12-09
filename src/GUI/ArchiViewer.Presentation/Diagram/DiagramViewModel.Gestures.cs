@@ -29,7 +29,11 @@ public sealed partial class DiagramViewModel
         {
             if (!Selection.NodeIds.Contains(nodeId))
                 SelectNode(nodeId);
-            BeginTitleEdit(nodeId);
+            // Note : un double-clic sous le titre modifie la zone de texte.
+            if (Editor.GetNoteBodyTop(nodeId) is { } bodyTop && position.Y - node.Y >= bodyTop)
+                BeginBodyEdit(nodeId);
+            else
+                BeginTitleEdit(nodeId);
             return false;
         }
 

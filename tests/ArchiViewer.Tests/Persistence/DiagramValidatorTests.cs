@@ -28,7 +28,7 @@ public sealed class DiagramValidatorTests
 
     public static TheoryData<string, Action<DiagramDocument, DiagramNode, DiagramNode, DiagramNode, DiagramEdge>> InvalidCases() => new()
     {
-        { "version", (d, _, _, _, _) => d.Version = 2 },
+        { "version", (d, _, _, _, _) => d.Version = 3 },
         { "titre vide", (d, _, _, _, _) => d.Title = "" },
         { "identifiant vide", (_, a, _, _, _) => a.Id = Guid.Empty },
         { "identifiant en double", (_, a, b, _, e) => { b.Id = a.Id; e.TargetId = a.Id; } },

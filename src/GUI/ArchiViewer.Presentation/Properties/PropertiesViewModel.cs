@@ -55,7 +55,7 @@ public sealed class PropertiesViewModel : ObservableObject
         IsEmpty = !Shape.IsVisible && !Edge.IsVisible && !Group.IsVisible && _diagram.Selection.NodeIds.Count == 0;
         Header = Edge.IsVisible ? "PROPRIÉTÉS DU LIEN"
             : Group.IsVisible ? "PROPRIÉTÉS DU GROUPE"
-            : Shape.IsVisible ? Shape.IsText ? "PROPRIÉTÉS DU TEXTE" : "PROPRIÉTÉS DE LA FORME"
+            : Shape.IsVisible ? Shape.IsText ? "PROPRIÉTÉS DU TEXTE" : Shape.IsNote ? "PROPRIÉTÉS DE LA NOTE" : "PROPRIÉTÉS DE LA FORME"
             : "PROPRIÉTÉS";
     }
 }

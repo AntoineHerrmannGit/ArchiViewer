@@ -40,9 +40,19 @@
                     <TextBlock Text="Titre" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,0,0,5"/>
                     <TextBox x:Name="TitleInput" Padding="9,7" BorderBrush="{DynamicResource ThemeControlBorderBrush}"
                              Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}"/>
+                    <StackPanel Visibility="{Binding IsNote, Converter={StaticResource Visibility}}">
+                        <TextBlock Text="Texte" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,10,0,5"/>
+                        <TextBox x:Name="BodyInput" Padding="9,7" BorderBrush="{DynamicResource ThemeControlBorderBrush}"
+                                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxHeight="220"
+                                 VerticalScrollBarVisibility="Auto"
+                                 Text="{Binding Body, UpdateSourceTrigger=PropertyChanged}"/>
+                        <CheckBox Content="Séparer le titre du texte" Margin="0,10,0,0"
+                                  Foreground="{DynamicResource ThemePrimaryTextBrush}"
+                                  IsChecked="{Binding ShowBodySeparator}"/>
+                    </StackPanel>
                     <TextBlock Text="Forme" Style="{StaticResource SectionHeader}"/>
                     <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding ShapeOptions}" SelectedValue="{Binding Shape}"/>
-                    <StackPanel Visibility="{Binding IsText, Converter={StaticResource Visibility}}">
+                    <StackPanel Visibility="{Binding ShowsTextAlignment, Converter={StaticResource Visibility}}">
                         <TextBlock Text="Alignement du texte" Style="{StaticResource SectionHeader}"/>
                         <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding TextAlignmentOptions}" SelectedValue="{Binding TextAlignment}"/>
                     </StackPanel>

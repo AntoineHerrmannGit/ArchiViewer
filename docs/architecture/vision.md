@@ -99,7 +99,7 @@ Elles sont classées par rapport effort/valeur estimé.
 
 | Terme | Sens |
 |---|---|
-| Forme (node) | Rectangle, ellipse, losange ou texte du canevas |
+| Forme (node) | Rectangle, ellipse, losange, texte ou note (titre et zone de texte) du canevas |
 | Lien (edge) | Relation dessinée entre une source et une ou plusieurs cibles |
 | Groupe | Formes partageant un `GroupId` ; déplacées et stylées ensemble |
 | Plan (layer order) | Ordre de superposition commun aux formes et aux liens |

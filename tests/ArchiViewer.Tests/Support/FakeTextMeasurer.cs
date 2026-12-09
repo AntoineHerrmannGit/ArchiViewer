@@ -13,4 +13,12 @@ public sealed class FakeTextMeasurer : INodeTextMeasurer
         var lines = text.Split('\n').Sum(line => Math.Max(1, (int)Math.Ceiling(line.Length * 7 / width)));
         return lines * 19;
     }
+
+    /// <summary>Zone de texte d’une note : 6 px par caractère, lignes de 16 px.</summary>
+    public double MeasureBodyHeight(string text, double width)
+    {
+        Calls.Add((text, width));
+        var lines = text.Split('\n').Sum(line => Math.Max(1, (int)Math.Ceiling(line.Length * 6 / width)));
+        return lines * 16;
+    }
 }

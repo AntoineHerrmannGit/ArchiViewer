@@ -19,7 +19,8 @@ public static class DiagramDocumentComparer
     }
 
     private static bool AreEqual(DiagramNode first, DiagramNode second) =>
-        first.Id == second.Id && first.Title == second.Title && first.Shape == second.Shape &&
+        first.Id == second.Id && first.Title == second.Title && first.Body == second.Body && first.Shape == second.Shape &&
+        first.ShowBodySeparator == second.ShowBodySeparator &&
         first.X.Equals(second.X) && first.Y.Equals(second.Y) &&
         first.Width.Equals(second.Width) && first.Height.Equals(second.Height) &&
         first.TextAlignment == second.TextAlignment && first.FillColor == second.FillColor &&

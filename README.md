@@ -3,7 +3,7 @@
 ArchiViewer est une application de bureau Windows pour créer et modifier des diagrammes d’architecture sur un
 canevas. Elle permet de :
 
-- placer des formes et des textes, puis les relier par des liens ;
+- placer des formes, des textes et des notes (un titre et une zone de texte), puis les relier par des liens ;
 - regrouper des formes ;
 - optimiser automatiquement la disposition ;
 - enregistrer en JSON, ou exporter en DOT ou en PNG.
@@ -38,9 +38,10 @@ dotnet test  .\AchiViewer.slnx
 
 1. **Nouveau diagramme** : **Fichier › Nouveau** (`Ctrl+N`) ouvre un diagramme vierge dans un nouvel onglet.
 2. **Formes** :
-   - ajoutez un rectangle, une ellipse, un losange ou un texte depuis la boîte à outils, à gauche ;
+   - ajoutez un rectangle, une ellipse, un losange, un texte ou une note depuis la boîte à outils, à gauche ;
    - sélectionnez une forme pour la déplacer ;
-   - double-cliquez sur son titre pour le modifier, ou utilisez le panneau des propriétés, à droite.
+   - double-cliquez sur son titre pour le modifier (sur le texte d’une note pour modifier ce texte), ou utilisez le
+     panneau des propriétés, à droite.
 3. **Liens** :
    - choisissez le sens et le tracé (droit, Manhattan ou spline) ;
    - cliquez sur **Relier deux formes**, puis sur la forme source et la forme cible ;

@@ -23,7 +23,7 @@ chacun dans son onglet.
 
 ## Formes et textes
 
-- **Ajouter** : choisissez un rectangle, une ellipse, un losange ou un texte dans la boîte à outils.
+- **Ajouter** : choisissez un rectangle, une ellipse, un losange, un texte ou une note dans la boîte à outils.
 - **Renommer** :
   - double-cliquez sur la forme et tapez le nouveau titre ;
   - **Entrée** valide, **Échap** annule ;
@@ -36,6 +36,14 @@ chacun dans son onglet.
 - **Texte** :
   - le texte revient à la ligne dans sa largeur et sa hauteur s’adapte ;
   - alignement à gauche, centré ou à droite.
+- **Note** : un titre, puis une zone de texte sur plusieurs lignes.
+  - Double-cliquez sur le titre pour le modifier (**Entrée** valide), ou sous le titre pour modifier le texte :
+    **Entrée** passe à la ligne, **Ctrl+Entrée** valide, **Échap** annule.
+  - Le panneau des propriétés propose aussi le champ **Texte** et la case **Séparer le titre du texte**, cochée par
+    défaut : un trait de la couleur du contour sépare alors le titre du texte. Le clic droit propose le même réglage.
+  - La largeur est fixe (220 px) ; la hauteur suit le titre et le texte.
+  - Une note a l’apparence d’un rectangle (fond, contour, image) et l’alignement d’un texte.
+  - Changer la forme d’une note garde son texte, qui réapparaît si elle redevient une note.
 
 ## Sélection et organisation
 

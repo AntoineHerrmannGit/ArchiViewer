@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Editing.Text;
 using ArchiViewer.Geometry.Shapes;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.UI.Controls.Rendering;
@@ -19,7 +20,9 @@ using WpfRectangle = System.Windows.Shapes.Rectangle;
 namespace ArchiViewer.UI.Views.Diagram;
 
 /// <summary>
-/// Dessin d’une forme : fond, image, contour et titre (ou zone d’édition du titre).
+/// Dessin d’une forme : fond, image, contour et titre (ou zone d’édition du titre). Une note dispose en plus,
+/// sous le titre, d’un trait de séparation facultatif et de sa zone de texte (éditable sur place), selon
+/// <see cref="NoteLayout"/>, la mise en page qui sert aussi à calculer sa hauteur.
 /// Les éléments sont recréés seulement quand la nature de la forme change ; sinon ils sont mis à jour.
 /// </summary>
 public sealed class NodeElement : Grid
@@ -34,10 +37,27 @@ public sealed class NodeElement : Grid
     private readonly Border _titleSurface = new() { IsHitTestVisible = false };
     private readonly TextBlock _title = new() { FontSize = TitleFontSize, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, IsHitTestVisible = false };
     private TextBox? _editor;
+    private readonly Border _separator = new() { Height = NoteLayout.SeparatorThickness, IsHitTestVisible = false };
+    private readonly Border _bodySurface = new() { IsHitTestVisible = false };
+    private readonly TextBlock _body = new() { FontSize = NoteLayout.BodyFontSize, TextWrapping = TextWrapping.Wrap, IsHitTestVisible = false };
+    private TextBox? _bodyEditor;
+    private readonly Grid _noteContent = new() { Margin = new Thickness(NoteLayout.Padding) };
 
     public NodeElement()
     {
         _titleSurface.Child = _title;
+        _bodySurface.Child = _body;
+        _separator.Margin = new Thickness(0, (NoteLayout.SeparatorSpacing - NoteLayout.SeparatorThickness) / 2, 0,
+            (NoteLayout.SeparatorSpacing - NoteLayout.SeparatorThickness) / 2);
+
+        // Note : titre (ajouté par BuildStructure), séparation (hauteur fixe, trait facultatif au milieu), zone de texte.
+        _noteContent.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _noteContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(NoteLayout.SeparatorSpacing) });
+        _noteContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        SetRow(_separator, 1);
+        SetRow(_bodySurface, 2);
+        _noteContent.Children.Add(_separator);
+        _noteContent.Children.Add(_bodySurface);
         SetBinding(CursorProperty, new Binding { Path = new PropertyPath(DiagramView.NodeCursorProperty), RelativeSource = RelativeSource.Self });
         DataContextChanged += OnDataContextChanged;
     }
@@ -87,11 +107,32 @@ public sealed class NodeElement : Grid
         UpdateOutline();
         UpdateTitle(node);
         UpdateEditor(node);
+        UpdateBody(node);
+        UpdateBodyEditor(node);
     }
 
     private void BuildStructure(NodeViewModel node)
     {
-        Children.Clear();
+        // Le calque du texte reste dans l’arbre visuel : le retirer ferait perdre le focus à une édition sur place,
+        // or la hauteur d’un texte ou d’une note (donc la structure) change pendant la saisie.
+        var textLayer = node.IsNote ? (UIElement)_noteContent : _titleSurface;
+        for (var index = Children.Count - 1; index >= 0; index--)
+        {
+            if (!ReferenceEquals(Children[index], textLayer))
+                Children.RemoveAt(index);
+        }
+
+        var titleParent = node.IsNote ? (Panel)_noteContent : this;
+        if (!ReferenceEquals(_titleSurface.Parent, titleParent))
+        {
+            (_titleSurface.Parent as Panel)?.Children.Remove(_titleSurface);
+            if (node.IsNote)
+                _noteContent.Children.Insert(0, _titleSurface);
+        }
+        if (!Children.Contains(textLayer))
+            Children.Add(textLayer);
+
+        var layer = 0;
         var width = node.Width;
         var height = node.Height;
         _shape = node.Shape switch
@@ -103,7 +144,7 @@ public sealed class NodeElement : Grid
         };
         _shape.Width = width;
         _shape.Height = height;
-        Children.Add(_shape);
+        Children.Insert(layer++, _shape);
 
         _image = null;
         if (!node.IsText && node.ImageData is { } data)
@@ -120,7 +161,7 @@ public sealed class NodeElement : Grid
                     _ => new RectangleGeometry(new Rect(0, 0, width, height), ShapeOutlines.RectangleCornerRadius, ShapeOutlines.RectangleCornerRadius)
                 }
             };
-            Children.Add(_image);
+            Children.Insert(layer++, _image);
         }
 
         _outline = node.Shape switch
@@ -143,8 +184,7 @@ public sealed class NodeElement : Grid
             }
         };
         _outline.StrokeDashCap = PenLineCap.Round;
-        Children.Add(_outline);
-        Children.Add(_titleSurface);
+        Children.Insert(layer, _outline);
     }
 
     private void UpdateFill(NodeViewModel node)
@@ -173,6 +213,12 @@ public sealed class NodeElement : Grid
 
     private void UpdateTitle(NodeViewModel node)
     {
+        if (node.IsNote)
+        {
+            UpdateNoteTitle(node);
+            return;
+        }
+
         var isText = node.IsText;
         _title.Text = node.Title;
         _title.FontFamily = new FontFamily(node.FontFamily);
@@ -192,6 +238,102 @@ public sealed class NodeElement : Grid
         _titleSurface.Margin = isText ? new Thickness(4) : new Thickness(12);
     }
 
+    /// <summary>Titre d’une note : en haut, sur toute la largeur utile, aligné comme le texte.</summary>
+    private void UpdateNoteTitle(NodeViewModel node)
+    {
+        _title.Text = node.Title;
+        _title.FontFamily = new FontFamily(node.FontFamily);
+        ApplyTextBrush(_title, TextBlock.ForegroundProperty, node);
+        _title.TextAlignment = ToTextAlignment(node.TextAlignment);
+        _title.VerticalAlignment = VerticalAlignment.Top;
+        _title.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _title.Width = double.NaN;
+        _title.MaxWidth = NoteLayout.ContentWidth(node.Width);
+
+        _titleSurface.Background = node.LabelSurfaceHex is { } surface ? DiagramBrushes.Solid(surface) : Brushes.Transparent;
+        _titleSurface.CornerRadius = new CornerRadius(0);
+        _titleSurface.Padding = new Thickness(0);
+        _titleSurface.Width = double.NaN;
+        _titleSurface.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _titleSurface.VerticalAlignment = VerticalAlignment.Top;
+        _titleSurface.Margin = new Thickness(0);
+    }
+
+    /// <summary>Séparation et zone de texte d’une note.</summary>
+    private void UpdateBody(NodeViewModel node)
+    {
+        if (!node.IsNote)
+            return;
+
+        _separator.Background = node.ShowBodySeparator ? DiagramBrushes.Line(node.BorderColor, node.BorderStyle) : Brushes.Transparent;
+        _body.Text = node.Body;
+        _body.FontFamily = new FontFamily(node.FontFamily);
+        ApplyTextBrush(_body, TextBlock.ForegroundProperty, node);
+        _body.TextAlignment = ToTextAlignment(node.TextAlignment);
+        _bodySurface.Background = node.LabelSurfaceHex is { } surface ? DiagramBrushes.Solid(surface) : Brushes.Transparent;
+        _bodySurface.VerticalAlignment = VerticalAlignment.Top;
+    }
+
+    /// <summary>Édition sur place de la zone de texte d’une note : Entrée ajoute une ligne, Ctrl+Entrée valide, Échap annule.</summary>
+    private void UpdateBodyEditor(NodeViewModel node)
+    {
+        if (!node.IsEditingBody)
+        {
+            if (_bodyEditor is null)
+                return;
+
+            _bodyEditor.LostKeyboardFocus -= OnEditorLostFocus;
+            _bodyEditor = null;
+            _bodySurface.Child = _body;
+            _bodySurface.IsHitTestVisible = false;
+            return;
+        }
+
+        if (_bodyEditor is null)
+        {
+            _bodyEditor = new TextBox
+            {
+                Background = Brushes.Transparent,
+                BorderBrush = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                FontSize = NoteLayout.BodyFontSize,
+                TextWrapping = TextWrapping.Wrap,
+                AcceptsReturn = true,
+                IsUndoEnabled = true
+            };
+            _bodyEditor.SetBinding(TextBox.TextProperty, new Binding(nameof(NodeViewModel.EditingText))
+            {
+                Mode = BindingMode.TwoWay,
+                UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+            });
+            _bodyEditor.PreviewKeyDown += OnBodyEditorKeyDown;
+            _bodyEditor.LostKeyboardFocus += OnEditorLostFocus;
+            _bodySurface.Child = _bodyEditor;
+            _bodySurface.IsHitTestVisible = true;
+            var editor = _bodyEditor;
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                editor.Focus();
+                editor.SelectAll();
+            });
+        }
+
+        _bodyEditor.FontFamily = new FontFamily(node.FontFamily);
+        ApplyTextBrush(_bodyEditor, Control.ForegroundProperty, node);
+        _bodyEditor.TextAlignment = ToTextAlignment(node.TextAlignment);
+    }
+
+    private void OnBodyEditorKeyDown(object sender, KeyEventArgs e)
+    {
+        var validate = e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) != 0;
+        if (!validate && e.Key != Key.Escape)
+            return;
+
+        DiagramView.GetDiagram(this)?.FinishTitleEdit(commit: validate);
+        e.Handled = true;
+    }
+
     private void UpdateEditor(NodeViewModel node)
     {
         if (!node.IsEditingTitle)
@@ -206,7 +348,7 @@ public sealed class NodeElement : Grid
             return;
         }
 
-        var isText = node.IsText;
+        var isText = node.IsText || node.IsNote;
         if (_editor is null)
         {
             _editor = new TextBox
@@ -241,8 +383,8 @@ public sealed class NodeElement : Grid
         ApplyTextBrush(_editor, Control.ForegroundProperty, node);
         _editor.TextAlignment = isText ? ToTextAlignment(node.TextAlignment) : TextAlignment.Center;
         _editor.VerticalContentAlignment = isText ? VerticalAlignment.Top : VerticalAlignment.Center;
-        _editor.Width = isText ? Math.Max(1, node.Width - 8) : double.NaN;
-        _editor.MaxWidth = Math.Max(1, node.Width - (isText ? 8 : 48));
+        _editor.Width = node.IsText ? Math.Max(1, node.Width - 8) : double.NaN;
+        _editor.MaxWidth = node.IsNote ? NoteLayout.ContentWidth(node.Width) : Math.Max(1, node.Width - (isText ? 8 : 48));
     }
 
     private void OnEditorKeyDown(object sender, KeyEventArgs e)

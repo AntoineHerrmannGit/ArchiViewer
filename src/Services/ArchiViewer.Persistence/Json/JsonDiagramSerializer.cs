@@ -9,7 +9,9 @@ namespace ArchiViewer.Persistence.Json;
 
 /// <summary>
 /// Format JSON ArchiViewer : JSON indenté, énumérations en texte, propriétés dans l’ordre
-/// de déclaration des modèles ; les propriétés calculées ne sont pas écrites.
+/// de déclaration des modèles ; les propriétés calculées ne sont pas écrites. Les propriétés propres aux notes
+/// (<see cref="DiagramNode.Body"/>, <see cref="DiagramNode.ShowBodySeparator"/>) ne sont écrites que pour une note
+/// (et la zone de texte, aussi quand elle n’est pas vide, pour ne pas la perdre si la forme a changé).
 /// </summary>
 public sealed class JsonDiagramSerializer(IDiagramValidator validator, IDiagramFormatConverter converter) : IDiagramSerializer
 {
@@ -58,6 +60,18 @@ public sealed class JsonDiagramSerializer(IDiagramValidator validator, IDiagramF
         {
             if (typeInfo.Properties[index].Set is null)
                 typeInfo.Properties.RemoveAt(index);
+        }
+
+        if (typeInfo.Type != typeof(DiagramNode))
+            return;
+        foreach (var property in typeInfo.Properties)
+        {
+            property.ShouldSerialize = property.Name switch
+            {
+                nameof(DiagramNode.Body) => (owner, _) => owner is DiagramNode node && (node.IsNote || node.Body.Length > 0),
+                nameof(DiagramNode.ShowBodySeparator) => (owner, _) => owner is DiagramNode { IsNote: true },
+                _ => property.ShouldSerialize
+            };
         }
     }
 }

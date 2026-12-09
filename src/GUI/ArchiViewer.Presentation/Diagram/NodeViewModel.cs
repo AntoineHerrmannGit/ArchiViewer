@@ -8,6 +8,7 @@ namespace ArchiViewer.Presentation.Diagram;
 public sealed class NodeViewModel(DiagramNode node, DiagramAppearance appearance, Action<string> titleEdited) : CanvasItemViewModel
 {
     private bool _isEditingTitle;
+    private bool _isEditingBody;
     private string _editingText = string.Empty;
 
     public DiagramNode Node { get; } = node;
@@ -21,6 +22,11 @@ public sealed class NodeViewModel(DiagramNode node, DiagramAppearance appearance
     public double Width => Node.Width;
     public double Height => Node.Height;
     public string Title => Node.Title;
+
+    /// <summary>Zone de texte d’une note.</summary>
+    public string Body => Node.Body;
+    public bool IsNote => Node.IsNote;
+    public bool ShowBodySeparator => Node.ShowBodySeparator;
     public DiagramShapeKind Shape => Node.Shape;
     public bool IsText => Node.IsText;
     public DiagramTextAlignment TextAlignment => Node.TextAlignment;
@@ -58,13 +64,20 @@ public sealed class NodeViewModel(DiagramNode node, DiagramAppearance appearance
         internal set => SetProperty(ref _isEditingTitle, value);
     }
 
-    /// <summary>Texte en cours d’édition sur place.</summary>
+    /// <summary>Zone de texte d’une note en cours d’édition sur place.</summary>
+    public bool IsEditingBody
+    {
+        get => _isEditingBody;
+        internal set => SetProperty(ref _isEditingBody, value);
+    }
+
+    /// <summary>Texte en cours d’édition sur place (titre, ou zone de texte d’une note).</summary>
     public string EditingText
     {
         get => _editingText;
         set
         {
-            if (SetProperty(ref _editingText, value ?? string.Empty) && IsEditingTitle)
+            if (SetProperty(ref _editingText, value ?? string.Empty) && (IsEditingTitle || IsEditingBody))
                 titleEdited(_editingText);
         }
     }

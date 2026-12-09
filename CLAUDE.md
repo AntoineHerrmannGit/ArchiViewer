@@ -6,7 +6,8 @@ de parcourir le code.
 
 ## En bref
 
-- **Application** : éditeur de diagrammes d’architecture, WPF, .NET 10, Windows. Formes, liens (droit, Manhattan,
+- **Application** : éditeur de diagrammes d’architecture, WPF, .NET 10, Windows. Formes (dont la note : titre et
+  zone de texte), liens (droit, Manhattan,
   spline ; une source et une cible par lien), groupes, plans, onglets multi-documents, optimiseur physique en arrière-plan, JSON / DOT /
   PNG.
 - **Branche de travail** : `refactor/architecture` (branche principale : `main`). Solution : `AchiViewer.slnx`
@@ -17,7 +18,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\AchiViewer.slnx                       # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\AchiViewer.slnx                       # ≈ 280 tests, ~10 s ; tous verts avant chaque commit
+dotnet test  .\AchiViewer.slnx                       # ≈ 300 tests, ~10 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -45,9 +46,9 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
-| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (Version = 1), `DiagramNode.cs`, `DiagramEdge.cs` (décalages de tracé nullables, `ClearRouteOffsets`), `Styling/*` |
+| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (Version = 2), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes), `DiagramEdge.cs` (décalages de tracé nullables, `ClearRouteOffsets`), `Styling/*` |
 | `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/EdgeLabelMeasurer.cs`, `*EdgeRouter.cs`, `Shapes/NodeGeometry.cs` |
-| `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées) |
+| `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine`, `LayoutResult` / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier) |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Services/ArchiViewer.Storage` | écriture atomique | `AtomicFileStorage.cs` |
@@ -112,6 +113,9 @@ Tests (`tests/ArchiViewer.Tests`) :
   Dans un heredoc Python, `\n` dans une chaîne C# devient un vrai saut de ligne : écrire `\\n`.
 - **Ajout au `.csproj` et à `.slnx`** : un `perl` qui suppose des LF échoue silencieusement ; utiliser Python ou Edit.
 - **Nom ambigu `Geometry`** dans les vues WPF : qualifier `System.Windows.Media.Geometry`.
+- **Formulaire d’ouverture** : SendKeys n’atteint pas ArchiViewer si Windows refuse de la mettre au premier plan
+  (vérifier `GetForegroundWindow` avant toute frappe). Le dialogue Ouvrir se remplit par `WM_SETTEXT` sur l’`Edit`
+  d’identifiant 1148, puis `BM_CLICK` sur le bouton d’identifiant 1 (ses contrôles n’exposent pas les motifs UIA).
 - **Captures de l’application** :
   - ne **jamais** utiliser `CopyFromScreen`, qui capture ce qui est au premier plan, éventuellement une autre
     application privée ;
@@ -125,6 +129,8 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Forme « Note »** : titre et zone de texte, trait de séparation réglable, hauteur automatique ; format en
+  version 2 (`FormatVersion2Migration`).
 - **Optimiseur : libellés des liens** dégagés des formes (démo dans l’application : 11 → 0, ≈ 2,6 s).
 - **Optimiseur : longs déplacements** (`RelocationSearch`, `BlockMoveSearch`, `AnnealingSearch`, `Starts/GlobalStarts`) ; démo 4 → 0 croisement, ≈ 1,6 s.
 - **Liens multi-cibles retirés** : migration à l’ouverture, démo convertie.

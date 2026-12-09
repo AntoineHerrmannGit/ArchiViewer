@@ -64,6 +64,7 @@ deux formes de tailles différentes revient à échanger leurs centres.
   - les forces qu’elle subit sont transmises à sa porteuse.
 
   Une porteuse n’est jamais un texte : il n’existe pas de chaîne de satellites.
+- **Note** : traitée comme un rectangle (corps ordinaire, jamais satellite).
 - **Texte libre** : un texte sans lien. Il se comporte comme un rectangle, mais son ressort d’ancrage est réduit
   (`FreeTextAnchorFactor`) : il est « très libre ».
 - **Groupes** : l’indice de groupe de chaque corps est tiré de `GroupId`.

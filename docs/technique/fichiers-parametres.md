@@ -8,17 +8,21 @@ Un diagramme est enregistré en JSON indenté, en UTF-8 :
 - **Ordre des propriétés** : celui de leur déclaration dans les classes du domaine.
 - **Propriétés calculées** (`IsText`, `HasImage`…) : jamais écrites.
 - **`ImageData`** : octets en Base64.
+- **Notes** : `Body` (zone de texte) et `ShowBodySeparator` ne sont écrits que pour une note. `Body` l’est aussi
+  pour une autre forme quand il n’est pas vide : c’est le texte d’une ancienne note, gardé si elle redevient une note.
 
 ```json
 {
-  "Version": 1,
+  "Version": 2,
   "Title": "Demo - Plateforme de réservation",
   "Nodes": [
     { "Id": "10000000-…-0001", "Title": "Utilisateur", "Shape": "Ellipse",
       "X": 1920, "Y": 2153, "Width": 220, "Height": 128,
       "FillColor": "Sage200", "TextColor": "Graphite500", "BorderColor": "Sage500",
       "BorderStyle": "Solid", "BorderThickness": 2, "Filling": "Watercolor",
-      "LayerOrder": 29, "GroupId": null, "ImageData": null }
+      "LayerOrder": 29, "GroupId": null, "ImageData": null },
+    { "Id": "…", "Title": "Contraintes", "Body": "Délai < 200 ms.\nIdempotence.", "Shape": "Note",
+      "X": 400, "Y": 60, "Width": 220, "Height": 84, "TextAlignment": "Left", "ShowBodySeparator": true, "…": "…" }
   ],
   "Edges": [
     { "Id": "…", "SourceId": "…", "TargetId": "…", "Label": "HTTPS",
@@ -43,9 +47,10 @@ IFileStorage.ReadAllText
 
 La validation est **stricte** : un fichier qui viole une règle est refusé en entier, rien n’est chargé à moitié.
 
-- **Document** : `Version` = `DiagramDocument.CurrentVersion` (1), titre non vide, listes présentes.
+- **Document** : `Version` = `DiagramDocument.CurrentVersion` (2), titre non vide, listes présentes.
 - **Formes** :
   - identifiant non vide et unique ;
+  - titre et texte (`Body`) présents ;
   - énumérations définies ;
   - nombres finis ;
   - `X`, `Y` ≥ 0 ;
@@ -70,7 +75,7 @@ disque.
 Une migration (`IDiagramFormatMigration`) transforme le JSON brut (`JsonObject`) **avant** la désérialisation, puis
 indique si elle a changé quelque chose. Elle s’enregistre avec `TryAddEnumerable`.
 
-Il en existe deux aujourd’hui :
+Il en existe trois aujourd’hui :
 
 - **`TransparentFillingMigration`** : l’ancien remplissage `Transparent` (ou `0`) devient un remplissage `Solid`
   avec la couleur de fond `Transparent`.
@@ -81,6 +86,9 @@ Il en existe deux aujourd’hui :
   - Les réglages manuels du tracé et la position du libellé sont réinitialisés.
   - Les nouveaux identifiants sont déduits de l’ancien lien et de la cible : rouvrir le même fichier redonne les
     mêmes.
+- **`FormatVersion2Migration`** : la version 2 ajoute la forme `Note` (`Body`, `ShowBodySeparator`). Un fichier de
+  version 1 n’en contient pas : seul son numéro de version passe à 2. Il est réécrit en version 2 au prochain
+  enregistrement, et une version antérieure d’ArchiViewer ne peut plus le lire.
 
 **Faire évoluer le format** :
 
@@ -113,7 +121,7 @@ fichier (`DiagramEditor.PrepareTitleForSave`). Si l’écriture échoue, l’anc
 | Exporteur | Projet | Contenu |
 |---|---|---|
 | `JsonDiagramExporter` | Persistence | Même JSON que l’enregistrement |
-| `DotDiagramExporter` | Persistence | `digraph ArchiViewer { … }` : formes → nœuds (`box`, `ellipse`, `diamond`, `plaintext`), liens → arcs (un arc par cible), libellés et sens conservés. Les positions ne sont **pas** exportées : Graphviz recalcule la disposition. |
+| `DotDiagramExporter` | Persistence | `digraph ArchiViewer { … }` : formes → nœuds (`box`, `ellipse`, `diamond`, `plaintext` ; note séparée → `record` `{titre|texte}`, sinon `box` avec le titre puis le texte), liens → arcs (un arc par cible), libellés et sens conservés. Les positions ne sont **pas** exportées : Graphviz recalcule la disposition. |
 | `PngDiagramExporter` | App (WPF) | Image du diagramme entier ; voir [Géométrie et rendu](geometrie-rendu.md) |
 
 Pour ajouter un format sans WPF :

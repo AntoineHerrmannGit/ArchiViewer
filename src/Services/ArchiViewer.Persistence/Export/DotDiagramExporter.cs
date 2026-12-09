@@ -30,6 +30,7 @@ public sealed class DotDiagramExporter : IDiagramExporter
                 DiagramShapeKind.Ellipse => "ellipse",
                 DiagramShapeKind.Diamond => "diamond",
                 DiagramShapeKind.Text => "plaintext",
+                DiagramShapeKind.Note when node.ShowBodySeparator => "record",
                 _ => "box"
             };
             var isTransparentFill = node.FillColor == ColorEnum.Transparent;
@@ -52,7 +53,7 @@ public sealed class DotDiagramExporter : IDiagramExporter
                     nodeStyles.Add(borderStyle);
             }
             builder.Append("  \"").Append(node.Id).Append("\" [label=\"")
-                .Append(Escape(node.Title)).Append("\", shape=").Append(shape)
+                .Append(Label(node)).Append("\", shape=").Append(shape)
                 .Append(", fillcolor=\"").Append(fill).Append("\", color=\"").Append(border)
                 .Append("\", fontcolor=\"").Append(fontColor)
                 .Append("\", penwidth=").Append(Math.Max(1, node.BorderThickness));
@@ -99,6 +100,28 @@ public sealed class DotDiagramExporter : IDiagramExporter
         LineStyle.Dotted => "dotted",
         _ => null
     };
+
+    /// <summary>
+    /// Texte du nœud. Une note séparée devient un enregistrement DOT « {titre|texte} » (titre au-dessus du texte,
+    /// séparés par un trait) ; sans séparation, le texte suit le titre après une ligne vide.
+    /// </summary>
+    private static string Label(DiagramNode node)
+    {
+        if (!node.IsNote)
+            return Escape(node.Title);
+        if (!node.ShowBodySeparator)
+            return Escape(node.Body.Length == 0 ? node.Title : node.Title + "\n\n" + node.Body);
+        return "{" + EscapeRecord(node.Title) + "|" + EscapeRecord(node.Body) + "}";
+    }
+
+    /// <summary>Champ d’enregistrement DOT : les caractères de structure { } | &lt; &gt; sont protégés.</summary>
+    private static string EscapeRecord(string value)
+    {
+        var escaped = Escape(value);
+        foreach (var special in new[] { "{", "}", "|", "<", ">" })
+            escaped = escaped.Replace(special, "\\" + special, StringComparison.Ordinal);
+        return escaped;
+    }
 
     private static string Escape(string value) =>
         value.Replace("\\", "\\\\", StringComparison.Ordinal)

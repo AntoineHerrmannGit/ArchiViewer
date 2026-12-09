@@ -48,7 +48,7 @@ public sealed class DiagramValidator : IDiagramValidator
     }
 
     private static bool IsValidNode(DiagramNode node) =>
-        node.Title is not null &&
+        node.Title is not null && node.Body is not null &&
         Enum.IsDefined(node.Shape) && Enum.IsDefined(node.FillColor) &&
         IsValidTextColor(node.TextColor) &&
         Enum.IsDefined(node.BorderColor) && Enum.IsDefined(node.BorderStyle) &&

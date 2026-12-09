@@ -108,6 +108,7 @@ public sealed class DiagramEditor
     public DiagramNode AddNode(DiagramShapeKind shape, Point2D center, Size2D canvasSize)
     {
         var isText = shape == DiagramShapeKind.Text;
+        var isNote = shape == DiagramShapeKind.Note;
         var offset = Document.Nodes.Count % 6 * 35;
         var node = new DiagramNode
         {
@@ -118,8 +119,11 @@ public sealed class DiagramEditor
                 DiagramShapeKind.Ellipse => "Étape",
                 DiagramShapeKind.Diamond => "Décision",
                 DiagramShapeKind.Text => "Texte",
+                DiagramShapeKind.Note => "Note",
                 _ => "Nouvelle forme"
             },
+            Body = isNote ? "Texte de la note" : string.Empty,
+            Width = isNote ? NoteLayout.DefaultWidth : new DiagramNode().Width,
             Height = isText ? TextNodeSizing.InitialHeight : DiagramNode.DefaultHeight,
             BorderStyle = isText ? LineStyle.Transparent : LineStyle.Solid,
             BorderColor = isText ? ColorEnum.Transparent : ColorEnum.Blue
@@ -174,15 +178,49 @@ public sealed class DiagramEditor
         Flush();
     }
 
-    /// <summary>Change la forme ; un texte qui devient une autre forme retrouve la hauteur 100.</summary>
+    /// <summary>
+    /// Change la forme. Un texte ou une note suit son contenu ; une forme qui cesse d’en être un retrouve la
+    /// hauteur 100. La zone de texte d’une note est conservée, et réapparaît si la forme redevient une note.
+    /// </summary>
     public void SetShape(IEnumerable<Guid> nodeIds, DiagramShapeKind shape) =>
         UpdateNodes(nodeIds, node =>
         {
-            var wasText = node.IsText;
+            var followedContent = node.IsText || node.IsNote;
             node.Shape = shape;
-            if (wasText && shape != DiagramShapeKind.Text)
+            if (followedContent && !node.IsText && !node.IsNote)
                 node.Height = DiagramNode.DefaultHeight;
         });
+
+    /// <summary>Modifie la zone de texte d’une note. La saisie au clavier (<paramref name="coalesceTextInput"/>) est fusionnée dans l’historique.</summary>
+    public void SetNodeBody(Guid nodeId, string body, bool coalesceTextInput = false)
+    {
+        if (!_index.TryGetNode(nodeId, out var node))
+            return;
+
+        ApplyBody(node, body);
+        Record(coalesceTextInput);
+    }
+
+    /// <summary>Aperçu d’une édition de la zone de texte sur place (validée par <see cref="Commit"/>).</summary>
+    public void PreviewNodeBody(Guid nodeId, string body)
+    {
+        if (!_index.TryGetNode(nodeId, out var node))
+            return;
+
+        ApplyBody(node, body);
+        Flush();
+    }
+
+    /// <summary>Affiche ou masque le trait qui sépare le titre de la zone de texte des notes.</summary>
+    public void SetBodySeparator(IEnumerable<Guid> nodeIds, bool visible) =>
+        UpdateNodes(nodeIds, node => node.ShowBodySeparator = visible);
+
+    /// <summary>
+    /// Ordonnée, relative au haut de la forme, où commence la zone de texte d’une note (null pour une autre forme).
+    /// Sert à savoir si un double-clic vise le titre ou le texte.
+    /// </summary>
+    public double? GetNoteBodyTop(Guid nodeId) =>
+        _index.TryGetNode(nodeId, out var node) && node.IsNote ? TextNodeSizing.GetNoteBodyTop(node, _textMeasurer) : null;
 
     public void SetTextAlignment(IEnumerable<Guid> nodeIds, DiagramTextAlignment alignment) =>
         UpdateNodes(nodeIds, node => node.TextAlignment = alignment);
@@ -327,7 +365,7 @@ public sealed class DiagramEditor
         return Record();
     }
 
-    /// <summary>Remesure les formes « Texte » (police du diagramme changée), sans entrée d’historique.</summary>
+    /// <summary>Remesure les formes « Texte » et les notes (police du diagramme changée), sans entrée d’historique.</summary>
     public void RemeasureTextNodes()
     {
         foreach (var node in Document.Nodes)
@@ -531,6 +569,13 @@ public sealed class DiagramEditor
     private void ApplyTitle(DiagramNode node, string title)
     {
         node.Title = title ?? string.Empty;
+        TextNodeSizing.UpdateHeight(node, _textMeasurer);
+        TouchNode(node.Id);
+    }
+
+    private void ApplyBody(DiagramNode node, string body)
+    {
+        node.Body = body ?? string.Empty;
         TextNodeSizing.UpdateHeight(node, _textMeasurer);
         TouchNode(node.Id);
     }

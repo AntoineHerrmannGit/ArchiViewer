@@ -121,7 +121,7 @@ public sealed class JsonDiagramSerializerTests
     [InlineData("{")]
     [InlineData("[1, 2]")]
     [InlineData("null")]
-    [InlineData("{ \"Version\": 2, \"Title\": \"T\", \"Nodes\": [], \"Edges\": [] }")]
+    [InlineData("{ \"Version\": 3, \"Title\": \"T\", \"Nodes\": [], \"Edges\": [] }")]
     [InlineData("{ \"Version\": 1, \"Title\": \"T\", \"Nodes\": [ { \"Shape\": \"Hexagon\" } ], \"Edges\": [] }")]
     public void Deserialize_RefuseUnContenuInvalide(string json) =>
         Assert.Throws<InvalidDataException>(() => Serializer.Deserialize(json));

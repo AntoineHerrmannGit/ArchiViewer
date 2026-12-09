@@ -4,7 +4,7 @@
 
 Un diagramme est un `DiagramDocument` :
 
-- `Version` (aujourd’hui 1) ;
+- `Version` (aujourd’hui 2) ;
 - `Title` ;
 - `Nodes`, la liste des formes ;
 - `Edges`, la liste des liens.
@@ -16,7 +16,8 @@ Ce sont de simples classes mutables, clonables (`Clone()`) et sérialisées tell
 | Catégorie | Propriétés |
 |---|---|
 | Identité et position | `Id`, `Title`, `X`, `Y`, `Width`, `Height` (coin supérieur gauche, en pixels du canevas) |
-| Type | `Shape` : `Rectangle`, `Ellipse`, `Diamond`, `Text` |
+| Type | `Shape` : `Rectangle`, `Ellipse`, `Diamond`, `Text`, `Note` |
+| Note | `Body` (zone de texte, conservée si la forme change), `ShowBodySeparator` (trait entre le titre et le texte) |
 | Style | `FillColor`, `Filling`, `TextColor` (null = couleur du thème), `BorderColor`, `BorderStyle`, `BorderThickness`, `TextAlignment` |
 | Organisation | `LayerOrder` (plan), `GroupId` (null = hors groupe), `ImageData` (image personnalisée, octets) |
 
@@ -63,7 +64,13 @@ ViewModel met à jour uniquement les NodeViewModel / EdgeViewModel concernés
   une forme. Il est reconstruit après chaque modification de structure.
 - **Plans.** `LayerOrdering` place formes et liens dans un même ordre de plans, renuméroté de 0 à n−1.
 - **Mesure du texte.** `TextNodeSizing`, via `INodeTextMeasurer` (implémenté en WPF dans App), calcule la hauteur
-  des formes « Texte » à leur largeur.
+  des formes « Texte » et des notes à leur largeur.
+  - Note : marge, titre (`MeasureHeight`, 14 px semi-gras), espace de séparation (le trait est en son milieu, sa
+    place est gardée même masqué), texte (`MeasureBodyHeight`, 12 px), marge.
+  - Les constantes sont dans `NoteLayout`, partagée par le calcul et par le dessin (`NodeElement`).
+  - `GetNoteBodyTop` donne le haut de la zone de texte : un double-clic plus bas modifie le texte (`BeginBodyEdit`),
+    sinon le titre.
+  - `SetNodeBody` / `PreviewNodeBody` (fusion des frappes comme pour le titre), `SetBodySeparator`.
 
 ## Historique (`DiagramHistory`)
 

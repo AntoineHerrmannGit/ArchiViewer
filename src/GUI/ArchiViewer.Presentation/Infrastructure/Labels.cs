@@ -11,7 +11,8 @@ public static class Labels
         new(DiagramShapeKind.Rectangle, "Rectangle"),
         new(DiagramShapeKind.Ellipse, "Ellipse"),
         new(DiagramShapeKind.Diamond, "Losange"),
-        new(DiagramShapeKind.Text, "Texte")
+        new(DiagramShapeKind.Text, "Texte"),
+        new(DiagramShapeKind.Note, "Note")
     ];
 
     public static IReadOnlyList<Option<DiagramTextAlignment>> TextAlignments { get; } =
@@ -67,6 +68,12 @@ public static class Labels
     ];
 
     public static IReadOnlyList<int> BorderThicknesses { get; } = [1, 2, 3, 4, 6, 8];
+
+    public static IReadOnlyList<Option<bool>> YesNo { get; } =
+    [
+        new(true, "Oui"),
+        new(false, "Non")
+    ];
 
     public static string Of<T>(IReadOnlyList<Option<T>> options, T value) =>
         options.FirstOrDefault(option => EqualityComparer<T>.Default.Equals(option.Value, value))?.Label ?? value?.ToString() ?? string.Empty;
