@@ -1,4 +1,5 @@
 using ArchiViewer.Analysis;
+using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Presentation.Documents;
 using ArchiViewer.Presentation.Start;
 using ArchiViewer.Settings;
@@ -149,6 +150,43 @@ public sealed partial class MainWindowViewModel
         return document;
     }
 
+    /// <summary>Affiche l’état mémorisé d’une analyse dans l’onglet actif s’il est vierge, sinon dans un nouvel onglet.</summary>
+    private DocumentViewModel ShowSnapshot(ICodeAnalyzer analyzer, RecentItem item, Guid snapshotId, DiagramDocument snapshot)
+    {
+        Diagram.FinishTitleEdit(commit: true);
+        var document = TargetDocument();
+        document.Diagram.ShowDocument(snapshot);
+        document.ShowsStartPage = false;
+        document.Analysis = new AnalysisOrigin(analyzer.Id, item.Path, item.Options, snapshotId);
+        ActiveDocument = document;
+        return document;
+    }
+
+    /// <summary>
+    /// Démarrage : rouvre l’onglet d’une analyse dans son état à la fermeture, sans relancer l’analyse. Si cet état
+    /// ou le langage a disparu, l’onglet n’est pas rouvert et la barre d’état le signale.
+    /// </summary>
+    private DocumentViewModel? RestoreAnalysisTab(RecentItem tab)
+    {
+        var name = Path.GetFileName(tab.Path.TrimEnd('\\', '/'));
+        if (_analyzers.Find(tab.AnalyzerId) is not { } analyzer)
+        {
+            Status.Message = $"Analyse non rouverte : {name} (langage indisponible)";
+            return null;
+        }
+        if (FindAnalysisDocument(analyzer.Id, tab.Path) is { } open)
+            return open;
+        if (tab.SnapshotId is not { } id || _snapshots.Load(id) is not { } snapshot)
+        {
+            Status.Message = $"Analyse non rouverte : {name} (état introuvable)";
+            return null;
+        }
+
+        var document = ShowSnapshot(analyzer, tab, id, snapshot);
+        Status.Message = $"Analyse rouverte : {name}";
+        return document;
+    }
+
     private DocumentViewModel? FindAnalysisDocument(string analyzerId, string sourcePath) =>
         Documents.FirstOrDefault(document =>
             document.Analysis is { } origin && origin.AnalyzerId == analyzerId && SamePath(origin.SourcePath, sourcePath));
@@ -175,13 +213,9 @@ public sealed partial class MainWindowViewModel
 
         if (item.SnapshotId is { } id && _snapshots.Load(id) is { } snapshot)
         {
-            Diagram.FinishTitleEdit(commit: true);
-            var document = TargetDocument();
-            document.Diagram.ShowDocument(snapshot);
-            document.ShowsStartPage = false;
-            document.Analysis = new AnalysisOrigin(analyzer.Id, item.Path, item.Options, id);
-            ActiveDocument = document;
+            ShowSnapshot(analyzer, item, id, snapshot);
             RememberRecent(item);
+            RememberDocuments();
             Status.Message = $"Analyse reprise : {name} (état à la dernière fermeture)";
             return;
         }

@@ -79,8 +79,20 @@ public sealed class JsonUserSettingsStoreTests
         var settings = new UserSettings
         {
             TabPlacement = DocumentTabPlacement.Left,
-            OpenDocumentPaths = [@"C:.json", @"C:.json"],
-            LastDocumentPath = @"C:.json"
+            OpenTabs =
+            [
+                RecentItem.ForDiagram(@"C:\a.json"),
+                new RecentItem
+                {
+                    Kind = RecentItemKind.Analysis,
+                    Path = @"C:\src\Solution.slnx",
+                    AnalyzerId = "dotnet",
+                    Options = new Dictionary<string, string> { ["tests"] = "True" },
+                    SnapshotId = Guid.Parse("0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0")
+                }
+            ],
+            ActiveTabIndex = 1,
+            LastDocumentPath = @"C:\a.json"
         };
 
         Store(path).Save(settings);
@@ -92,8 +104,10 @@ public sealed class JsonUserSettingsStoreTests
     [Theory]
     [InlineData("{ \"TabPlacement\": \"left\" }")]
     [InlineData("{ \"TabPlacement\": 1 }")]
-    [InlineData("{ \"OpenDocumentPaths\": null }")]
-    [InlineData("{ \"OpenDocumentPaths\": [\" \"] }")]
+    [InlineData("{ \"OpenTabs\": null }")]
+    [InlineData("{ \"OpenTabs\": [null] }")]
+    [InlineData("{ \"OpenTabs\": [{ \"Kind\": \"Diagram\", \"Path\": \" \" }] }")]
+    [InlineData("{ \"OpenTabs\": [{ \"Kind\": \"Analysis\", \"Path\": \"a.slnx\", \"AnalyzerId\": \"dotnet\" }] }")]
     public void Load_OngletsInvalides_SontRefuses(string json)
     {
         using var directory = new TemporaryDirectory();

@@ -115,6 +115,7 @@ public sealed partial class MainWindowViewModel
         document.Analysis = origin;
         TrySaveSnapshot(origin, document);
         RememberRecent(ToRecent(origin));
+        RememberDocuments();
 
         var message = $"Analyse terminée : {result.Summary}";
         if (request.Optimize && result.Document.Nodes.Count >= 2 && document.Toolbox.OptimizeCommand.CanExecute(null))

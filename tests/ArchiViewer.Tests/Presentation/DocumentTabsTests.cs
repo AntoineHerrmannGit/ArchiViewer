@@ -242,7 +242,8 @@ public sealed class DocumentTabsTests : IDisposable
         _fixture.Shell.Shutdown();
 
         var saved = _fixture.SettingsStore.Load();
-        Assert.Equal([first, second], saved.OpenDocumentPaths);
+        Assert.Equal([first, second], saved.OpenTabs.Select(tab => tab.Path));
+        Assert.Equal(0, saved.ActiveTabIndex);
         Assert.Equal(first, saved.LastDocumentPath);
 
         using var restarted = new PresentationFixture();
@@ -265,7 +266,7 @@ public sealed class DocumentTabsTests : IDisposable
         _fixture.Shell.CloseCommand.Execute(null);
 
         var saved = _fixture.SettingsStore.Load();
-        Assert.Equal([first], saved.OpenDocumentPaths);
+        Assert.Equal([first], saved.OpenTabs.Select(tab => tab.Path));
         Assert.Equal(first, saved.LastDocumentPath);
     }
 
@@ -274,14 +275,18 @@ public sealed class DocumentTabsTests : IDisposable
     {
         var present = CopyOfDemo("Present.json");
         var missing = _fixture.Directory.File("Absent.json");
-        _fixture.SettingsStore.Save(new UserSettings { OpenDocumentPaths = [missing, present], LastDocumentPath = missing });
+        _fixture.SettingsStore.Save(new UserSettings
+        {
+            OpenTabs = [RecentItem.ForDiagram(missing), RecentItem.ForDiagram(present)],
+            ActiveTabIndex = 0
+        });
 
         _fixture.Shell.Initialize();
 
         Assert.Single(_fixture.Dialogs.Errors);
         var document = Assert.Single(_fixture.Shell.Documents);
         Assert.Equal(present, document.FilePath);
-        Assert.Equal([present], _fixture.SettingsStore.Load().OpenDocumentPaths);
+        Assert.Equal([present], _fixture.SettingsStore.Load().OpenTabs.Select(tab => tab.Path));
     }
 
     [Fact]
