@@ -20,9 +20,14 @@
                 <Button Style="{StaticResource ToolButton}" Content="T   Texte" Command="{Binding Diagram.AddTextCommand}"/>
                 <Button Style="{StaticResource ToolButton}" Content="▤   Note" Command="{Binding Diagram.AddNoteCommand}"
                         ToolTip="Un titre et une zone de texte, séparés par un trait"/>
-                <TextBlock Text="BIBLIOTHÈQUES" Style="{StaticResource SidebarHeader}"
-                           Visibility="{Binding Libraries.HasLibraries, Converter={StaticResource Visibility}}"/>
-                <StackPanel DataContext="{Binding Libraries}" Visibility="{Binding HasLibraries, Converter={StaticResource Visibility}}">
+                <Expander DataContext="{Binding Libraries}" IsExpanded="{Binding IsOpen}" Margin="0,18,0,0"
+                          Foreground="{DynamicResource ThemeSidebarTextBrush}"
+                          AutomationProperties.Name="Bibliothèques de formes"
+                          Visibility="{Binding HasLibraries, Converter={StaticResource Visibility}}">
+                    <Expander.Header>
+                        <TextBlock Text="Bibliothèques de formes" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    </Expander.Header>
+                    <StackPanel Margin="0,9,0,0">
                     <TextBox x:Name="LibrarySearch" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="7,5"
                              ToolTip="Rechercher une forme dans les bibliothèques" Margin="0,0,0,6"
                              BorderBrush="{DynamicResource ThemeControlBorderBrush}"/>
@@ -31,7 +36,7 @@
                     <controls:AccessibleItemsControl ItemsSource="{Binding Groups}" Focusable="False">
                         <controls:AccessibleItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Expander IsExpanded="True" Margin="0,0,0,4" Foreground="{DynamicResource ThemeSidebarTextBrush}">
+                                <Expander IsExpanded="{Binding IsExpanded}" Margin="0,0,0,4" Foreground="{DynamicResource ThemeSidebarTextBrush}">
                                     <Expander.Header>
                                         <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"/>
                                     </Expander.Header>
@@ -64,7 +69,8 @@
                             </DataTemplate>
                         </controls:AccessibleItemsControl.ItemTemplate>
                     </controls:AccessibleItemsControl>
-                </StackPanel>
+                    </StackPanel>
+                </Expander>
                 <TextBlock Text="LIENS" Style="{StaticResource SidebarHeader}"/>
                 <Button Content="↗   Relier deux formes" Command="{Binding Diagram.StartConnectionCommand}">
                     <Button.Style>

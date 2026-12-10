@@ -76,7 +76,7 @@ Fichiers principaux de **Presentation** :
 | `CodeAnalysis/*` | `AnalysisDialogViewModel` (`TryAccept`, messages exacts), options rendues génériquement |
 | `Documents/DocumentViewModel.cs`, `DocumentFactory.cs` | un document par onglet : Diagram, Properties, Toolbox ; `ShowsStartPage`, `Analysis` (origine), `IsPristine` |
 | `Diagram/DiagramViewModel*.cs` | canevas, sélection, gestes, menus contextuels ; `.Background.cs` : `RunExclusiveAsync` (avec ou sans avancement `BusyProgress`), `IsBusy` / `IsEditable`, `BusyFraction` / `BusyDetail`, annulation, `Release()` |
-| `Toolbox/ShapeLibraryViewModel.cs` | section « Bibliothèques » : groupes, recherche ; `ShapeTemplateItemViewModel.AddTo` (image par `IShapeImageRenderer`, `WpfShapeImageRenderer` dans l’App) ; dépôt : `DiagramSurface.DragDrop.cs` |
+| `Toolbox/ShapeLibraryViewModel.cs` | menu « Bibliothèques de formes » (`IsOpen`, replié par défaut) : groupes (`IsExpanded`, dépliés par une recherche), recherche ; `ShapeTemplateItemViewModel.AddTo` crée une icône ; dépôt : `DiagramSurface.DragDrop.cs` |
 | `Toolbox/LayoutCommand.cs` | optimisation asynchrone (moteur conseillé, ou choisi via `ChooseCommand` → `EngineChoiceRequested`), bilan (`Describe`) |
 | `Properties/*` | panneaux forme / lien / groupe / plans / nature du diagramme (`DiagramPropertiesViewModel`) |
 | `Infrastructure/*` | interfaces des services d’interface (`IDialogService`…), `StatusBarViewModel`, `Labels` |

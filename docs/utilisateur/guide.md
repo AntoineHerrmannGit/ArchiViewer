@@ -68,8 +68,9 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 ## Formes et textes
 
 - **Ajouter** : choisissez un rectangle, une ellipse, un losange, un texte ou une note dans la boîte à outils.
-- **Bibliothèques** (boîte à outils, section « Bibliothèques ») :
-  - trois bibliothèques : Infrastructure, Clients, Sécurité et suivi ;
+- **Bibliothèques** (boîte à outils, menu « Bibliothèques de formes », replié au départ) :
+  - trois bibliothèques, repliées elles aussi : Infrastructure, Clients, Sécurité et suivi ;
+  - une recherche déplie les bibliothèques qui ont des modèles trouvés ;
   - la zone de recherche filtre les modèles (casse et accents ignorés, par exemple « donnees ») ;
   - un clic ajoute la forme au centre de la vue ; un glisser-déposer la pose sur le canevas ;
   - la forme créée est une **icône** : le logo vectoriel est la forme elle-même, sans cadre, et son titre est écrit

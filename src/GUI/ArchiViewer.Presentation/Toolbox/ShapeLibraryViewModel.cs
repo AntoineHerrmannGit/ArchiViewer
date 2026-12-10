@@ -4,12 +4,16 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace ArchiViewer.Presentation.Toolbox;
 
-/// <summary>Section « Bibliothèques » de la boîte à outils : modèles de formes regroupés par bibliothèque, avec recherche.</summary>
+/// <summary>
+/// Menu « Bibliothèques de formes » de la boîte à outils : modèles de formes regroupés par bibliothèque, avec recherche.
+/// Le menu et chaque bibliothèque sont repliés par défaut.
+/// </summary>
 public sealed class ShapeLibraryViewModel : ObservableObject
 {
     private readonly IReadOnlyList<ShapeLibraryGroupViewModel> _all;
     private IReadOnlyList<ShapeLibraryGroupViewModel> _groups;
     private string _searchText = string.Empty;
+    private bool _isOpen;
 
     public ShapeLibraryViewModel(IShapeLibraryCatalog catalog, DiagramViewModel diagram)
     {
@@ -31,6 +35,13 @@ public sealed class ShapeLibraryViewModel : ObservableObject
             if (SetProperty(ref _groups, value))
                 OnPropertyChanged(nameof(HasNoMatch));
         }
+    }
+
+    /// <summary>Menu déplié (replié par défaut).</summary>
+    public bool IsOpen
+    {
+        get => _isOpen;
+        set => SetProperty(ref _isOpen, value);
     }
 
     /// <summary>Vrai s’il existe des bibliothèques.</summary>
@@ -55,7 +66,8 @@ public sealed class ShapeLibraryViewModel : ObservableObject
             return _all;
 
         return _all
-            .Select(group => group with { Items = group.Items.Where(item => item.Template.Matches(search, item.LibraryName)).ToArray() })
+            .Select(group => new ShapeLibraryGroupViewModel(
+                group.Name, group.Items.Where(item => item.Template.Matches(search, item.LibraryName)).ToArray(), isExpanded: true))
             .Where(group => group.Items.Count > 0)
             .ToArray();
     }

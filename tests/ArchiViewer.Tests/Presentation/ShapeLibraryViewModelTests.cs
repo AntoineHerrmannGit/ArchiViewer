@@ -24,6 +24,20 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
     }
 
     [Fact]
+    public void MenuEtBibliotheques_RepliesParDefaut_DepliesParLaRecherche()
+    {
+        Assert.False(Libraries.IsOpen);
+        Assert.All(Libraries.Groups, group => Assert.False(group.IsExpanded));
+
+        Libraries.Groups[1].IsExpanded = true;
+        Libraries.SearchText = "e";
+        Assert.All(Libraries.Groups, group => Assert.True(group.IsExpanded));
+
+        Libraries.SearchText = "";
+        Assert.Equal([false, true, false], Libraries.Groups.Select(group => group.IsExpanded));
+    }
+
+    [Fact]
     public void Recherche_FiltreLesModelesEtLesBibliotheques()
     {
         Libraries.SearchText = "donnees";
