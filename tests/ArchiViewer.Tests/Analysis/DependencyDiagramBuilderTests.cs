@@ -1,5 +1,6 @@
 using ArchiViewer.Analysis.DotNet.Diagram;
 using ArchiViewer.Analysis.DotNet.Model;
+using ArchiViewer.Analysis.Text;
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Domain.Styling;
 using ArchiViewer.Persistence.Validation;
@@ -10,7 +11,7 @@ namespace ArchiViewer.Tests.Analysis;
 public sealed class DependencyDiagramBuilderTests
 {
     private const string Root = @"C:\Depot";
-    private static readonly DependencyDiagramBuilder Builder = new();
+    private static readonly DependencyDiagramBuilder Builder = new(EstimatedAnalysisTextMeasurer.Instance);
 
     private static string PathOf(string name) => Path.Combine(Root, name, name + ".csproj");
 
@@ -222,5 +223,26 @@ public sealed class DependencyDiagramBuilderTests
         var rows = document.Nodes.GroupBy(node => node.Y).ToList();
         Assert.Equal([2, 2, 1], rows.Select(row => row.Count()));
         DiagramAssert.NoOverlap(document);
+    }
+
+    [Fact]
+    public void Tailles_SuiventLaMesureDuTexte()
+    {
+        // Mesure factice : titre 12 px par caractère et 20 px par ligne, paquets 4 px et 15 px.
+        var builder = new DependencyDiagramBuilder(new FakeAnalysisTextMeasurer());
+        var document = builder.Build(Solution(
+            Project("ProjetAuNomTresLong", ["Domaine"], [Package("A"), Package("B")]),
+            Project("Domaine")));
+
+        // Note : largeur 19 × 12 + 36 = 264 → 270 ; hauteur 10 + 2 × 20 + 13 + 2 × 15 + 10 = 103 → 110.
+        var note = Node(document, "ProjetAuNomTresLong");
+        Assert.Equal((270, 110), (note.Width, note.Height));
+        // Rectangle : largeur minimale 160 ; hauteur 2 × 20 + 36 = 76 → 80.
+        var rectangle = Node(document, "Domaine");
+        Assert.Equal((160, 80), (rectangle.Width, rectangle.Height));
+        // L’estimation par défaut (9 px par caractère de titre) aurait donné une autre largeur.
+        Assert.Equal(210, Node(Builder.Build(Solution(
+            Project("ProjetAuNomTresLong", ["Domaine"], [Package("A"), Package("B")]),
+            Project("Domaine"))), "ProjetAuNomTresLong").Width);
     }
 }

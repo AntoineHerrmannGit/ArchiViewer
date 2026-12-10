@@ -11,9 +11,6 @@ using ArchiViewer.Presentation.Infrastructure;
 namespace ArchiViewer.App.Services;
 
 /// <summary>
-/// Hauteur du titre d’un texte, mesurée comme à l’écran : police du diagramme, 14, semi-gras, retour à la ligne.
-/// </summary>
-/// <summary>
 /// Encombrement exact du libellé d’un lien, tel que <c>EdgeElement</c> l’affiche (police du diagramme, taille,
 /// marges et largeur maximale de <see cref="EdgeLabelStyle"/>).
 /// <para>

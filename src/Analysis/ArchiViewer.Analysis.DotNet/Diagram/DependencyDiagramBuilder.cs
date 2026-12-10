@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using ArchiViewer.Analysis.DotNet.Model;
+using ArchiViewer.Analysis.Text;
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Domain.Styling;
 
@@ -17,8 +18,13 @@ namespace ArchiViewer.Analysis.DotNet.Diagram;
 /// Le résultat est déterministe : les identifiants sont déduits des chemins (relatifs à la solution) et des
 /// noms des dossiers de solution. Analyser deux fois la même solution donne le même document.
 /// </para>
+/// <para>
+/// La taille des formes suit la place occupée par leur texte, mesurée par <see cref="IAnalysisTextMeasurer"/>
+/// (dans l’application : la police du diagramme).
+/// </para>
 /// </summary>
-public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
+/// <param name="text">Mesure du texte des formes.</param>
+public sealed class DependencyDiagramBuilder(IAnalysisTextMeasurer text) : IDependencyDiagramBuilder
 {
     /// <summary>Refus d’une solution dont les projets se référencent en boucle ; {0} : « A → B → A ».</summary>
     public const string CycleMessage = "la solution contient une dépendance circulaire entre projets ({0})";
@@ -28,13 +34,8 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
     public const double LayerGap = 120;
     public const double WrappedRowGap = 50;
 
-    // Estimation prudente de la taille du texte, valable aussi pour les polices larges (Comic Sans MS, Verdana) :
-    // titre en 14 px semi-gras, paquets en 12 px. La hauteur d’une note est recalculée à l’ouverture avec la
-    // police réelle ; l’estimation sert à la disposition initiale.
-    private const double TitleCharacterWidth = 9;
-    private const double BodyCharacterWidth = 7.5;
-    private const double TitleLineHeight = 19;
-    private const double BodyLineHeight = 16;
+    // Titre en 14 px semi-gras, paquets en 12 px (voir AnalysisTextStyle). La hauteur d’une note est aussi
+    // recalculée à l’ouverture avec la police réelle.
     private const double NotePadding = 10;
     private const double NoteSeparatorSpacing = 13;
     private const double TextPadding = 36;
@@ -235,7 +236,7 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
 
     // ----- Formes et liens -----
 
-    private static DiagramNode CreateNode(DependencyItem item, DependencyDiagramOptions options, SolutionFolderPalette palette)
+    private DiagramNode CreateNode(DependencyItem item, DependencyDiagramOptions options, SolutionFolderPalette palette)
     {
         var project = item.Project;
         var title = new List<string> { item.Name };
@@ -256,7 +257,7 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
             { IsTestProject: true } when !options.ColorBySolutionFolder => (ColorEnum.Sage100, ColorEnum.Sage500, LineStyle.Solid),
             _ => (ColorEnum.Blue100, ColorEnum.Blue500, LineStyle.Solid),
         };
-        var (width, height) = EstimateSize(title, body);
+        var (width, height) = MeasureSize(title, body);
 
         return new DiagramNode
         {
@@ -294,24 +295,23 @@ public sealed class DependencyDiagramBuilder : IDependencyDiagramBuilder
     };
 
     /// <summary>
-    /// Taille estimée, retours à la ligne compris, arrondie à la dizaine : le titre seul (rectangle), ou le titre,
-    /// la séparation et la liste des paquets (note).
+    /// Taille mesurée, retours à la ligne compris, arrondie à la dizaine : le titre seul (rectangle), ou le titre,
+    /// la séparation et la liste des paquets (note). La largeur suit la ligne la plus longue, dans les limites
+    /// <see cref="MinimumWidth"/> et <see cref="MaximumWidth"/> ; au-delà, le texte passe à la ligne.
     /// </summary>
-    private static (double Width, double Height) EstimateSize(IReadOnlyList<string> title, IReadOnlyList<string> body)
+    private (double Width, double Height) MeasureSize(IReadOnlyList<string> title, IReadOnlyList<string> body)
     {
         var widest = Math.Max(
-            title.Max(line => line.Length) * TitleCharacterWidth,
-            body.Select(line => line.Length * BodyCharacterWidth).DefaultIfEmpty(0).Max());
+            title.Max(line => text.MeasureWidth(line, AnalysisTextStyle.Title)),
+            body.Select(line => text.MeasureWidth(line, AnalysisTextStyle.Body)).DefaultIfEmpty(0).Max());
         var width = Math.Ceiling(Math.Clamp(widest + TextPadding, MinimumWidth, MaximumWidth) / 10) * 10;
         var textWidth = width - TextPadding;
 
-        static int Lines(IEnumerable<string> lines, double characterWidth, double available) =>
-            lines.Sum(line => Math.Max(1, (int)Math.Ceiling(line.Length * characterWidth / available)));
-
-        var titleHeight = Lines(title, TitleCharacterWidth, textWidth) * TitleLineHeight;
+        var titleHeight = text.MeasureHeight(string.Join('\n', title), AnalysisTextStyle.Title, textWidth);
         var height = body.Count == 0
             ? Math.Max(MinimumHeight, titleHeight + TextPadding)
-            : 2 * NotePadding + titleHeight + NoteSeparatorSpacing + Lines(body, BodyCharacterWidth, textWidth) * BodyLineHeight;
+            : 2 * NotePadding + titleHeight + NoteSeparatorSpacing +
+              text.MeasureHeight(string.Join('\n', body), AnalysisTextStyle.Body, textWidth);
 
         return (width, Math.Ceiling(height / 10) * 10);
     }
