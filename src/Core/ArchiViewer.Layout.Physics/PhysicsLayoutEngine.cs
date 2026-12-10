@@ -45,7 +45,10 @@ public sealed class PhysicsLayoutEngine(
 
     public string DisplayName => "Disposition physique";
 
-    public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default)
+    public LayoutResult Compute(
+        DiagramDocument document,
+        CancellationToken cancellationToken = default,
+        IProgress<LayoutProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         var reference = LayoutModel.Build(document, labels);
@@ -53,15 +56,18 @@ public sealed class PhysicsLayoutEngine(
             return new LayoutResult(new Dictionary<Guid, Point2D>(), new LayoutReport(false, 0, 0, 0, 0));
 
         var initialScore = new LayoutEvaluator(reference, edgeShapes, _options).Evaluate();
+        var initialFaults = SearchProgress.Faults(initialScore);
 
         // Plusieurs départs indépendants, calculés en parallèle ; chacun est noté avec les réglages de référence.
+        // Avancement : les tours de chaque départ, puis son recuit.
         var plans = StartPlans(_options);
+        var tracker = new SearchProgress(progress, plans.Count, plans.Max(plan => plan.Options.Rounds) + 1, initialFaults);
         var outcomes = new (LayoutSnapshot Snapshot, LayoutScore Score)[plans.Count];
         Parallel.For(0, plans.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
         {
             var model = LayoutModel.Build(document, labels);
             GlobalStarts.Apply(model, plans[index].Options, plans[index].Kind);
-            Search(model, plans[index].Options, cancellationToken);
+            Search(model, plans[index].Options, tracker, cancellationToken);
             outcomes[index] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
         });
 
@@ -76,6 +82,7 @@ public sealed class PhysicsLayoutEngine(
         var bestScore = outcomes[best].Score;
         if (!IsWorthApplying(bestScore, initialScore))
         {
+            progress?.Report(new LayoutProgress(1, initialFaults, initialFaults));
             return new LayoutResult(
                 new Dictionary<Guid, Point2D>(),
                 new LayoutReport(false, initialScore.Crossings, initialScore.Crossings, initialScore.Overlaps, initialScore.EdgesThroughShapes,
@@ -83,6 +90,7 @@ public sealed class PhysicsLayoutEngine(
         }
 
         reference.Restore(outcomes[best].Snapshot);
+        progress?.Report(new LayoutProgress(1, initialFaults, SearchProgress.Faults(bestScore)));
         return new LayoutResult(
             ToPositions(reference),
             new LayoutReport(true, initialScore.Crossings, bestScore.Crossings, bestScore.Overlaps, bestScore.EdgesThroughShapes,
@@ -122,8 +130,11 @@ public sealed class PhysicsLayoutEngine(
             .ToArray();
     }
 
-    /// <summary>Recherche complète depuis la disposition de départ ; le modèle finit sur la meilleure disposition trouvée.</summary>
-    private void Search(LayoutModel model, PhysicsLayoutOptions options, CancellationToken cancellationToken)
+    /// <summary>
+    /// Recherche complète depuis la disposition de départ ; le modèle finit sur la meilleure disposition trouvée.
+    /// Chaque tour, puis le recuit, compte pour une étape de <paramref name="tracker"/>.
+    /// </summary>
+    private void Search(LayoutModel model, PhysicsLayoutOptions options, SearchProgress tracker, CancellationToken cancellationToken)
     {
         var evaluator = new LayoutEvaluator(model, edgeShapes, options);
         var simulation = new ForceSimulation(model, options, evaluator.BuildRoutes);
@@ -151,29 +162,40 @@ public sealed class PhysicsLayoutEngine(
 
             if (!score.IsBetterThan(bestScore))
             {
-                // Le tour n’a rien apporté : après le premier tour, on s’arrête.
+                // Le tour n’a rien apporté : après le premier tour, on s’arrête (les tours restants sont comptés).
                 if (round > 0)
+                {
+                    tracker.Advance(options.Rounds - round, bestScore);
                     break;
+                }
+                tracker.Advance(1, bestScore);
                 continue;
             }
             bestScore = score;
             best = model.Snapshot();
+            tracker.Advance(1, bestScore);
         }
         model.Restore(best);
+        tracker.Advance(1, Anneal());
 
-        // Recuit depuis la meilleure disposition, s’il reste des fautes ou des croisements à corriger.
-        if (options.AnnealingSteps <= 0 || bestScore is { Overlaps: 0, EdgesThroughShapes: 0, Crossings: 0 })
-            return;
-        var annealed = new AnnealingSearch(model, simulation, evaluator, options).Run(bestScore, cancellationToken);
-        if (!annealed.IsBetterThan(bestScore))
+        // Recuit depuis la meilleure disposition, s’il reste des fautes ou des croisements à corriger ; renvoie la
+        // note de la disposition sur laquelle le modèle finit.
+        LayoutScore Anneal()
         {
+            if (options.AnnealingSteps <= 0 || bestScore is { Overlaps: 0, EdgesThroughShapes: 0, Crossings: 0 })
+                return bestScore;
+            var annealed = new AnnealingSearch(model, simulation, evaluator, options).Run(bestScore, cancellationToken);
+            if (!annealed.IsBetterThan(bestScore))
+            {
+                model.Restore(best);
+                return bestScore;
+            }
+            annealed = Local(annealed);
+            if (annealed.IsBetterThan(bestScore))
+                return annealed;
             model.Restore(best);
-            return;
+            return bestScore;
         }
-        annealed = Local(annealed);
-        if (annealed.IsBetterThan(bestScore))
-            return;
-        model.Restore(best);
     }
 
     /// <summary>

@@ -250,6 +250,22 @@ public sealed class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Optimiser_Avancement_EvolutionDesDefauts()
+    {
+        Assert.Equal(string.Empty,
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.DescribeProgress(new LayoutProgress(0.2)));
+        Assert.Equal("Croisements de liens : 14 → 6",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.DescribeProgress(
+                new LayoutProgress(0.5, new LayoutFaults(0, 0, 14), new LayoutFaults(0, 0, 6))));
+        Assert.Equal("Croisements de liens : 3 → 3 ; chevauchements : 2 → 0 ; liens sous une forme : 0 → 1",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.DescribeProgress(
+                new LayoutProgress(0.5, new LayoutFaults(2, 0, 3))
+                {
+                    Best = new LayoutFaults(0, 1, 3)
+                }));
+    }
+
+    [Fact]
     public async Task Optimiser_MoteurPhysique_AppliqueEnUneEntreeDHistorique()
     {
         using var fixture = new PresentationFixture(services => ArchiViewer.Layout.Physics.PhysicsLayoutServiceCollectionExtensions.AddArchiViewerPhysicsLayout(services));

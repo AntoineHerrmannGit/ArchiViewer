@@ -15,7 +15,10 @@ internal sealed class RoutingLayoutEngine : ILayoutEngine
 
     public bool IsRecommendedFor(DiagramKind kind) => kind == DiagramKind.Dependencies;
 
-    public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default) =>
+    public LayoutResult Compute(
+        DiagramDocument document,
+        CancellationToken cancellationToken = default,
+        IProgress<LayoutProgress>? progress = null) =>
         new(document.Nodes.Select((node, index) => (node.Id, Position: new Point2D(100, 100 + 200 * index)))
                 .ToDictionary(pair => pair.Id, pair => pair.Position),
             null,

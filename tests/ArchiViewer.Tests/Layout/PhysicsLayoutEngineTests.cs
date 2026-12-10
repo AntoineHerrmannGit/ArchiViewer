@@ -191,6 +191,29 @@ public sealed class PhysicsLayoutEngineTests
     }
 
     [Fact]
+    public void Avancement_CroissantJusquaUn_SansChangerLeResultat()
+    {
+        var a = Node(0, 0);
+        var b = Node(500, 0);
+        var c = Node(0, 400);
+        var d = Node(500, 400);
+        var document = Document([a, b, c, d], [Edge(a, d), Edge(b, c)]);
+        var progress = new RecordingProgress<LayoutProgress>();
+
+        var followed = Engine().Compute(document, progress: progress);
+        var alone = Engine().Compute(document);
+
+        Assert.Equal(alone.NodePositions, followed.NodePositions);
+        var fractions = progress.Values.Select(value => value.Fraction).ToList();
+        Assert.True(fractions.Count > 2);
+        Assert.All(fractions.Zip(fractions.Skip(1)), pair => Assert.True(pair.First <= pair.Second));
+        Assert.Equal(1, fractions[^1]);
+        var last = progress.Values[^1];
+        Assert.Equal(followed.Report!.CrossingsBefore, last.Initial!.Crossings);
+        Assert.Equal(followed.Report.CrossingsAfter, last.Best!.Crossings);
+    }
+
+    [Fact]
     public void Optimiser_SupprimeUnCroisementEnEchangeantDeuxFormes()
     {
         // A–D et B–C forment un X ; échanger A et B (ou C et D) le défait.

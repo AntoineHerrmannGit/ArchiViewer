@@ -128,6 +128,27 @@ public sealed class LayeredLayoutEngineTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Avancement_CroissantJusquaUn_SansChangerLeResultat()
+    {
+        var nodes = Enumerable.Range(0, 12).Select(index => Project($"P{index}", x: (11 - index) * 200)).ToList();
+        var edges = Enumerable.Range(1, 11).Select(index => DependsOn(nodes[index], nodes[(index * 7) % index])).ToList();
+        var document = Dependencies(nodes, edges);
+        var progress = new ArchiViewer.Tests.Support.RecordingProgress<LayoutProgress>();
+
+        var followed = Engine.Compute(document, progress: progress);
+        var alone = Engine.Compute(document);
+
+        Assert.Equal(alone.NodePositions, followed.NodePositions);
+        var fractions = progress.Values.Select(value => value.Fraction).ToList();
+        Assert.True(fractions.Count > 2);
+        Assert.All(fractions.Zip(fractions.Skip(1)), pair => Assert.True(pair.First <= pair.Second));
+        Assert.Equal(1, fractions[^1]);
+        var last = progress.Values[^1];
+        Assert.Equal(followed.Report!.CrossingsBefore, last.Initial!.Crossings);
+        Assert.Equal(followed.Report.CrossingsAfter, last.Best!.Crossings);
+    }
+
+    [Fact]
     public void DejaOptimise_RienAAmeliorer()
     {
         var (app, domain) = (Project("App"), Project("Domain"));

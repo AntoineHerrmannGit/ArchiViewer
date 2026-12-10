@@ -34,6 +34,9 @@ public sealed class BackgroundAndShutdownTests : IDisposable
         Assert.True(diagram.IsBusy);
         Assert.False(diagram.IsEditable);
         Assert.Equal(LayoutCommand.BusyTitle, diagram.BusyTitle);
+        // Ce moteur ne publie pas d’avancement : la barre reste indéterminée, sans détail.
+        Assert.True(diagram.IsBusyProgressIndeterminate);
+        Assert.False(diagram.HasBusyDetail);
         Assert.False(fixture.Shell.Toolbox.OptimizeCommand.CanExecute(null));
         Assert.False(fixture.Shell.UndoCommand.CanExecute(null));
         Assert.True(diagram.CancelBackgroundWorkCommand.CanExecute(null));
@@ -53,6 +56,31 @@ public sealed class BackgroundAndShutdownTests : IDisposable
         diagram.Undo();
         Assert.Equal(3, diagram.Editor.Document.Nodes.Count);
         Assert.Contains(diagram.Editor.Document.Nodes, node => node.Y == 100);
+    }
+
+    [Fact]
+    public async Task Optimiser_AvancementEtDefautsAffichesPendantLeCalcul()
+    {
+        using var gate = new GatedLayoutEngine
+        {
+            ProgressToReport = new LayoutProgress(0.4, new LayoutFaults(2, 3, 14), new LayoutFaults(0, 1, 6))
+        };
+        using var fixture = WithGate(gate);
+        fixture.Load([Node(100, 100), Node(400, 100)]);
+        var diagram = fixture.Diagram;
+
+        var optimization = fixture.Shell.Toolbox.OptimizeCommand.ExecuteAsync(null);
+        Assert.True(gate.Started.Wait(TimeSpan.FromSeconds(10)));
+        // L’avancement est relayé vers le fil qui a lancé le calcul : on attend qu’il soit appliqué.
+        Assert.True(SpinWait.SpinUntil(() => !diagram.IsBusyProgressIndeterminate, TimeSpan.FromSeconds(10)));
+
+        Assert.Equal(0.4, diagram.BusyFraction);
+        Assert.True(diagram.HasBusyDetail);
+        Assert.Equal("Croisements de liens : 14 → 6 ; chevauchements : 2 → 0 ; liens sous une forme : 3 → 1", diagram.BusyDetail);
+
+        gate.Release();
+        await optimization;
+        Assert.False(diagram.IsBusy);
     }
 
     [Fact]

@@ -10,6 +10,9 @@ internal sealed class ShiftLayoutEngine : ILayoutEngine
     public string Id => "test";
     public string DisplayName => "Test";
 
-    public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default) =>
+    public LayoutResult Compute(
+        DiagramDocument document,
+        CancellationToken cancellationToken = default,
+        IProgress<LayoutProgress>? progress = null) =>
         new(document.Nodes.ToDictionary(node => node.Id, node => new Point2D(node.X, 500)));
 }

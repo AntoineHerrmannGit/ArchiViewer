@@ -183,6 +183,14 @@
                                 </Grid>
                                 <TextBlock Text="{Binding Diagram.BusyTitle}" Margin="0,14,0,4" HorizontalAlignment="Center"
                                            FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource ThemePrimaryTextBrush}"/>
+                                <!-- Avancement : barre (indéterminée si le travail ne la publie pas) et évolution des défauts. -->
+                                <ProgressBar Width="300" Height="6" Margin="0,6,0,6" Minimum="0" Maximum="1" BorderThickness="0"
+                                             Value="{Binding Diagram.BusyFraction, Mode=OneWay}"
+                                             IsIndeterminate="{Binding Diagram.IsBusyProgressIndeterminate, Mode=OneWay}"
+                                             Foreground="{DynamicResource Accent}" Background="{DynamicResource ThemeItemHoverBrush}"/>
+                                <TextBlock Text="{Binding Diagram.BusyDetail}" HorizontalAlignment="Center" Margin="0,0,0,6"
+                                           FontSize="12" Foreground="{DynamicResource ThemePrimaryTextBrush}"
+                                           Visibility="{Binding Diagram.HasBusyDetail, Converter={StaticResource Visibility}}"/>
                                 <TextBlock Text="Vous pouvez continuer à travailler dans les autres onglets." HorizontalAlignment="Center"
                                            FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
                                 <Button Content="Annuler" Command="{Binding Diagram.CancelBackgroundWorkCommand}"

@@ -9,6 +9,9 @@ internal sealed class FakeLayoutEngine(string id) : ILayoutEngine
 {
     public string Id => id;
     public string DisplayName => id;
-    public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default) =>
+    public LayoutResult Compute(
+        DiagramDocument document,
+        CancellationToken cancellationToken = default,
+        IProgress<LayoutProgress>? progress = null) =>
         new(document.Nodes.ToDictionary(node => node.Id, _ => new Point2D(0, 0)));
 }
