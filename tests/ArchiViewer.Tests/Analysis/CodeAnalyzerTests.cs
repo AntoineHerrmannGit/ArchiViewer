@@ -120,7 +120,7 @@ public sealed class CodeAnalyzerTests
         new DiagramValidator().Validate(result.Document);
         DiagramAssert.NoOverlap(result.Document);
         Assert.Equal("ArchiViewer", result.Document.Title);
-        Assert.Equal("16 projets, 3 paquets", result.Summary);
+        Assert.Equal("17 projets, 3 paquets", result.Summary);
         Assert.Empty(result.Warnings);
         Assert.DoesNotContain(result.Document.Nodes, node => node.Title.StartsWith("Microsoft.", StringComparison.Ordinal));
         Assert.True(Y(result.Document, "ArchiViewer.App") < Y(result.Document, "ArchiViewer.Presentation"));
@@ -128,9 +128,9 @@ public sealed class CodeAnalyzerTests
     }
 
     [Theory]
-    [InlineData("tous", "true", "16 projets, 6 paquets")]
-    [InlineData("aucun", "true", "16 projets, 0 paquet")]
-    [InlineData("aucun", "false", "15 projets, 0 paquet")]
+    [InlineData("tous", "true", "17 projets, 6 paquets")]
+    [InlineData("aucun", "true", "17 projets, 0 paquet")]
+    [InlineData("aucun", "false", "16 projets, 0 paquet")]
     public void DotNet_OptionsAppliquees(string packages, string tests, string summary)
     {
         var options = new AnalysisOptionValues(new Dictionary<string, string> { ["paquets"] = packages, ["tests"] = tests });

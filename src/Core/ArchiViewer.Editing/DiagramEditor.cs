@@ -135,7 +135,31 @@ public sealed class DiagramEditor
         TextNodeSizing.UpdateHeight(node, _textMeasurer);
         node.X = Clamp(center.X - node.Width / 2 + offset, canvasSize.Width - node.Width);
         node.Y = Clamp(center.Y - node.Height / 2 + offset, canvasSize.Height - node.Height);
+        return Insert(node);
+    }
 
+    /// <summary>
+    /// Ajoute une forme préparée par l’appelant (un modèle de bibliothèque), au premier plan, centrée sur
+    /// <paramref name="center"/> et maintenue dans le canevas. Avec <paramref name="cascade"/>, elle est décalée en
+    /// cascade comme une forme ajoutée par la boîte à outils ; sinon elle est posée exactement (glisser-déposer).
+    /// </summary>
+    public DiagramNode AddNode(DiagramNode node, Point2D center, Size2D canvasSize, bool cascade)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (Document.Nodes.Any(existing => existing.Id == node.Id))
+            throw new ArgumentException("Cette forme appartient déjà au diagramme.", nameof(node));
+
+        var offset = cascade ? Document.Nodes.Count % 6 * 35 : 0;
+        node.LayerOrder = LayerOrdering.GetFrontLayerOrder(Document);
+        node.GroupId = null;
+        TextNodeSizing.UpdateHeight(node, _textMeasurer);
+        node.X = Clamp(center.X - node.Width / 2 + offset, canvasSize.Width - node.Width);
+        node.Y = Clamp(center.Y - node.Height / 2 + offset, canvasSize.Height - node.Height);
+        return Insert(node);
+    }
+
+    private DiagramNode Insert(DiagramNode node)
+    {
         Document.Nodes.Add(node);
         _index.Rebuild(Document);
         _pending.Nodes.Add(node.Id);

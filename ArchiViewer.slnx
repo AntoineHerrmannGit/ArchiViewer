@@ -9,6 +9,7 @@
     <Project Path="src/Core/ArchiViewer.Layout.Layered/ArchiViewer.Layout.Layered.csproj" />
     <Project Path="src/Core/ArchiViewer.Layout.Physics/ArchiViewer.Layout.Physics.csproj" />
     <Project Path="src/Core/ArchiViewer.Layout/ArchiViewer.Layout.csproj" />
+    <Project Path="src/Core/ArchiViewer.ShapeLibrary/ArchiViewer.ShapeLibrary.csproj" />
   </Folder>
   <Folder Name="/Domain/">
     <Project Path="src/Domain/ArchiViewer.Domain/ArchiViewer.Domain.csproj" />
