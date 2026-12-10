@@ -274,6 +274,22 @@ public sealed partial class DiagramViewModel : ObservableObject
         Status.Message = "Forme ajoutée";
     }
 
+    /// <summary>
+    /// Ajoute une forme préparée (modèle de bibliothèque) : au centre de la vue, en cascade, ou exactement à
+    /// <paramref name="position"/> pour un glisser-déposer. Une seule entrée d’historique.
+    /// </summary>
+    public void AddNode(DiagramNode node, Point2D? position = null)
+    {
+        if (!IsEditable)
+            return;
+
+        FinishTitleEdit(commit: true);
+        Editor.AddNode(node, position ?? ViewportCenter, CanvasSize, cascade: position is null);
+        AfterEdit();
+        SelectNode(node.Id);
+        Status.Message = $"Forme ajoutée : {node.Title}";
+    }
+
     public IReadOnlyList<DiagramNode> GetSelectedNodes() =>
         Editor.Document.Nodes.Where(node => Selection.NodeIds.Contains(node.Id)).ToList();
 

@@ -29,6 +29,7 @@ public static class AppServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Singleton<IAnalysisTextMeasurer, WpfAnalysisTextMeasurer>());
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<IImageLoader, WpfImageLoader>();
+        services.AddSingleton<IShapeImageRenderer, WpfShapeImageRenderer>();
         services.AddSingleton<IUiTimerFactory, DispatcherTimerFactory>();
         services.AddSingleton<IThemeService, WpfThemeService>();
         services.AddSingleton<IFontCatalog, WpfFontCatalog>();

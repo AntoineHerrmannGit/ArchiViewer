@@ -24,6 +24,7 @@ public sealed class PresentationFixture : IDisposable
         services.AddSingleton<IDialogService>(Dialogs);
         services.AddSingleton<IUiTimerFactory>(Timers);
         services.AddSingleton<IImageLoader>(Images);
+        services.AddSingleton<IShapeImageRenderer>(ShapeImages);
         services.AddSingleton<IThemeService>(Theme);
         services.AddSingleton<IFontCatalog>(new FakeFontCatalog());
         configure?.Invoke(services);
@@ -34,6 +35,7 @@ public sealed class PresentationFixture : IDisposable
     public FakeDialogService Dialogs { get; } = new();
     public FakeTimerFactory Timers { get; } = new();
     public FakeImageLoader Images { get; } = new();
+    public FakeShapeImageRenderer ShapeImages { get; } = new();
     public FakeThemeService Theme { get; } = new();
 
     public MainWindowViewModel Shell => _services.GetRequiredService<MainWindowViewModel>();
