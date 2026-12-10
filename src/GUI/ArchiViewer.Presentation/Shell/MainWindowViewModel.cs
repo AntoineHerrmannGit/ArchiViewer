@@ -76,6 +76,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         PreviousDocumentCommand = new RelayCommand(() => ActivateRelative(-1));
         UndoCommand = new RelayCommand(() => Diagram.Undo(), () => Diagram.Editor.CanUndo && !Diagram.IsBusy);
         RedoCommand = new RelayCommand(() => Diagram.Redo(), () => Diagram.Editor.CanRedo && !Diagram.IsBusy);
+        SelectAllCommand = new RelayCommand(() => Diagram.SelectAll(), () => !IsStartPageActive && Diagram.CanSelectAll);
         ToggleDarkModeCommand = new RelayCommand(ToggleDarkMode);
         OpenSettingsCommand = new RelayCommand(OpenSettings);
         ShowTipsCommand = new RelayCommand(() => IsTipsOpen = true);
@@ -116,8 +117,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(Toolbox));
             OnPropertyChanged(nameof(CurrentFile));
             OnPropertyChanged(nameof(DocumentTitle));
-            UndoCommand.NotifyCanExecuteChanged();
-            RedoCommand.NotifyCanExecuteChanged();
+            RefreshEditCommands();
             RaiseStartPageChanged();
         }
     }
@@ -136,6 +136,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public RelayCommand PreviousDocumentCommand { get; }
     public RelayCommand UndoCommand { get; }
     public RelayCommand RedoCommand { get; }
+
+    /// <summary>Édition › Tout sélectionner (Ctrl+A) : toutes les formes du diagramme de l’onglet actif.</summary>
+    public RelayCommand SelectAllCommand { get; }
     public RelayCommand ToggleDarkModeCommand { get; }
     public RelayCommand OpenSettingsCommand { get; }
     public RelayCommand ShowTipsCommand { get; }
@@ -213,6 +216,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     // ----- Onglets -----
 
+    /// <summary>Met à jour Annuler, Rétablir et Tout sélectionner (historique, onglet actif ou état occupé changés).</summary>
+    private void RefreshEditCommands()
+    {
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+        SelectAllCommand.NotifyCanExecuteChanged();
+    }
+
     private DocumentViewModel AddDocument(int? index = null)
     {
         var document = _documentFactory.Create();
@@ -221,8 +232,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (!ReferenceEquals(document, ActiveDocument))
                 return;
-            UndoCommand.NotifyCanExecuteChanged();
-            RedoCommand.NotifyCanExecuteChanged();
+            RefreshEditCommands();
         };
         document.PropertyChanged += (_, e) =>
         {
@@ -237,8 +247,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (e.PropertyName != nameof(DiagramViewModel.IsBusy) || !ReferenceEquals(document, ActiveDocument))
                 return;
-            UndoCommand.NotifyCanExecuteChanged();
-            RedoCommand.NotifyCanExecuteChanged();
+            RefreshEditCommands();
         };
         Documents.Insert(index ?? Documents.Count, document);
         return document;

@@ -26,6 +26,7 @@ public sealed partial class MainWindowViewModel
     {
         OnPropertyChanged(nameof(IsStartPageActive));
         SaveCommand.NotifyCanExecuteChanged();
+        SelectAllCommand.NotifyCanExecuteChanged();
         foreach (var item in ExportItems)
             item.Command.NotifyCanExecuteChanged();
     }

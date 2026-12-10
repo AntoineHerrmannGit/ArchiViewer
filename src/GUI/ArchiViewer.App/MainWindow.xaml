@@ -29,6 +29,8 @@
                 <MenuItem Header="_Édition">
                     <MenuItem Header="_Annuler" InputGestureText="Ctrl+Z" Command="{Binding UndoCommand}"/>
                     <MenuItem Header="_Rétablir" InputGestureText="Ctrl+Y" Command="{Binding RedoCommand}"/>
+                    <Separator/>
+                    <MenuItem Header="_Tout sélectionner" InputGestureText="Ctrl+A" Command="{Binding SelectAllCommand}"/>
                 </MenuItem>
                 <MenuItem Header="_Affichage">
                     <MenuItem Header="_Mode sombre" IsChecked="{Binding Appearance.IsDarkMode, Mode=OneWay}"
