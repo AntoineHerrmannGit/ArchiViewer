@@ -6,7 +6,7 @@ canevas. Elle permet de :
 - placer des formes, des textes et des notes (un titre et une zone de texte), puis les relier par des liens ;
 - regrouper des formes ;
 - optimiser automatiquement la disposition ;
-- enregistrer en JSON, ou exporter en DOT ou en PNG.
+- enregistrer en JSON ; exporter en DOT, GraphML, CSV ou PNG ; importer depuis JSON, DOT, GraphML ou CSV.
 
 Plusieurs diagrammes peuvent être ouverts à la fois, chacun dans son onglet.
 
@@ -111,7 +111,11 @@ l’optimisation d’un coup. Si aucune meilleure disposition n’est trouvée, 
   L’écriture est atomique : une coupure ne corrompt pas un fichier existant.
 - **Fichier › Exporter en JSON…** crée une copie JSON.
 - **Fichier › Exporter en DOT…** exporte au format DOT, utilisable avec Graphviz.
+- **Fichier › Exporter en GraphML…** écrit un XML lu par yEd, Gephi ou NetworkX, sans perte.
+- **Fichier › Exporter en CSV…** écrit un tableau (une ligne par élément, séparateur « ; »).
 - **Fichier › Exporter en PNG…** produit une image du diagramme entier.
+- **Fichier › Importer** ouvre un fichier JSON, DOT, GraphML ou CSV dans un nouvel onglet non enregistré ; les formes
+  sans position sont posées en grille, puis rangées par l’optimiseur.
 
 ## Raccourcis
 
@@ -123,6 +127,7 @@ l’optimisation d’un coup. Si aucune meilleure disposition n’est trouvée, 
 | `Ctrl+Tab` / `Ctrl+Maj+Tab` | Onglet suivant / précédent |
 | `Ctrl+Z` | Annuler |
 | `Ctrl+Y` ou `Ctrl+Maj+Z` | Rétablir |
+| `Ctrl+A` | Tout sélectionner |
 | `Suppr` | Supprimer la sélection |
 | `Ctrl` + molette | Zoomer autour du pointeur |
 | `Maj` + molette | Défiler horizontalement |

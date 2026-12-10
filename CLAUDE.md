@@ -7,8 +7,9 @@ de parcourir le code.
 ## En bref
 
 - **Application** : éditeur de diagrammes d’architecture, WPF, .NET 10, Windows. Formes (dont la note : titre et
-  zone de texte), liens (droit, Manhattan,
-  spline ; une source et une cible par lien), groupes, plans, onglets multi-documents, JSON / DOT / PNG.
+  zone de texte ; l’icône : logo vectoriel sans cadre, titre dessous), liens (droit, Manhattan,
+  spline ; une source et une cible par lien), groupes, plans, onglets multi-documents. Enregistrement JSON ; export
+  JSON / DOT / GraphML / CSV / PNG ; import JSON / DOT / GraphML / CSV.
   Nature du diagramme : « Dessin » ou « Dépendances » (sans cycle). Deux optimiseurs en arrière-plan, choisis par un
   menu : physique (dessins) et arbre de dépendances (étages, liens à points de passage). Page d’accueil (tuiles « Dessiner » / « Analyser du code », 10 récents) et analyse de solutions .NET.
 - **Branche de travail** : `refactor/architecture` (branche principale : `main`). Solution : `ArchiViewer.slnx`.
@@ -18,7 +19,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 460 tests, ~12 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 520 tests, ~12 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -48,7 +49,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
-| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes), `DiagramEdge.cs` (décalages de tracé nullables, `Waypoints`, `ClearRouteOffsets`), `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
+| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (décalages de tracé nullables, `Waypoints`, `ClearRouteOffsets`), `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
 | `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
@@ -58,7 +59,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
 | `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `DotNetSolutionAnalyzer.cs` (id `dotnet`) ; voir `docs/technique/analyse-solutions.md` |
 | `Services/ArchiViewer.Storage` | écriture atomique | `AtomicFileStorage.cs` |
-| `Services/ArchiViewer.Persistence` | JSON strict, validation, exports | `Json/JsonDiagramSerializer.cs` (toutes les propriétés exigées, inconnues refusées), `Validation/DiagramValidator.cs`, `Export/` |
+| `Services/ArchiViewer.Persistence` | JSON strict, validation, exports, imports | `Json/JsonDiagramSerializer.cs` (toutes les propriétés exigées, inconnues refusées), `Validation/DiagramValidator.cs`, `Export/` (JSON, DOT, GraphML, CSV), `Import/` (`IDiagramImporter`, `ImportPlacement` : grille ; `Dot/` : lecteur DOT), `Interchange/` (propriétés échangées par réflexion, `ColorMatcher`) ; voir `docs/technique/fichiers-parametres.md` |
 | `Services/ArchiViewer.Settings` | `UserSettings` (record, `Equals` sur le contenu des listes) | `JsonUserSettingsStore.cs`, `DocumentTabPlacement*.cs`, `RecentItem.cs` (récents, 10 au plus ; aussi `OpenTabs`, les onglets à rouvrir) |
 | `GUI/ArchiViewer.Presentation` | ViewModels **sans WPF** | voir ci-dessous |
 | `GUI/ArchiViewer.UI.Controls` | thèmes, pinceaux, convertisseurs | `Themes/ThemeResources.cs`, `Rendering/DiagramBrushes.cs` |
@@ -152,10 +153,15 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Import et export (2026-12-10)** : Fichier › Importer (JSON, DOT, GraphML, CSV) ouvre un onglet non enregistré
+  (`DiagramEditor.MarkUnsaved`, `DocumentViewModel.ImportedFrom`) ; formes sans position en grille puis optimisées.
+  GraphML sans perte ; CSV en un fichier, colonne `type`, sans images. Export DOT : `pos` = centre de la forme.
+- **Forme « Icône » (2026-12-10)** : `DiagramShapeKind.Icon`, propriété `Icon` (**format modifié** : démo et fichiers
+  de l’utilisateur réécrits avec `"Icon": null`), `IconLayout`, « Couleur du logo » = `BorderColor`. Les modèles
+  des bibliothèques créent des icônes (nuances 400). **Ctrl+A** : `DiagramViewModel.SelectAll`.
 - **Bibliothèques de formes (2026-12-10)** : projet `ArchiViewer.ShapeLibrary`, section « Bibliothèques » de la boîte
-  à outils (recherche, clic, glisser-déposer). L’icône est rendue en PNG dans `ImageData` : **format inchangé**
-  (choix de l’utilisateur). `DiagramEditor.AddNode(node, centre, canevas, cascade)` ajoute une forme préparée.
-  `AccessibleItemsControl` expose les tuiles à UI Automation.
+  à outils (recherche, clic, glisser-déposer). `DiagramEditor.AddNode(node, centre, canevas, cascade)` ajoute une
+  forme préparée. `AccessibleItemsControl` expose les tuiles à UI Automation.
 
 - **Dette soldée (2026-12-10)** :
   - solution renommée `ArchiViewer.slnx` ;

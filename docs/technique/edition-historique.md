@@ -82,7 +82,8 @@ ViewModel met à jour uniquement les NodeViewModel / EdgeViewModel concernés
   taper un titre ne crée pas une entrée par caractère. La fusion s’arrête dès qu’une autre opération intervient ou
   que le champ perd le focus.
 - **Indicateur de modification.** `IsDirty` compare l’état courant à l’état enregistré (`MarkSaved`). Annuler
-  jusqu’à l’état enregistré efface donc l’astérisque de l’onglet.
+  jusqu’à l’état enregistré efface donc l’astérisque de l’onglet. Un diagramme importé n’a pas d’état enregistré
+  (`MarkUnsaved`) : il reste « modifié » jusqu’à son premier enregistrement.
 - **Optimisation.** `ApplyNodePositions` (appelée par « Optimiser ») crée une seule entrée : un **Ctrl+Z** annule
   toute l’optimisation.
 

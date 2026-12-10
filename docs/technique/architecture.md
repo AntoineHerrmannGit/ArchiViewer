@@ -39,7 +39,7 @@ langage. Chaque langage est un projet à part, enregistré par l’application.
 | `ArchiViewer.Analysis` | Analysis | Contrat des langages d’analyse (`ICodeAnalyzer`, options, catalogue, mesure du texte `IAnalysisTextMeasurer`) | Domain |
 | `ArchiViewer.Analysis.DotNet` | Analysis | Analyse d’une solution .NET (`.sln`, `.slnx`, projets) et diagramme de ses dépendances ; voir [Analyse des solutions](analyse-solutions.md) | Analysis |
 | `ArchiViewer.Storage` | Services | Écriture atomique de fichiers (`IFileStorage`) | — |
-| `ArchiViewer.Persistence` | Services | JSON (sérialisation stricte, validation), exports JSON et DOT, `IDiagramFileService` | Domain, Storage |
+| `ArchiViewer.Persistence` | Services | JSON (sérialisation stricte, validation), exports JSON, DOT, GraphML et CSV, imports des mêmes formats, `IDiagramFileService` | Domain, Storage |
 | `ArchiViewer.Settings` | Services | Paramètres utilisateur (`UserSettings`, `IUserSettingsStore`) | Storage |
 | `ArchiViewer.Presentation` | GUI | ViewModels MVVM **sans référence à WPF** : coquille, page d’accueil, analyse, onglets, diagramme, propriétés, boîte à outils | Editing, Layout, Persistence, Settings, Analysis, ShapeLibrary |
 | `ArchiViewer.UI.Controls` | GUI | Briques WPF réutilisables : thèmes, convertisseurs, palette, rendu des remplissages | Domain |
@@ -100,12 +100,13 @@ Durées de vie à retenir :
 |---|---|
 | `IEdgeRouter` | `IEdgeRouterCatalog` |
 | `IDiagramExporter` | `IDiagramExporterCatalog` |
+| `IDiagramImporter` | `IDiagramImporterCatalog` : sous-menu Fichier › Importer |
 | `ILayoutEngine` | `ILayoutEngineCatalog` (via `AddLayoutEngine<T>()`) ; `RecommendedFor(kind)` choisit le moteur conseillé (`IsRecommendedFor`) |
 | `ICodeAnalyzer` | `ICodeAnalyzerCatalog` (via `AddCodeAnalyzer<T>()`) |
 | `IStartAction` | tuiles de la page d’accueil (`StartPageViewModel`, triées par `Order`) |
 | `IShapeLibrary` | `IShapeLibraryCatalog` (via `AddShapeLibrary<T>()`) : section « Bibliothèques » de la boîte à outils |
 
-Ajouter un format d’export, un tracé de lien, un moteur de mise en page, un langage d’analyse, une tuile
+Ajouter un format d’export ou d’import, un tracé de lien, un moteur de mise en page, un langage d’analyse, une tuile
 d’accueil ou une bibliothèque de formes revient à écrire une classe et à l’enregistrer. Aucune autre classe n’est modifiée.
 
 ## MVVM
