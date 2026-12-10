@@ -129,7 +129,8 @@ par `with`) :
 | `ApplicationFontFamily` / `DiagramFontFamily` | `Segoe UI` | Polices de l’interface et des diagrammes |
 | `ShowCanvasGrid` | `true` | Grille du canevas |
 | `TabPlacement` | `Top` | Barre d’onglets : `Top`, `Left`, `Right` |
-| `OpenDocumentPaths` | `[]` | Onglets associés à un fichier, rouverts au démarrage |
+| `OpenTabs` | `[]` | Onglets rouverts au démarrage, dans l’ordre : diagrammes et analyses (`RecentItem` ; une analyse exige `SnapshotId`) |
+| `ActiveTabIndex` | `null` | Position de l’onglet actif dans `OpenTabs` |
 | `LastDocumentPath` | `null` | Dernier document actif |
 | `RecentItems` | `[]` | Fichiers récents de la page d’accueil (`RecentItem`) |
 | `LastAnalyzerId` | `null` | Dernier langage d’analyse choisi |

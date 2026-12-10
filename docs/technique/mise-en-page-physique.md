@@ -337,13 +337,27 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 Sur des cas construits (`LongMoveTests`), sans puis avec les longs déplacements : grille 4 × 4 mélangée, 2 et 5
 croisements → 0 ; deux familles dont l’une est à l’envers, 3 → 0.
 
+## Avancement
+
+`Compute` reçoit un `IProgress<LayoutProgress>` facultatif. `Search/SearchProgress` est partagé par les départs
+parallèles :
+
+- chaque départ compte `Rounds + 1` étapes : ses tours, puis le recuit ; un départ qui s’arrête tôt ajoute d’un
+  coup les tours qu’il saute. La fraction ne recule donc jamais et vaut 1 à la fin ;
+- les défauts publiés (`LayoutFaults` : chevauchements, liens sous une forme, croisements) sont ceux du meilleur
+  départ jusqu’ici, comparés dans l’ordre de priorité ; ceux du départ sont publiés avec ;
+- la publication se fait sous un verrou, dans l’ordre ; elle ne fait que lire et ne change pas le résultat (le
+  calcul reste déterministe).
+
+Le voile « occupé » affiche la barre et une ligne comme « Croisements de liens : 11 → 12 ; liens sous une forme :
+9 → 0 » (`LayoutCommand.DescribeProgress`) : on y voit le moteur accepter un croisement de plus pour dégager les
+liens.
+
 ## Limites connues
 
 - **Coût quadratique.** Le calcul est en O(n²) par itération (toutes les paires de formes), et l’évaluation en
   O(liens² + liens × formes). Au-delà de quelques centaines de formes, il faudra une grille spatiale ou un arbre de
   Barnes-Hut.
-- **Pas de progression chiffrée.** Le calcul tourne en arrière-plan et peut être annulé (`CancellationToken`),
-  mais l’animation n’indique pas d’avancement.
 - **Croisements contre liens sous une forme.** Le moteur élimine d’abord les liens qui passent sous une forme et
   peut, pour cela, ajouter des croisements. Exemple dans l’application, où les textes sont mesurés par WPF :
   4 → 6 croisements, mais 35 → 0 liens sous une forme. Le bilan le montre :

@@ -137,8 +137,14 @@ le diagramme, marqué « (introuvable) ». Seul un fichier de solution illisible
     rouge tiretés.
 
   Un projet qui affiche des paquets garde ces couleurs, en forme de note. Le texte est toujours `Graphite500`
-  (lisible sur ces fonds clairs, quel que soit le thème). La taille est estimée d’après le texte, faute de mesure
-  WPF dans ce projet ; la hauteur d’une note est recalculée à l’ouverture avec la police réelle.
+  (lisible sur ces fonds clairs, quel que soit le thème). La taille suit la place occupée par le texte, mesurée par
+  `IAnalysisTextMeasurer` (contrat d’`ArchiViewer.Analysis`, injecté dans `DependencyDiagramBuilder`) :
+  - par défaut, une estimation prudente (`EstimatedAnalysisTextMeasurer`, 9 et 7,5 px par caractère) ;
+  - dans l’application, `WpfAnalysisTextMeasurer` mesure avec la police du diagramme (`FormattedText`, utilisable
+    hors du fil de l’interface, largeurs en cache) ;
+  - le texte dispose de la largeur − 48 dans un rectangle, − 20 dans une note, comme sur le canevas, plus une réserve
+    de 4 px ; la largeur reste entre 160 et 420, au-delà le texte passe à la ligne ;
+  - la hauteur d’une note est aussi recalculée à l’ouverture avec la police réelle.
 - **Groupes** : un par dossier de solution qui contient au moins deux projets affichés.
 - **Déterminisme** : les identifiants des formes, des liens et des groupes sont des empreintes du chemin relatif
   du projet ou du nom du dossier. Analyser deux fois la même solution donne le même

@@ -18,7 +18,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 420 tests, ~12 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 430 tests, ~12 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -51,18 +51,18 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes), `DiagramEdge.cs` (décalages de tracé nullables, `Waypoints`, `ClearRouteOffsets`), `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
 | `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
-| `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
+| `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Routing/ChannelRouter` (pistes entre étages), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
-| `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
-| `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()` |
+| `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
+| `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
 | `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `DotNetSolutionAnalyzer.cs` (id `dotnet`) ; voir `docs/technique/analyse-solutions.md` |
 | `Services/ArchiViewer.Storage` | écriture atomique | `AtomicFileStorage.cs` |
 | `Services/ArchiViewer.Persistence` | JSON strict, validation, exports | `Json/JsonDiagramSerializer.cs` (toutes les propriétés exigées, inconnues refusées), `Validation/DiagramValidator.cs`, `Export/` |
-| `Services/ArchiViewer.Settings` | `UserSettings` (record, `Equals` sur le contenu des listes) | `JsonUserSettingsStore.cs`, `DocumentTabPlacement*.cs`, `RecentItem.cs` (récents, 10 au plus) |
+| `Services/ArchiViewer.Settings` | `UserSettings` (record, `Equals` sur le contenu des listes) | `JsonUserSettingsStore.cs`, `DocumentTabPlacement*.cs`, `RecentItem.cs` (récents, 10 au plus ; aussi `OpenTabs`, les onglets à rouvrir) |
 | `GUI/ArchiViewer.Presentation` | ViewModels **sans WPF** | voir ci-dessous |
 | `GUI/ArchiViewer.UI.Controls` | thèmes, pinceaux, convertisseurs | `Themes/ThemeResources.cs`, `Rendering/DiagramBrushes.cs` |
 | `GUI/ArchiViewer.UI.Views` | vues XAML | `Documents/DocumentHostView.xaml` (onglets, voile « occupé », page d’accueil), `Start/StartPageView`, `CodeAnalysis/AnalysisWindow`, `Diagram/DiagramSurface.xaml(.cs)`, `NodeElement`, `EdgeElement`, `Toolbox/`, `Properties/`, `Settings/` |
-| `GUI/ArchiViewer.App` | composition, fenêtre | `App.xaml.cs` (`AddArchiViewerApplication`), `MainWindow.xaml(.cs)` (raccourcis, `Closing` → `ConfirmShutdown`, panneaux latéraux masqués sur l’accueil), `Services/Wpf*.cs`, `PngDiagramExporter.cs` |
+| `GUI/ArchiViewer.App` | composition, fenêtre | `App.xaml.cs` (`AddArchiViewerApplication`), `MainWindow.xaml(.cs)` (raccourcis, `Closing` → `ConfirmShutdown`, panneaux latéraux masqués sur l’accueil), `Services/Wpf*.cs` (dont `WpfAnalysisTextMeasurer`), `PngDiagramExporter.cs` |
 
 Fichiers principaux de **Presentation** :
 
@@ -73,7 +73,7 @@ Fichiers principaux de **Presentation** :
 | `Start/*` | `IStartAction` (tuiles, point d’extension), `StartPageViewModel`, `AnalysisSnapshotStore` (`Analyses\{id:N}.json`) |
 | `CodeAnalysis/*` | `AnalysisDialogViewModel` (`TryAccept`, messages exacts), options rendues génériquement |
 | `Documents/DocumentViewModel.cs`, `DocumentFactory.cs` | un document par onglet : Diagram, Properties, Toolbox ; `ShowsStartPage`, `Analysis` (origine), `IsPristine` |
-| `Diagram/DiagramViewModel*.cs` | canevas, sélection, gestes, menus contextuels ; `.Background.cs` : `RunExclusiveAsync`, `IsBusy` / `IsEditable`, annulation, `Release()` |
+| `Diagram/DiagramViewModel*.cs` | canevas, sélection, gestes, menus contextuels ; `.Background.cs` : `RunExclusiveAsync` (avec ou sans avancement `BusyProgress`), `IsBusy` / `IsEditable`, `BusyFraction` / `BusyDetail`, annulation, `Release()` |
 | `Toolbox/LayoutCommand.cs` | optimisation asynchrone (moteur conseillé, ou choisi via `ChooseCommand` → `EngineChoiceRequested`), bilan (`Describe`) |
 | `Properties/*` | panneaux forme / lien / groupe / plans / nature du diagramme (`DiagramPropertiesViewModel`) |
 | `Infrastructure/*` | interfaces des services d’interface (`IDialogService`…), `StatusBarViewModel`, `Labels` |
@@ -102,7 +102,8 @@ Tests (`tests/ArchiViewer.Tests`) :
   - ils passent par `DiagramViewModel.RunExclusiveAsync` ;
   - ils travaillent sur une **copie** du document ;
   - le diagramme est grisé et immuable (`IsEditable`), le reste de l’application reste utilisable ;
-  - un résultat arrivé après la fermeture de l’onglet est ignoré.
+  - un résultat arrivé après la fermeture de l’onglet est ignoré ;
+  - l’avancement est relayé vers le fil de l’interface ; il ne change jamais le résultat d’un moteur.
 - **Moteur physique** :
   - déterministe : budget compté en itérations, seul hasard = `DeterministicRandom` à graine fixe (recuit) ;
   - longs déplacements : relocalisations, blocs, recuit, départs globaux (7 départs en tout) ;
@@ -115,7 +116,8 @@ Tests (`tests/ArchiViewer.Tests`) :
 - **Page d’accueil** : tout nouvel onglet l’affiche (`ShowsStartPage`) ; un contenu ou un historique la quitte.
   Enregistrer et exporter y sont désactivés. Fermer le dernier onglet rouvre l’accueil.
 - **Analyses** : résultat marqué enregistré ; état mémorisé à la fermeture de l’onglet et à la sortie ; enregistrer en
-  JSON retire l’origine. Un état orphelin (plus dans les récents) est supprimé.
+  JSON retire l’origine. Un état orphelin (plus dans les récents) est supprimé. Les onglets d’analyse sont rouverts
+  au démarrage dans leur état mémorisé (`OpenTabs`), sans relancer l’analyse.
 
 - **Diagrammes de dépendances** : aucun cycle (validateur, éditeur, analyse, moteur « arbre »). Un lien fléché ou
   sans flèche : la source dépend de la cible ; double flèche = cycle. Seul l’arbre refuse un dessin avec cycle.
@@ -147,6 +149,12 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Dette soldée (2026-12-10)** :
+  - solution renommée `ArchiViewer.slnx` ;
+  - onglets d’analyse rouverts au démarrage (`OpenTabs`, `ActiveTabIndex` remplacent `OpenDocumentPaths`) ;
+  - formes d’une analyse à la taille du texte mesuré (`IAnalysisTextMeasurer`, marges − 48 rectangle / − 20 note) ;
+  - barre de progression de l’optimisation et évolution des défauts (`LayoutProgress`).
 
 - **Analyse .NET : couleur par dossier de solution** (`SolutionFolderPalette`, option « couleurs ») : une famille
   par dossier de premier niveau, nuance par profondeur (5 niveaux, fond 100→300, contour 300→500).
@@ -184,8 +192,6 @@ Tests (`tests/ArchiViewer.Tests`) :
 Voir `docs/architecture/vision.md`, section « Dette et risques » :
 
 - autres langages d’analyse (C++, Python…) : un projet `ArchiViewer.Analysis.Xxx` chacun ;
-- taille des formes d’une analyse selon la police réelle ;
-- progression chiffrée de l’optimisation ;
 - groupes rapprochés dans l’arbre de dépendances ; repli des étages très larges ;
 - optimisation de la sélection seule ;
 - conservation des tracés manuels ;

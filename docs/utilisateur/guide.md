@@ -133,8 +133,9 @@ Comportements à connaître :
 - **Modifications non enregistrées** : un astérisque (`Titre*`) les signale. Fermer un tel onglet demande confirmation.
 - **Toujours un onglet** : il reste au moins un onglet ouvert. Fermer le dernier rouvre la page d’accueil.
 - **Placement de la barre** : en haut de la vue, ou sur une barre verticale à gauche ou à droite, comme dans Visual Studio.
-- **Au redémarrage** : les onglets associés à un fichier sont rouverts. Les analyses restent accessibles depuis les
-  récents.
+- **Au redémarrage** : les onglets ouverts à la fermeture sont rouverts dans le même ordre, l’onglet actif en
+  avant. Un diagramme est relu depuis son fichier ; une analyse reprend dans son état à la fermeture, sans être
+  relancée.
 
 ## Nature du diagramme
 
@@ -203,6 +204,8 @@ Ce qu’il faut savoir :
   utilisable pendant ce temps.
   - Le diagramme concerné est **grisé et verrouillé** : ni modification, ni annulation, ni suppression.
   - Une animation nommée « Optimisation du diagramme… » s’affiche au centre, avec un bouton **Annuler**.
+  - Une barre de progression montre l’avancement du calcul, et une ligne l’évolution des défauts depuis le départ,
+    par exemple « Croisements de liens : 11 → 7 ; liens sous une forme : 9 → 0 ».
   - L’onglet affiche le symbole ⟳.
 
 ### Arbre de dépendances
