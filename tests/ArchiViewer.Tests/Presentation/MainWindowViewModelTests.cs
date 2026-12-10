@@ -16,11 +16,11 @@ public sealed class MainWindowViewModelTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     [Fact]
-    public void MenuExporter_JsonDotPuisImages()
+    public void MenuExporter_FormatsTextePuisImages()
     {
         using var fixture = new PresentationFixture(services => services.AddSingleton<IDiagramImageExporter, FakeImageExporter>());
 
-        Assert.Equal(["Exporter en _JSON…", "Exporter en _DOT…", "Exporter en _PNG…"], fixture.Shell.ExportItems.Select(item => item.Header));
+        Assert.Equal(["Exporter en _JSON…", "Exporter en _DOT…", "Exporter en _GraphML…", "Exporter en _CSV…", "Exporter en _PNG…"], fixture.Shell.ExportItems.Select(item => item.Header));
     }
 
     [Fact]

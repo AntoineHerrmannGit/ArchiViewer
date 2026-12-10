@@ -61,8 +61,8 @@ public sealed class DotDiagramExporter : IDiagramExporter
                 builder.Append(", style=\"").Append(string.Join(",", nodeStyles)).Append("\"");
             builder.Append(", fixedsize=true, width=").Append((node.Width / 96d).ToString("0.##", CultureInfo.InvariantCulture))
                 .Append(", height=").Append((node.Height / 96d).ToString("0.##", CultureInfo.InvariantCulture))
-                .Append(", pos=\"").Append((node.X * 0.75).ToString("0.##", CultureInfo.InvariantCulture))
-                .Append(",-").Append((node.Y * 0.75).ToString("0.##", CultureInfo.InvariantCulture)).Append("!\"")
+                .Append(", pos=\"").Append(((node.X + node.Width / 2) * 0.75).ToString("0.##", CultureInfo.InvariantCulture))
+                .Append(",-").Append(((node.Y + node.Height / 2) * 0.75).ToString("0.##", CultureInfo.InvariantCulture)).Append("!\"")
                 .AppendLine("];");
         }
 

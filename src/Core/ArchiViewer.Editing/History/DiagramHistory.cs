@@ -64,6 +64,13 @@ public sealed class DiagramHistory
     /// <summary>État suivant (copie modifiable), ou null s’il n’y en a pas.</summary>
     public DiagramDocument? Redo() => Move(_redo, _undo);
 
+    /// <summary>Plus aucune version n’est enregistrée : un document non vide est « modifié » (diagramme importé).</summary>
+    public void MarkUnsaved()
+    {
+        _saved = new DiagramDocument();
+        _isCoalescingTextInput = false;
+    }
+
     /// <summary>Le document devient la version enregistrée.</summary>
     public void MarkSaved(DiagramDocument document)
     {

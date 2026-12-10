@@ -17,6 +17,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         _shell = shell;
         DataContext = shell;
+        var import = new MenuItem { Header = "_Importer" };
+        foreach (var item in shell.ImportItems)
+            import.Items.Add(new MenuItem { Header = item.Header, Command = item.Command });
+        FileMenu.Items.Add(import);
         foreach (var item in shell.ExportItems)
             FileMenu.Items.Add(new MenuItem { Header = item.Header, Command = item.Command });
         shell.PropertyChanged += (_, e) =>

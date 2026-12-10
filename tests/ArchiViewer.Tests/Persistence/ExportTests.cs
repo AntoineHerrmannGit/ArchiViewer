@@ -9,10 +9,10 @@ namespace ArchiViewer.Tests.Persistence;
 public sealed class ExportTests
 {
     [Fact]
-    public void Catalogue_ContientJsonPuisDot()
+    public void Catalogue_ContientJsonDotGraphMlPuisCsv()
     {
         var catalog = TestServices.CreatePersistence().GetRequiredService<IDiagramExporterCatalog>();
-        Assert.Equal(["json", "dot"], catalog.Exporters.Select(exporter => exporter.Id));
+        Assert.Equal(["json", "dot", "graphml", "csv"], catalog.Exporters.Select(exporter => exporter.Id));
         Assert.Equal(".dot", catalog.Get("DOT").DefaultExtension);
         Assert.Throws<KeyNotFoundException>(() => catalog.Get("svg"));
     }
@@ -31,7 +31,8 @@ public sealed class ExportTests
 
         Assert.StartsWith("digraph ArchiViewer {", dot);
         Assert.Contains("label=\"Client \\\"VIP\\\"\\nweb\"", dot);
-        Assert.Contains("pos=\"72,-30!\"", dot);
+        // Centre de la forme, en points (¾ de pixel), axe vertical vers le haut.
+        Assert.Contains(FormattableString.Invariant($"pos=\"{(96 + a.Width / 2) * 0.75:0.##},-{(40 + a.Height / 2) * 0.75:0.##}!\""), dot);
         Assert.Contains("shape=diamond", dot);
         Assert.Contains($"\"{a.Id}\" -> \"{b.Id}\" [dir=both", dot);
         Assert.Contains("label=\"appelle\"", dot);

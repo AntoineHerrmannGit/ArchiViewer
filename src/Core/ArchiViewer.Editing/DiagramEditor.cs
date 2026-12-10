@@ -91,6 +91,13 @@ public sealed class DiagramEditor
         RaiseHistoryChanged();
     }
 
+    /// <summary>Le document n’a jamais été enregistré (diagramme importé) : fermer l’onglet demandera confirmation.</summary>
+    public void MarkUnsaved()
+    {
+        _history.MarkUnsaved();
+        RaiseHistoryChanged();
+    }
+
     // ----- Historique -----
 
     public bool Undo() => Restore(_history.Undo());

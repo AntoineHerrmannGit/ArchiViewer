@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using ArchiViewer.Analysis;
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Persistence.Export;
+using ArchiViewer.Persistence.Import;
 using ArchiViewer.Persistence.Files;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.Presentation.Documents;
@@ -45,6 +46,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         StatusBarViewModel status,
         IDiagramFileService files,
         IDiagramExporterCatalog exporters,
+        IDiagramImporterCatalog importers,
         IEnumerable<IDiagramImageExporter> imageExporters,
         IUserSettingsStore settingsStore,
         IDialogService dialogs,
@@ -82,6 +84,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ShowTipsCommand = new RelayCommand(() => IsTipsOpen = true);
         CloseTipsCommand = new RelayCommand(() => IsTipsOpen = false);
         SetTabPlacementCommand = new RelayCommand<DocumentTabPlacement>(SetTabPlacement);
+
+        ImportItems = importers.Importers
+            .Select(importer => new ExportMenuItem($"Depuis _{importer.FormatName}…", new RelayCommand(() => _ = ImportAsync(importer))))
+            .ToArray();
 
         ExportItems =
         [
@@ -426,6 +432,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         // Une analyse enregistrée devient un diagramme ordinaire : son dernier état reste proposé par l’accueil.
         RememberAnalysisState(document, moveToTop: false);
         document.Analysis = null;
+        document.ImportedFrom = null;
         document.FilePath = path;
         if (ReferenceEquals(document, ActiveDocument))
         {
