@@ -10,13 +10,12 @@ namespace ArchiViewer.Presentation.Toolbox;
 public sealed class ToolboxViewModel(
     DiagramViewModel diagram,
     LayoutCommand layout,
-    IShapeLibraryCatalog libraries,
-    IShapeImageRenderer shapeImages)
+    IShapeLibraryCatalog libraries)
 {
     public DiagramViewModel Diagram { get; } = diagram;
 
     /// <summary>Modèles de formes des bibliothèques enregistrées.</summary>
-    public ShapeLibraryViewModel Libraries { get; } = new(libraries, shapeImages, diagram);
+    public ShapeLibraryViewModel Libraries { get; } = new(libraries, diagram);
 
     public IReadOnlyList<Option<EdgeDirection>> DirectionOptions => Labels.Directions;
 

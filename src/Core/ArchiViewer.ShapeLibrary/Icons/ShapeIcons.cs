@@ -1,7 +1,7 @@
 namespace ArchiViewer.ShapeLibrary.Icons;
 
 /// <summary>
-/// Tracés des icônes fournies (dessins originaux et génériques, sans marque) : syntaxe des chemins SVG, boîte de
+/// Tracés des logos fournis (dessins originaux et génériques, sans marque) : syntaxe des chemins SVG, boîte de
 /// 24 × 24, dessinés au trait avec des bouts ronds (un segment presque nul, « h.01 », donne un point).
 /// </summary>
 public static class ShapeIcons

@@ -20,7 +20,7 @@ public static class PresentationServiceCollectionExtensions
     /// <summary>
     /// Enregistre les ViewModels, l’édition, la mise en page, la persistance, les paramètres, le catalogue des
     /// langages d’analyse (vide : l’application y ajoute les siens) et les tuiles de la page d’accueil.
-    /// L’interface graphique doit fournir <see cref="IDialogService"/>, <see cref="IImageLoader"/>, <see cref="IShapeImageRenderer"/>,
+    /// L’interface graphique doit fournir <see cref="IDialogService"/>, <see cref="IImageLoader"/>,
     /// <see cref="IUiTimerFactory"/>, <see cref="IThemeService"/>, <see cref="IFontCatalog"/>,
     /// <see cref="Editing.Text.INodeTextMeasurer"/> et, si besoin, des <see cref="IDiagramImageExporter"/>.
     /// </summary>

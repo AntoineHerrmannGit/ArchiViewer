@@ -234,17 +234,20 @@ public sealed class DiagramEditor
     }
 
     /// <summary>
-    /// Change la forme. Un texte ou une note suit son contenu ; une forme qui cesse d’en être un retrouve la
-    /// hauteur 100. La zone de texte d’une note est conservée, et réapparaît si la forme redevient une note.
+    /// Change la forme. Un texte, une note ou une icône suit son contenu ; une forme qui cesse d’en être un retrouve
+    /// la hauteur 100. La zone de texte d’une note et le logo sont conservés, et réapparaissent si la forme redevient
+    /// une note ou une icône. Seule une forme qui a un logo peut devenir une icône ; les autres sont ignorées.
     /// </summary>
     public void SetShape(IEnumerable<Guid> nodeIds, DiagramShapeKind shape) =>
-        UpdateNodes(nodeIds, node =>
-        {
-            var followedContent = node.IsText || node.IsNote;
-            node.Shape = shape;
-            if (followedContent && !node.IsText && !node.IsNote)
-                node.Height = DiagramNode.DefaultHeight;
-        });
+        UpdateNodes(
+            ResolveNodes(nodeIds).Where(node => shape != DiagramShapeKind.Icon || node.HasIcon).Select(node => node.Id),
+            node =>
+            {
+                var followedContent = node.FollowsContent;
+                node.Shape = shape;
+                if (followedContent && !node.FollowsContent)
+                    node.Height = DiagramNode.DefaultHeight;
+            });
 
     /// <summary>Modifie la zone de texte d’une note. La saisie au clavier (<paramref name="coalesceTextInput"/>) est fusionnée dans l’historique.</summary>
     public void SetNodeBody(Guid nodeId, string body, bool coalesceTextInput = false)

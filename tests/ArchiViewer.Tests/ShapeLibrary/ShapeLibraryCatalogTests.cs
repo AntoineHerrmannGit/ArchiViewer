@@ -28,8 +28,8 @@ public sealed class ShapeLibraryCatalogTests
         foreach (var template in BuiltIn().Libraries.SelectMany(library => library.Templates))
         {
             Assert.False(string.IsNullOrWhiteSpace(template.Name));
-            Assert.Matches(@"^M[0-9MmLlHhVvAaCcZz .,\-]+$", template.IconData);
-            Assert.Equal(DiagramShapeKind.Rectangle, template.Shape);
+            Assert.True(IconPath.IsValid(template.IconData), template.Id);
+            Assert.Equal(DiagramShapeKind.Icon, template.CreateNode().Shape);
         }
     }
 

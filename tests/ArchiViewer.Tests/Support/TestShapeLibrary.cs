@@ -15,5 +15,5 @@ public sealed class TestShapeLibrary(string id, int order, params ShapeTemplate[
     public IReadOnlyList<ShapeTemplate> Templates => templates;
 
     public static ShapeTemplate Template(string id, string name = "Modèle") =>
-        new(id, name, "M0 0L24 24", ColorEnum.Blue100, ColorEnum.Blue500);
+        new(id, name, "M0 0L24 24", ColorEnum.Blue500);
 }

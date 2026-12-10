@@ -24,12 +24,12 @@ public sealed class DotDiagramExporter : IDiagramExporter
 
         foreach (var node in document.Nodes)
         {
-            var isTextNode = node.Shape == DiagramShapeKind.Text;
+            var isTextNode = node.Shape is DiagramShapeKind.Text or DiagramShapeKind.Icon;
             var shape = node.Shape switch
             {
                 DiagramShapeKind.Ellipse => "ellipse",
                 DiagramShapeKind.Diamond => "diamond",
-                DiagramShapeKind.Text => "plaintext",
+                DiagramShapeKind.Text or DiagramShapeKind.Icon => "plaintext",
                 DiagramShapeKind.Note when node.ShowBodySeparator => "record",
                 _ => "box"
             };

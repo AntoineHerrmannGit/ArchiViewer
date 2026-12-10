@@ -8,17 +8,17 @@ namespace ArchiViewer.Tests.ShapeLibrary;
 public sealed class ShapeTemplateTests
 {
     private static readonly ShapeTemplate Database =
-        new("infrastructure.base-de-donnees", "Base de données", ShapeIcons.Database, ColorEnum.Teal100, ColorEnum.Teal500, "bdd sql");
+        new("infrastructure.base-de-donnees", "Base de données", ShapeIcons.Database, ColorEnum.Teal500, "bdd sql");
 
     [Fact]
-    public void CreateNode_FormePrereglee()
+    public void CreateNode_IconeSansCadre()
     {
         var node = Database.CreateNode();
         Assert.Equal("Base de données", node.Title);
-        Assert.Equal(DiagramShapeKind.Rectangle, node.Shape);
-        Assert.Equal((180d, 130d), (node.Width, node.Height));
-        Assert.Equal((ColorEnum.Teal100, ColorEnum.Teal500), (node.FillColor, node.BorderColor));
-        Assert.Equal(DiagramTextAlignment.Center, node.TextAlignment);
+        Assert.Equal(DiagramShapeKind.Icon, node.Shape);
+        Assert.Equal(ShapeIcons.Database, node.Icon);
+        Assert.Equal(120, node.Width);
+        Assert.Equal((ColorEnum.Transparent, ColorEnum.Teal500), (node.FillColor, node.BorderColor));
         Assert.Null(node.ImageData);
         Assert.NotEqual(Database.CreateNode().Id, node.Id);
     }

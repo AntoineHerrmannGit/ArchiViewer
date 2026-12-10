@@ -1,5 +1,7 @@
+using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Presentation.Toolbox;
+using ArchiViewer.ShapeLibrary.Icons;
 using ArchiViewer.Tests.Support;
 
 namespace ArchiViewer.Tests.Presentation;
@@ -39,15 +41,18 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Clic_AjouteLaFormeAvecSonImageEtLaSelectionne()
+    public void Clic_AjouteUneIconeEtLaSelectionne()
     {
         _fixture.Shell.Diagram.ShowDocument(new());
         Item("Base de données").AddCommand.Execute(null);
 
         var node = Assert.Single(_fixture.Diagram.Editor.Document.Nodes);
         Assert.Equal("Base de données", node.Title);
-        Assert.Equal("infrastructure.base-de-donnees", Assert.Single(_fixture.ShapeImages.Rendered).Id);
-        Assert.NotNull(node.ImageData);
+        Assert.Equal(DiagramShapeKind.Icon, node.Shape);
+        Assert.Equal(ShapeIcons.Database, node.Icon);
+        Assert.Null(node.ImageData);
+        // Logo 66 (120 × 0,55), marges 4, espace 6, titre sur une ligne de 19.
+        Assert.Equal(4 + 66 + 6 + 19 + 4, node.Height);
         Assert.Equal([node.Id], _fixture.Diagram.Selection.NodeIds);
         Assert.Equal("Forme ajoutée : Base de données", _fixture.Status);
 
@@ -62,18 +67,7 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
         Item("Utilisateur").AddTo(_fixture.Diagram, new Point2D(600, 400));
 
         var node = Assert.Single(_fixture.Diagram.Editor.Document.Nodes);
-        Assert.Equal((600 - 90d, 400 - 65d), (node.X, node.Y));
-    }
-
-    [Fact]
-    public void ImagePartageeEntreLesAjouts()
-    {
-        _fixture.Shell.Diagram.ShowDocument(new());
-        Item("Cache").AddCommand.Execute(null);
-        Item("Cache").AddCommand.Execute(null);
-
-        var nodes = _fixture.Diagram.Editor.Document.Nodes;
-        Assert.Same(nodes[0].ImageData, nodes[1].ImageData);
+        Assert.Equal((600 - 60d, 400 - node.Height / 2), (node.X, node.Y));
     }
 
     public void Dispose() => _fixture.Dispose();

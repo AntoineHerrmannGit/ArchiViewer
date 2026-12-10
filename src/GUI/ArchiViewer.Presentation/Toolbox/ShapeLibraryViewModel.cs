@@ -1,5 +1,4 @@
 using ArchiViewer.Presentation.Diagram;
-using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.ShapeLibrary;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -12,12 +11,12 @@ public sealed class ShapeLibraryViewModel : ObservableObject
     private IReadOnlyList<ShapeLibraryGroupViewModel> _groups;
     private string _searchText = string.Empty;
 
-    public ShapeLibraryViewModel(IShapeLibraryCatalog catalog, IShapeImageRenderer renderer, DiagramViewModel diagram)
+    public ShapeLibraryViewModel(IShapeLibraryCatalog catalog, DiagramViewModel diagram)
     {
         _all = catalog.Libraries
             .Select(library => new ShapeLibraryGroupViewModel(
                 library.Name,
-                library.Templates.Select(template => new ShapeTemplateItemViewModel(template, library.Name, renderer, diagram)).ToArray()))
+                library.Templates.Select(template => new ShapeTemplateItemViewModel(template, library.Name, diagram)).ToArray()))
             .Where(group => group.Items.Count > 0)
             .ToArray();
         _groups = _all;

@@ -3,8 +3,8 @@ using ArchiViewer.Domain.Diagrams;
 namespace ArchiViewer.Editing.Text;
 
 /// <summary>
-/// Hauteur des formes qui suivent leur contenu : la forme « Texte » (son titre) et la note (titre, séparation,
-/// zone de texte). Les autres formes gardent leur hauteur.
+/// Hauteur des formes qui suivent leur contenu : la forme « Texte » (son titre), la note (titre, séparation,
+/// zone de texte) et l’icône (logo, titre). Les autres formes gardent leur hauteur.
 /// </summary>
 public static class TextNodeSizing
 {
@@ -14,7 +14,7 @@ public static class TextNodeSizing
     /// <summary>Marge intérieure de chaque côté d’une forme « Texte ».</summary>
     public const double Padding = 4;
 
-    /// <summary>Recalcule la hauteur d’une forme « Texte » ou d’une note ; renvoie vrai si elle a changé.</summary>
+    /// <summary>Recalcule la hauteur d’une forme « Texte », d’une note ou d’une icône ; renvoie vrai si elle a changé.</summary>
     public static bool UpdateHeight(DiagramNode node, INodeTextMeasurer measurer)
     {
         double height;
@@ -28,6 +28,13 @@ public static class TextNodeSizing
             var body = Math.Max(NoteLayout.MinimumBodyHeight,
                 measurer.MeasureBodyHeight(node.Body, NoteLayout.ContentWidth(node.Width)));
             height = Math.Ceiling(GetNoteBodyTop(node, measurer) + body + NoteLayout.Padding);
+        }
+        else if (node.IsIcon)
+        {
+            var title = string.IsNullOrEmpty(node.Title)
+                ? 0
+                : Math.Max(NoteLayout.MinimumTitleHeight, measurer.MeasureHeight(node.Title, node.Width));
+            height = Math.Ceiling(IconLayout.Height(node.Width, title));
         }
         else
         {

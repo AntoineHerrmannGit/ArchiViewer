@@ -39,9 +39,23 @@ public sealed class DiagramNode
     /// <summary>Image intégrée. Le tableau n’est jamais modifié en place : on le remplace.</summary>
     public byte[]? ImageData { get; set; }
 
+    /// <summary>
+    /// Logo d’une forme « Icône » : tracé vectoriel (syntaxe des chemins SVG, boîte de 24 × 24, dessiné au trait),
+    /// voir <see cref="IconPath"/>. Conservé si la forme change, mais affiché seulement pour une icône.
+    /// </summary>
+    public string? Icon { get; set; }
+
     public bool IsText => Shape == DiagramShapeKind.Text;
 
     public bool IsNote => Shape == DiagramShapeKind.Note;
+
+    public bool IsIcon => Shape == DiagramShapeKind.Icon;
+
+    /// <summary>Vrai si la hauteur suit le contenu (texte, note, icône) au lieu d’être choisie.</summary>
+    public bool FollowsContent => IsText || IsNote || IsIcon;
+
+    /// <summary>Vrai si la forme a un logo, donc peut devenir une icône.</summary>
+    public bool HasIcon => !string.IsNullOrEmpty(Icon);
 
     public bool HasImage => ImageData is { Length: > 0 };
 

@@ -44,10 +44,7 @@
                                                         PreviewMouseLeftButtonDown="LibraryItem_PreviewMouseLeftButtonDown"
                                                         PreviewMouseMove="LibraryItem_PreviewMouseMove">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <Border Width="26" Height="26" CornerRadius="6" Margin="0,0,8,0"
-                                                                Background="{Binding FillHex, Converter={StaticResource ColorBrush}}"
-                                                                BorderBrush="{Binding IconColorHex, Converter={StaticResource ColorBrush}}"
-                                                                BorderThickness="1">
+                                                        <Border Width="26" Height="26" Margin="0,0,8,0">
                                                             <Path Data="{Binding IconData, Converter={StaticResource IconGeometry}}"
                                                                   Stroke="{Binding IconColorHex, Converter={StaticResource ColorBrush}}"
                                                                   StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
