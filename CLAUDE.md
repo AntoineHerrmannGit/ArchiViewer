@@ -18,7 +18,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 430 tests, ~12 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 460 tests, ~12 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -53,6 +53,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Routing/ChannelRouter` (pistes entre étages), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
+| `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (icône : tracé SVG 24 × 24, `CreateNode`, `Matches` sans accents), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Infrastructure, Clients, Sécurité et suivi : 21 modèles), `Icons/ShapeIcons.cs` |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
 | `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `DotNetSolutionAnalyzer.cs` (id `dotnet`) ; voir `docs/technique/analyse-solutions.md` |
@@ -74,6 +75,7 @@ Fichiers principaux de **Presentation** :
 | `CodeAnalysis/*` | `AnalysisDialogViewModel` (`TryAccept`, messages exacts), options rendues génériquement |
 | `Documents/DocumentViewModel.cs`, `DocumentFactory.cs` | un document par onglet : Diagram, Properties, Toolbox ; `ShowsStartPage`, `Analysis` (origine), `IsPristine` |
 | `Diagram/DiagramViewModel*.cs` | canevas, sélection, gestes, menus contextuels ; `.Background.cs` : `RunExclusiveAsync` (avec ou sans avancement `BusyProgress`), `IsBusy` / `IsEditable`, `BusyFraction` / `BusyDetail`, annulation, `Release()` |
+| `Toolbox/ShapeLibraryViewModel.cs` | section « Bibliothèques » : groupes, recherche ; `ShapeTemplateItemViewModel.AddTo` (image par `IShapeImageRenderer`, `WpfShapeImageRenderer` dans l’App) ; dépôt : `DiagramSurface.DragDrop.cs` |
 | `Toolbox/LayoutCommand.cs` | optimisation asynchrone (moteur conseillé, ou choisi via `ChooseCommand` → `EngineChoiceRequested`), bilan (`Describe`) |
 | `Properties/*` | panneaux forme / lien / groupe / plans / nature du diagramme (`DiagramPropertiesViewModel`) |
 | `Infrastructure/*` | interfaces des services d’interface (`IDialogService`…), `StatusBarViewModel`, `Labels` |
@@ -150,6 +152,11 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Bibliothèques de formes (2026-12-10)** : projet `ArchiViewer.ShapeLibrary`, section « Bibliothèques » de la boîte
+  à outils (recherche, clic, glisser-déposer). L’icône est rendue en PNG dans `ImageData` : **format inchangé**
+  (choix de l’utilisateur). `DiagramEditor.AddNode(node, centre, canevas, cascade)` ajoute une forme préparée.
+  `AccessibleItemsControl` expose les tuiles à UI Automation.
+
 - **Dette soldée (2026-12-10)** :
   - solution renommée `ArchiViewer.slnx` ;
   - onglets d’analyse rouverts au démarrage (`OpenTabs`, `ActiveTabIndex` remplacent `OpenDocumentPaths`) ;
@@ -191,6 +198,8 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 Voir `docs/architecture/vision.md`, section « Dette et risques » :
 
+- bibliothèques personnelles (« Enregistrer comme modèle ») : prévues juste après les bibliothèques fournies ;
+- export SVG vectoriel (nouvel `IDiagramExporter`, thème clair, fond transparent : choix de l’utilisateur) ;
 - autres langages d’analyse (C++, Python…) : un projet `ArchiViewer.Analysis.Xxx` chacun ;
 - groupes rapprochés dans l’arbre de dépendances ; repli des étages très larges ;
 - optimisation de la sélection seule ;

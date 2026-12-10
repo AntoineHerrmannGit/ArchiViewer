@@ -38,7 +38,8 @@ dotnet test  .\ArchiViewer.slnx
 
 1. **Nouveau diagramme** : **Fichier › Nouveau** (`Ctrl+N`) ouvre un diagramme vierge dans un nouvel onglet.
 2. **Formes** :
-   - ajoutez un rectangle, une ellipse, un losange, un texte ou une note depuis la boîte à outils, à gauche ;
+   - ajoutez un rectangle, une ellipse, un losange, un texte ou une note depuis la boîte à outils, à gauche, ou
+     une forme de ses bibliothèques (serveur, base de données, file de messages…) ;
    - sélectionnez une forme pour la déplacer ;
    - double-cliquez sur son titre pour le modifier (sur le texte d’une note pour modifier ce texte), ou utilisez le
      panneau des propriétés, à droite.

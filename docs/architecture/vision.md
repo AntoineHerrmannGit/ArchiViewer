@@ -83,8 +83,12 @@ Elles sont classées par rapport effort/valeur estimé.
    techniques. Cela demande une extension du format et des routeurs.
 3. **Routage évitant les obstacles.** Aujourd’hui, l’optimiseur déplace les formes pour dégager les liens. Un
    routeur Manhattan capable de contourner les formes complèterait l’approche.
-4. **Bibliothèques de formes** (icônes cloud, bases de données, files de messages). Le modèle accueille déjà des
-   images par forme ; une palette réutilisable serait l’étape suivante.
+4. **Bibliothèques de formes.** Fait : trois bibliothèques fournies (`ArchiViewer.ShapeLibrary`), dont l’icône
+   est intégrée à l’image de la forme. Suites possibles :
+   - bibliothèques personnelles (« Enregistrer comme modèle », fichiers dans `%AppData%`) : le contrat
+     `IShapeLibrary` le permet sans reprise ;
+   - icône vectorielle propre à la forme : l’image actuelle couvre toute la forme et se recadre quand on la
+     redimensionne.
 5. **Export SVG** vectoriel. Il s’ajoute comme un nouvel `IDiagramExporter` ; la géométrie hors WPF est déjà
    disponible.
 6. **Interface multiplateforme.** Le cœur ne dépend pas de WPF : une interface Avalonia réutiliserait Presentation

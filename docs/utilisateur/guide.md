@@ -11,6 +11,7 @@ est un fichier JSON. Plusieurs diagrammes peuvent être ouverts à la fois, chac
 - **Barre de menus** : Fichier, Édition, Affichage, Paramètres, Astuces.
 - **Boîte à outils** (à gauche) : contient les commandes suivantes.
   - Ajouter une forme.
+  - Ajouter une forme d’une bibliothèque (serveur, base de données, file de messages, utilisateur…).
   - Choisir le sens et le tracé des liens, puis relier deux formes.
   - Grouper et dégrouper.
   - Passer au premier plan ou à l’arrière-plan.
@@ -67,6 +68,11 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 ## Formes et textes
 
 - **Ajouter** : choisissez un rectangle, une ellipse, un losange, un texte ou une note dans la boîte à outils.
+- **Bibliothèques** (boîte à outils, section « Bibliothèques ») :
+  - trois bibliothèques : Infrastructure, Clients, Sécurité et suivi ;
+  - la zone de recherche filtre les modèles (casse et accents ignorés, par exemple « donnees ») ;
+  - un clic ajoute la forme au centre de la vue ; un glisser-déposer la pose sur le canevas ;
+  - la forme créée est une forme ordinaire : son icône est son image, modifiable ou supprimable dans les propriétés.
 - **Renommer** :
   - double-cliquez sur la forme et tapez le nouveau titre ;
   - **Entrée** valide, **Échap** annule ;
