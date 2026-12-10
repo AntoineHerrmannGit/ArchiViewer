@@ -11,15 +11,14 @@ de parcourir le code.
   spline ; une source et une cible par lien), groupes, plans, onglets multi-documents, JSON / DOT / PNG.
   Nature du diagramme : « Dessin » ou « Dépendances » (sans cycle). Deux optimiseurs en arrière-plan, choisis par un
   menu : physique (dessins) et arbre de dépendances (étages, liens à points de passage). Page d’accueil (tuiles « Dessiner » / « Analyser du code », 10 récents) et analyse de solutions .NET.
-- **Branche de travail** : `refactor/architecture` (branche principale : `main`). Solution : `AchiViewer.slnx`
-  (faute de frappe historique, à conserver).
+- **Branche de travail** : `refactor/architecture` (branche principale : `main`). Solution : `ArchiViewer.slnx`.
 - **Paquets** : CommunityToolkit.Mvvm 8.4.0, Microsoft.Extensions.DependencyInjection 10.0.x, xUnit 2.9.3.
 - **Configuration commune** : versions centralisées dans `Directory.Packages.props`. `Directory.Build.props` active
   `Nullable` et `TreatWarningsAsErrors`.
 
 ```powershell
-dotnet build .\AchiViewer.slnx                       # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\AchiViewer.slnx                       # ≈ 420 tests, ~12 s ; tous verts avant chaque commit
+dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
+dotnet test  .\ArchiViewer.slnx                      # ≈ 420 tests, ~12 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```

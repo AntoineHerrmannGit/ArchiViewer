@@ -30,8 +30,8 @@ dotnet run --project .\src\GUI\ArchiViewer.App
 Pour compiler toute la solution, puis lancer les tests :
 
 ```powershell
-dotnet build .\AchiViewer.slnx --configuration Release
-dotnet test  .\AchiViewer.slnx
+dotnet build .\ArchiViewer.slnx --configuration Release
+dotnet test  .\ArchiViewer.slnx
 ```
 
 ## Créer un diagramme

@@ -70,7 +70,7 @@ public sealed class SolutionAnalyzerTests
     [Fact]
     public void SolutionDuDepot_ReferencesEtVersionsCentrales()
     {
-        var solution = Analyzer.Analyze(Path.Combine(SolutionWorkspace.RepositoryRoot, "AchiViewer.slnx"));
+        var solution = Analyzer.Analyze(Path.Combine(SolutionWorkspace.RepositoryRoot, "ArchiViewer.slnx"));
         ProjectModel Project(string name) => Assert.Single(solution.Projects, project => project.Name == name);
         string NameOf(string path) => solution.FindProject(path)!.Name;
 

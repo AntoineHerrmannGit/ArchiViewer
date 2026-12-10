@@ -142,7 +142,7 @@ public sealed class LayeredLayoutEngineTests(ITestOutputHelper output)
     {
         var analyzer = new ServiceCollection().AddArchiViewerDotNetAnalysis().BuildServiceProvider()
             .GetRequiredService<ICodeAnalyzerCatalog>().Find("dotnet")!;
-        var document = analyzer.Analyze(Path.Combine(SolutionWorkspace.RepositoryRoot, "AchiViewer.slnx"), new AnalysisOptionValues()).Document;
+        var document = analyzer.Analyze(Path.Combine(SolutionWorkspace.RepositoryRoot, "ArchiViewer.slnx"), new AnalysisOptionValues()).Document;
         document.Kind = DiagramKind.Dependencies;
 
         var started = DateTime.UtcNow;

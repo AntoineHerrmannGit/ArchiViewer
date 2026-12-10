@@ -14,7 +14,7 @@ public sealed class CodeAnalyzerTests
     private static ICodeAnalyzerCatalog Catalog() =>
         new ServiceCollection().AddArchiViewerDotNetAnalysis().BuildServiceProvider().GetRequiredService<ICodeAnalyzerCatalog>();
 
-    private static string RepositorySolution => Path.Combine(SolutionWorkspace.RepositoryRoot, "AchiViewer.slnx");
+    private static string RepositorySolution => Path.Combine(SolutionWorkspace.RepositoryRoot, "ArchiViewer.slnx");
 
     [Fact]
     public void Catalogue_SansLangage_EstVide() =>
@@ -119,7 +119,7 @@ public sealed class CodeAnalyzerTests
 
         new DiagramValidator().Validate(result.Document);
         DiagramAssert.NoOverlap(result.Document);
-        Assert.Equal("AchiViewer", result.Document.Title);
+        Assert.Equal("ArchiViewer", result.Document.Title);
         Assert.Equal("16 projets, 3 paquets", result.Summary);
         Assert.Empty(result.Warnings);
         Assert.DoesNotContain(result.Document.Nodes, node => node.Title.StartsWith("Microsoft.", StringComparison.Ordinal));

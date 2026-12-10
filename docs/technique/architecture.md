@@ -2,7 +2,7 @@
 
 ## Vue d’ensemble
 
-La solution `AchiViewer.slnx` (le nom du fichier est historique) regroupe ses projets en cinq familles. Chaque
+La solution `ArchiViewer.slnx` regroupe ses projets en cinq familles. Chaque
 projet a une responsabilité unique. Les dépendances vont toujours **vers le bas** du schéma ci-dessous.
 
 ```

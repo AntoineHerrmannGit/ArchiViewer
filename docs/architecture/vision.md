@@ -70,7 +70,6 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
 | Complexité de la mise en page | O(n²) par itération | grille spatiale ou Barnes-Hut au-delà de ~300 formes |
 | Ajustements manuels des liens | effacés par l’optimisation | les conserver quand les extrémités bougent peu, ou les recalculer relativement |
 | Interface non testée automatiquement | vérification manuelle | tests d’interface (FlaUI) sur quelques parcours critiques |
-| Nom du fichier de solution | `AchiViewer.slnx` (faute de frappe historique) | le renommer en `ArchiViewer.slnx` (scripts et documentation à mettre à jour) |
 | Taille des formes d’une analyse | estimée (9 px par caractère), sans la police réelle | passer une mesure de largeur du texte au langage d’analyse |
 | Analyses ouvertes à la sortie | mémorisées dans les récents, pas rouvertes en onglet | rouvrir aussi les onglets d’analyse au démarrage |
 | Groupes dans l’arbre de dépendances | ignorés : les membres d’un groupe peuvent être à des étages différents | rapprocher les membres d’un groupe dans chaque étage |

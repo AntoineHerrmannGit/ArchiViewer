@@ -22,8 +22,8 @@ Cette documentation s’adresse à trois lecteurs. Chacun peut lire sa partie sa
 ## En une minute
 
 ```powershell
-dotnet build .\AchiViewer.slnx                       # compile toute la solution
-dotnet test  .\AchiViewer.slnx                       # lance les tests xUnit
+dotnet build .\ArchiViewer.slnx                       # compile toute la solution
+dotnet test  .\ArchiViewer.slnx                       # lance les tests xUnit
 dotnet run --project .\src\GUI\ArchiViewer.App       # démarre l’application
 ```
 
