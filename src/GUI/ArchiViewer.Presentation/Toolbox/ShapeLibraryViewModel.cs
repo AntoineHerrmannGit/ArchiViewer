@@ -6,14 +6,13 @@ namespace ArchiViewer.Presentation.Toolbox;
 
 /// <summary>
 /// Menu « Bibliothèques de formes » de la boîte à outils : modèles de formes regroupés par bibliothèque, avec recherche.
-/// Le menu et chaque bibliothèque sont repliés par défaut.
+/// Chaque bibliothèque est repliée par défaut ; le menu lui-même est décrit par <see cref="ToolboxSections"/>.
 /// </summary>
 public sealed class ShapeLibraryViewModel : ObservableObject
 {
     private readonly IReadOnlyList<ShapeLibraryGroupViewModel> _all;
     private IReadOnlyList<ShapeLibraryGroupViewModel> _groups;
     private string _searchText = string.Empty;
-    private bool _isOpen;
 
     public ShapeLibraryViewModel(IShapeLibraryCatalog catalog, DiagramViewModel diagram)
     {
@@ -35,13 +34,6 @@ public sealed class ShapeLibraryViewModel : ObservableObject
             if (SetProperty(ref _groups, value))
                 OnPropertyChanged(nameof(HasNoMatch));
         }
-    }
-
-    /// <summary>Menu déplié (replié par défaut).</summary>
-    public bool IsOpen
-    {
-        get => _isOpen;
-        set => SetProperty(ref _isOpen, value);
     }
 
     /// <summary>Vrai s’il existe des bibliothèques.</summary>

@@ -26,7 +26,7 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
     [Fact]
     public void MenuEtBibliotheques_RepliesParDefaut_DepliesParLaRecherche()
     {
-        Assert.False(Libraries.IsOpen);
+        Assert.False(_fixture.Shell.Toolbox.Sections.AreLibrariesOpen);
         Assert.All(Libraries.Groups, group => Assert.False(group.IsExpanded));
 
         Libraries.Groups[1].IsExpanded = true;

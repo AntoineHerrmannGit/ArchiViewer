@@ -9,25 +9,38 @@
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         </Style>
+        <!-- En-tête d’un menu dépliant de la boîte à outils : le texte revient à la ligne plutôt que d’être coupé. -->
+        <Style x:Key="ToolboxSectionHeader" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
     </UserControl.Resources>
     <Border Background="{DynamicResource ThemeSidebarBrush}" CornerRadius="14" Padding="12">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,8,0">
-                <TextBlock Text="OUTILS" Style="{StaticResource SidebarHeader}" Margin="0,2,0,12"/>
-                <Button Style="{StaticResource ToolButton}" Content="▭   Rectangle" Command="{Binding Diagram.AddRectangleCommand}"/>
-                <Button Style="{StaticResource ToolButton}" Content="◯   Ellipse" Command="{Binding Diagram.AddEllipseCommand}"/>
-                <Button Style="{StaticResource ToolButton}" Content="◇   Losange" Command="{Binding Diagram.AddDiamondCommand}"/>
-                <Button Style="{StaticResource ToolButton}" Content="T   Texte" Command="{Binding Diagram.AddTextCommand}"/>
-                <Button Style="{StaticResource ToolButton}" Content="▤   Note" Command="{Binding Diagram.AddNoteCommand}"
-                        ToolTip="Un titre et une zone de texte, séparés par un trait"/>
-                <Expander DataContext="{Binding Libraries}" IsExpanded="{Binding IsOpen}" Margin="0,18,0,0"
-                          Foreground="{DynamicResource ThemeSidebarTextBrush}"
-                          AutomationProperties.Name="Bibliothèques de formes"
-                          Visibility="{Binding HasLibraries, Converter={StaticResource Visibility}}">
+                <Expander IsExpanded="{Binding Sections.AreBasicShapesOpen}" Margin="0,2,0,0"
+                          Foreground="{DynamicResource ThemeSidebarTextBrush}" AutomationProperties.Name="Formes de base">
                     <Expander.Header>
-                        <TextBlock Text="Bibliothèques de formes" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="Formes de base" Style="{StaticResource ToolboxSectionHeader}"/>
                     </Expander.Header>
                     <StackPanel Margin="0,9,0,0">
+                        <Button Style="{StaticResource ToolButton}" Content="▭   Rectangle" Command="{Binding Diagram.AddRectangleCommand}"/>
+                        <Button Style="{StaticResource ToolButton}" Content="◯   Ellipse" Command="{Binding Diagram.AddEllipseCommand}"/>
+                        <Button Style="{StaticResource ToolButton}" Content="◇   Losange" Command="{Binding Diagram.AddDiamondCommand}"/>
+                        <Button Style="{StaticResource ToolButton}" Content="T   Texte" Command="{Binding Diagram.AddTextCommand}"/>
+                        <Button Style="{StaticResource ToolButton}" Content="▤   Note" Command="{Binding Diagram.AddNoteCommand}"
+                                ToolTip="Un titre et une zone de texte, séparés par un trait"/>
+                    </StackPanel>
+                </Expander>
+                <Expander IsExpanded="{Binding Sections.AreLibrariesOpen}" Margin="0,12,0,0"
+                          Foreground="{DynamicResource ThemeSidebarTextBrush}"
+                          AutomationProperties.Name="Bibliothèques de formes"
+                          Visibility="{Binding Libraries.HasLibraries, Converter={StaticResource Visibility}}">
+                    <Expander.Header>
+                        <TextBlock Text="Bibliothèques de formes" Style="{StaticResource ToolboxSectionHeader}"/>
+                    </Expander.Header>
+                    <StackPanel Margin="0,9,0,0" DataContext="{Binding Libraries}">
                     <TextBox x:Name="LibrarySearch" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="7,5"
                              ToolTip="Rechercher une forme dans les bibliothèques" Margin="0,0,0,6"
                              BorderBrush="{DynamicResource ThemeControlBorderBrush}"/>

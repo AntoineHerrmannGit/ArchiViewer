@@ -10,9 +10,13 @@ namespace ArchiViewer.Presentation.Toolbox;
 public sealed class ToolboxViewModel(
     DiagramViewModel diagram,
     LayoutCommand layout,
-    IShapeLibraryCatalog libraries)
+    IShapeLibraryCatalog libraries,
+    ToolboxSections sections)
 {
     public DiagramViewModel Diagram { get; } = diagram;
+
+    /// <summary>Menus dépliants (formes de base, bibliothèques), communs à tous les onglets.</summary>
+    public ToolboxSections Sections { get; } = sections;
 
     /// <summary>Modèles de formes des bibliothèques enregistrées.</summary>
     public ShapeLibraryViewModel Libraries { get; } = new(libraries, diagram);
