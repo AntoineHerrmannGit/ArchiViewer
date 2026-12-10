@@ -4,11 +4,11 @@ namespace ArchiViewer.Presentation.Toolbox;
 
 /// <summary>
 /// Menus dépliants de la boîte à outils, partagés par tous les onglets : un menu replié le reste quand on change
-/// d’onglet. Les formes de base sont dépliées au départ, les bibliothèques repliées.
+/// d’onglet. Tous sont repliés au départ.
 /// </summary>
 public sealed class ToolboxSections : ObservableObject
 {
-    private bool _areBasicShapesOpen = true;
+    private bool _areBasicShapesOpen;
     private bool _areLibrariesOpen;
 
     /// <summary>Menu « Formes de base ».</summary>

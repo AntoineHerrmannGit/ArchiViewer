@@ -68,8 +68,8 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 ## Formes et textes
 
 - **Ajouter** : choisissez un rectangle, une ellipse, un losange, un texte ou une note dans le menu « Formes de base »
-  de la boîte à outils (déplié au départ). Les menus de la boîte à outils se replient d’un clic sur leur titre, et
-  restent repliés d’un onglet à l’autre.
+  de la boîte à outils. Les menus de la boîte à outils sont repliés au départ : un clic sur leur titre les déplie ou
+  les replie, et cet état est commun à tous les onglets.
 - **Bibliothèques** (boîte à outils, menu « Bibliothèques de formes », replié au départ) :
   - trois bibliothèques, repliées elles aussi : Infrastructure, Clients, Sécurité et suivi ;
   - une recherche déplie les bibliothèques qui ont des modèles trouvés ;
