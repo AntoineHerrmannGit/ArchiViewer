@@ -38,7 +38,13 @@ public sealed class DependencyDiagramBuilder(IAnalysisTextMeasurer text) : IDepe
     // recalculée à l’ouverture avec la police réelle.
     private const double NotePadding = 10;
     private const double NoteSeparatorSpacing = 13;
-    private const double TextPadding = 36;
+    // Largeur laissée au titre d’un rectangle par le canevas : largeur − 48 (marge, intérieur et bordure) ; celle
+    // d’une note : largeur − 2 × NotePadding. Une petite réserve absorbe les arrondis de l’affichage.
+    private const double RectangleTextInset = 48;
+    private const double NoteTextInset = 2 * NotePadding;
+    private const double MeasureSlack = 4;
+    // Hauteur ajoutée au titre d’un rectangle (marges haut et bas).
+    private const double RectangleVerticalPadding = 36;
     private const double MinimumWidth = 160;
     private const double MaximumWidth = 420;
     private const double MinimumHeight = 64;
@@ -304,12 +310,13 @@ public sealed class DependencyDiagramBuilder(IAnalysisTextMeasurer text) : IDepe
         var widest = Math.Max(
             title.Max(line => text.MeasureWidth(line, AnalysisTextStyle.Title)),
             body.Select(line => text.MeasureWidth(line, AnalysisTextStyle.Body)).DefaultIfEmpty(0).Max());
-        var width = Math.Ceiling(Math.Clamp(widest + TextPadding, MinimumWidth, MaximumWidth) / 10) * 10;
-        var textWidth = width - TextPadding;
+        var inset = body.Count == 0 ? RectangleTextInset : NoteTextInset;
+        var width = Math.Ceiling(Math.Clamp(widest + inset + MeasureSlack, MinimumWidth, MaximumWidth) / 10) * 10;
+        var textWidth = width - inset;
 
         var titleHeight = text.MeasureHeight(string.Join('\n', title), AnalysisTextStyle.Title, textWidth);
         var height = body.Count == 0
-            ? Math.Max(MinimumHeight, titleHeight + TextPadding)
+            ? Math.Max(MinimumHeight, titleHeight + RectangleVerticalPadding)
             : 2 * NotePadding + titleHeight + NoteSeparatorSpacing +
               text.MeasureHeight(string.Join('\n', body), AnalysisTextStyle.Body, textWidth);
 

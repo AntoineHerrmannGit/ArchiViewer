@@ -230,19 +230,18 @@ public sealed class DependencyDiagramBuilderTests
     {
         // Mesure factice : titre 12 px par caractère et 20 px par ligne, paquets 4 px et 15 px.
         var builder = new DependencyDiagramBuilder(new FakeAnalysisTextMeasurer());
-        var document = builder.Build(Solution(
-            Project("ProjetAuNomTresLong", ["Domaine"], [Package("A"), Package("B")]),
-            Project("Domaine")));
+        var solution = Solution(
+            Project("ProjetAuNomTresLong", ["RectangleAuNomLong"], [Package("A"), Package("B")]),
+            Project("RectangleAuNomLong"));
+        var document = builder.Build(solution);
 
-        // Note : largeur 19 × 12 + 36 = 264 → 270 ; hauteur 10 + 2 × 20 + 13 + 2 × 15 + 10 = 103 → 110.
+        // Note : texte sur largeur − 20 ; 19 × 12 + 20 + 4 = 252 → 260 ; hauteur 10 + 2 × 20 + 13 + 2 × 15 + 10 = 103 → 110.
         var note = Node(document, "ProjetAuNomTresLong");
-        Assert.Equal((270, 110), (note.Width, note.Height));
-        // Rectangle : largeur minimale 160 ; hauteur 2 × 20 + 36 = 76 → 80.
-        var rectangle = Node(document, "Domaine");
-        Assert.Equal((160, 80), (rectangle.Width, rectangle.Height));
-        // L’estimation par défaut (9 px par caractère de titre) aurait donné une autre largeur.
-        Assert.Equal(210, Node(Builder.Build(Solution(
-            Project("ProjetAuNomTresLong", ["Domaine"], [Package("A"), Package("B")]),
-            Project("Domaine"))), "ProjetAuNomTresLong").Width);
+        Assert.Equal((260, 110), (note.Width, note.Height));
+        // Rectangle : titre sur largeur − 48 ; 18 × 12 + 48 + 4 = 268 → 270 ; hauteur 2 × 20 + 36 = 76 → 80.
+        var rectangle = Node(document, "RectangleAuNomLong");
+        Assert.Equal((270, 80), (rectangle.Width, rectangle.Height));
+        // L’estimation par défaut (9 px par caractère de titre) donne d’autres largeurs.
+        Assert.Equal(200, Node(Builder.Build(solution), "ProjetAuNomTresLong").Width);
     }
 }
