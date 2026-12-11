@@ -99,7 +99,8 @@ public sealed class LayoutCommand
         LayoutResult result;
         try
         {
-            result = await _diagram.RunExclusiveAsync(BusyTitle, token => engine.Compute(snapshot, token));
+            result = await _diagram.RunExclusiveAsync(BusyTitle,
+                (token, progress) => engine.Compute(snapshot, token, new LayoutProgressReporter(progress)));
             if (_diagram.IsReleased)
                 return;
             result.EnsureValidFor(_diagram.Editor.Document);
@@ -126,6 +127,26 @@ public sealed class LayoutCommand
         _diagram.AfterEdit();
         _diagram.RequestRecenter();
         _diagram.Status.Message = Describe(result.Report);
+    }
+
+    /// <summary>
+    /// Détail affiché sous la barre de progression : comment les défauts diminuent depuis le départ. Les
+    /// croisements sont toujours montrés ; les chevauchements et les liens passant sous une forme, s’il y en a eu.
+    /// Vide tant que le moteur n’a pas publié de défauts.
+    /// </summary>
+    public static string DescribeProgress(LayoutProgress progress)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        if (progress.Initial is not { } initial)
+            return string.Empty;
+
+        var best = progress.Best ?? initial;
+        var parts = new List<string> { $"Croisements de liens : {initial.Crossings} → {best.Crossings}" };
+        if (initial.Overlaps > 0 || best.Overlaps > 0)
+            parts.Add($"chevauchements : {initial.Overlaps} → {best.Overlaps}");
+        if (initial.EdgesThroughShapes > 0 || best.EdgesThroughShapes > 0)
+            parts.Add($"liens sous une forme : {initial.EdgesThroughShapes} → {best.EdgesThroughShapes}");
+        return string.Join(" ; ", parts);
     }
 
     /// <summary>

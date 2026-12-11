@@ -290,6 +290,67 @@ public sealed class CodeAnalysisTests : IDisposable
     }
 
     [Fact]
+    public async Task QuitterPuisDemarrer_RouvreLesOngletsDAnalyseDansLOrdre()
+    {
+        _fixture.Dialogs.OpenResults.Enqueue(TestServices.DemoPath);
+        _fixture.Shell.OpenCommand.Execute(null);
+        await AnalyzeAsync();
+        _fixture.Diagram.Editor.SetNodeTitle(_fixture.Diagram.Editor.Document.Nodes[0].Id, "Avant de quitter");
+
+        _fixture.Shell.Shutdown();
+
+        var saved = _fixture.SettingsStore.Load();
+        Assert.Equal([RecentItemKind.Diagram, RecentItemKind.Analysis], saved.OpenTabs.Select(tab => tab.Kind));
+        Assert.Equal(1, saved.ActiveTabIndex);
+
+        var analyzer = new FakeCodeAnalyzer();
+        using var restarted = Restart(analyzer);
+        restarted.Shell.Initialize();
+
+        Assert.Empty(analyzer.Requests);
+        Assert.Equal(2, restarted.Shell.Documents.Count);
+        Assert.Equal(TestServices.DemoPath, restarted.Shell.Documents[0].FilePath);
+        var analysis = restarted.Shell.Documents[1];
+        Assert.Same(analysis, restarted.Shell.ActiveDocument);
+        Assert.Equal(saved.OpenTabs[1].SnapshotId, analysis.Analysis?.SnapshotId);
+        Assert.Equal("Avant de quitter", analysis.Diagram.Editor.Document.Nodes[0].Title);
+        Assert.False(analysis.IsDirty);
+        Assert.Equal("Analyse rouverte : Exemple.faux", restarted.Status);
+    }
+
+    [Fact]
+    public void Demarrage_EtatDAnalysePerdu_OngletNonRouvert()
+    {
+        var tab = new RecentItem
+        {
+            Kind = RecentItemKind.Analysis,
+            Path = _source,
+            AnalyzerId = _analyzer.Id,
+            SnapshotId = Guid.NewGuid()
+        };
+        _fixture.SettingsStore.Save(new UserSettings { OpenTabs = [tab], ActiveTabIndex = 0 });
+
+        _fixture.Shell.Initialize();
+
+        Assert.Empty(_analyzer.Requests);
+        Assert.True(Assert.Single(_fixture.Shell.Documents).ShowsStartPage);
+        Assert.Equal("Analyse non rouverte : Exemple.faux (état introuvable)", _fixture.Status);
+        Assert.Empty(_fixture.SettingsStore.Load().OpenTabs);
+    }
+
+    /// <summary>Nouvelle session de l’application, avec les paramètres et les états d’analyse de celle-ci.</summary>
+    private PresentationFixture Restart(FakeCodeAnalyzer analyzer)
+    {
+        var restarted = new PresentationFixture(services => services.AddSingleton<ICodeAnalyzer>(analyzer));
+        File.Copy(_fixture.Directory.File("settings.json"), restarted.Directory.File("settings.json"));
+        var snapshots = Path.Combine(_fixture.Directory.Path, AnalysisSnapshotStore.FolderName);
+        var copies = Directory.CreateDirectory(Path.Combine(restarted.Directory.Path, AnalysisSnapshotStore.FolderName));
+        foreach (var file in Directory.GetFiles(snapshots))
+            File.Copy(file, Path.Combine(copies.FullName, Path.GetFileName(file)));
+        return restarted;
+    }
+
+    [Fact]
     public async Task SupprimerUneAnalyseRecente_SupprimeSonEtat()
     {
         await AnalyzeAsync();

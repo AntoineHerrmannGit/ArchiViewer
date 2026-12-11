@@ -15,6 +15,10 @@ public static class Labels
         new(DiagramShapeKind.Note, "Note")
     ];
 
+    /// <summary>Formes proposées pour une forme qui a un logo : les mêmes, plus l’icône.</summary>
+    public static IReadOnlyList<Option<DiagramShapeKind>> ShapesWithIcon { get; } =
+        [.. Shapes, new(DiagramShapeKind.Icon, "Icône")];
+
     public static IReadOnlyList<Option<DiagramTextAlignment>> TextAlignments { get; } =
     [
         new(DiagramTextAlignment.Left, "Gauche"),

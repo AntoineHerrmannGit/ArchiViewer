@@ -274,6 +274,22 @@ public sealed partial class DiagramViewModel : ObservableObject
         Status.Message = "Forme ajoutée";
     }
 
+    /// <summary>
+    /// Ajoute une forme préparée (modèle de bibliothèque) : au centre de la vue, en cascade, ou exactement à
+    /// <paramref name="position"/> pour un glisser-déposer. Une seule entrée d’historique.
+    /// </summary>
+    public void AddNode(DiagramNode node, Point2D? position = null)
+    {
+        if (!IsEditable)
+            return;
+
+        FinishTitleEdit(commit: true);
+        Editor.AddNode(node, position ?? ViewportCenter, CanvasSize, cascade: position is null);
+        AfterEdit();
+        SelectNode(node.Id);
+        Status.Message = $"Forme ajoutée : {node.Title}";
+    }
+
     public IReadOnlyList<DiagramNode> GetSelectedNodes() =>
         Editor.Document.Nodes.Where(node => Selection.NodeIds.Contains(node.Id)).ToList();
 
@@ -304,6 +320,27 @@ public sealed partial class DiagramViewModel : ObservableObject
             return;
         }
         Selection.SelectNodes(Editor.GetGroupMembers(id).Select(node => node.Id), id);
+    }
+
+    /// <summary>Vrai s’il y a au moins une forme à sélectionner et que le diagramme est modifiable.</summary>
+    public bool CanSelectAll => IsEditable && Editor.Document.Nodes.Count > 0;
+
+    /// <summary>
+    /// Tout sélectionner (Ctrl+A) : toutes les formes, donc tous les groupes entiers ; les liens suivent les formes
+    /// lors d’un déplacement. La forme principale reste celle qui l’était, si elle existe.
+    /// </summary>
+    public void SelectAll()
+    {
+        if (!CanSelectAll)
+            return;
+
+        FinishTitleEdit(commit: true);
+        var primary = Selection.PrimaryNodeId is { } current && Editor.Index.ContainsNode(current)
+            ? current
+            : Editor.Document.Nodes[^1].Id;
+        Selection.SelectNodes(Editor.Document.Nodes.Select(node => node.Id), primary);
+        var count = Editor.Document.Nodes.Count;
+        Status.Message = count == 1 ? "1 forme sélectionnée" : $"{count} formes sélectionnées";
     }
 
     public void SelectEdge(Guid edgeId)

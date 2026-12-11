@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\Services\ArchiViewer.Settings\ArchiViewer.Settings.csproj" />
     <ProjectReference Include="..\..\src\Core\ArchiViewer.Editing\ArchiViewer.Editing.csproj" />
     <ProjectReference Include="..\..\src\Core\ArchiViewer.Layout\ArchiViewer.Layout.csproj" />
+    <ProjectReference Include="..\..\src\Core\ArchiViewer.ShapeLibrary\ArchiViewer.ShapeLibrary.csproj" />
     <ProjectReference Include="..\..\src\GUI\ArchiViewer.Presentation\ArchiViewer.Presentation.csproj" />
     <ProjectReference Include="..\..\src\Core\ArchiViewer.Layout.Physics\ArchiViewer.Layout.Physics.csproj" />
     <ProjectReference Include="..\..\src\Core\ArchiViewer.Layout.Layered\ArchiViewer.Layout.Layered.csproj" />

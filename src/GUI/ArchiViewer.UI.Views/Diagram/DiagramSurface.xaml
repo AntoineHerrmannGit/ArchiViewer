@@ -7,7 +7,8 @@
         <Grid>
             <ScrollViewer x:Name="Scroller"
                           HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
-                          PanningMode="Both" Background="{DynamicResource ThemeCanvasSurfaceBrush}">
+                          PanningMode="Both" Background="{DynamicResource ThemeCanvasSurfaceBrush}"
+                          AllowDrop="True" DragOver="Scroller_DragOver" Drop="Scroller_Drop">
                 <Grid x:Name="Host" HorizontalAlignment="Left" VerticalAlignment="Top"
                       Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}">
                     <Grid.LayoutTransform>

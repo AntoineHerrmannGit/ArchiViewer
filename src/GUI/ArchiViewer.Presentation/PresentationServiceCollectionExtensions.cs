@@ -7,7 +7,9 @@ using ArchiViewer.Presentation.Documents;
 using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Presentation.Shell;
 using ArchiViewer.Presentation.Start;
+using ArchiViewer.Presentation.Toolbox;
 using ArchiViewer.Settings;
+using ArchiViewer.ShapeLibrary;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -30,9 +32,11 @@ public static class PresentationServiceCollectionExtensions
         services.AddArchiViewerPersistence();
         services.AddArchiViewerSettings(settingsPath);
         services.AddArchiViewerAnalysis();
+        services.AddArchiViewerShapeLibrary();
 
         services.TryAddSingleton<DiagramAppearance>();
         services.TryAddSingleton<StatusBarViewModel>();
+        services.TryAddSingleton<ToolboxSections>();
         services.TryAddTransient<DiagramViewModel>();
         services.TryAddSingleton<IDocumentFactory, DocumentFactory>();
         services.TryAddSingleton<IAnalysisSnapshotStore, AnalysisSnapshotStore>();

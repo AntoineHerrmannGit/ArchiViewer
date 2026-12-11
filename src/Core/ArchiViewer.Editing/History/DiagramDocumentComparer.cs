@@ -26,7 +26,7 @@ public static class DiagramDocumentComparer
         first.TextColor == second.TextColor && first.BorderColor == second.BorderColor &&
         first.BorderStyle == second.BorderStyle && first.BorderThickness == second.BorderThickness &&
         first.Filling == second.Filling && first.LayerOrder == second.LayerOrder &&
-        first.GroupId == second.GroupId &&
+        first.GroupId == second.GroupId && first.Icon == second.Icon &&
         (ReferenceEquals(first.ImageData, second.ImageData) ||
          first.ImageData is not null && second.ImageData is not null && first.ImageData.AsSpan().SequenceEqual(second.ImageData));
 

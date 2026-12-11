@@ -15,9 +15,11 @@ internal sealed class CrossingReduction(LayeredGraph graph, LayeredLayoutOptions
 
     /// <summary>
     /// Meilleur ordre trouvé depuis chaque départ, sans doublon, du moins au plus croisé (compté entre étages). Le
-    /// moteur les compare ensuite sur le tracé final.
+    /// moteur les compare ensuite sur le tracé final. <paramref name="onStartDone"/> reçoit la part des départs
+    /// traités.
     /// </summary>
-    public IReadOnlyList<List<List<int>>> Candidates(IReadOnlyList<double> initialX, CancellationToken cancellationToken)
+    public IReadOnlyList<List<List<int>>> Candidates(
+        IReadOnlyList<double> initialX, CancellationToken cancellationToken, Action<double>? onStartDone = null)
     {
         var starts = new List<Func<int, double>> { vertex => graph.Vertices[vertex].Order, vertex => initialX[vertex] };
         for (var seed = 1; seed <= options.ShuffledStarts; seed++)
@@ -34,6 +36,7 @@ internal sealed class CrossingReduction(LayeredGraph graph, LayeredLayoutOptions
             var (order, count) = Sweep(cancellationToken);
             if (!candidates.Any(candidate => candidate.Order.Zip(order).All(pair => pair.First.SequenceEqual(pair.Second))))
                 candidates.Add((order, count));
+            onStartDone?.Invoke((double)(starts.IndexOf(start) + 1) / starts.Count);
         }
         return candidates.OrderBy(candidate => candidate.Count).Select(candidate => candidate.Order).ToList();
     }

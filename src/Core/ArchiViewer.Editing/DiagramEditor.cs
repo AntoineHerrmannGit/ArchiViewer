@@ -91,6 +91,13 @@ public sealed class DiagramEditor
         RaiseHistoryChanged();
     }
 
+    /// <summary>Le document n’a jamais été enregistré (diagramme importé) : fermer l’onglet demandera confirmation.</summary>
+    public void MarkUnsaved()
+    {
+        _history.MarkUnsaved();
+        RaiseHistoryChanged();
+    }
+
     // ----- Historique -----
 
     public bool Undo() => Restore(_history.Undo());
@@ -135,7 +142,31 @@ public sealed class DiagramEditor
         TextNodeSizing.UpdateHeight(node, _textMeasurer);
         node.X = Clamp(center.X - node.Width / 2 + offset, canvasSize.Width - node.Width);
         node.Y = Clamp(center.Y - node.Height / 2 + offset, canvasSize.Height - node.Height);
+        return Insert(node);
+    }
 
+    /// <summary>
+    /// Ajoute une forme préparée par l’appelant (un modèle de bibliothèque), au premier plan, centrée sur
+    /// <paramref name="center"/> et maintenue dans le canevas. Avec <paramref name="cascade"/>, elle est décalée en
+    /// cascade comme une forme ajoutée par la boîte à outils ; sinon elle est posée exactement (glisser-déposer).
+    /// </summary>
+    public DiagramNode AddNode(DiagramNode node, Point2D center, Size2D canvasSize, bool cascade)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (Document.Nodes.Any(existing => existing.Id == node.Id))
+            throw new ArgumentException("Cette forme appartient déjà au diagramme.", nameof(node));
+
+        var offset = cascade ? Document.Nodes.Count % 6 * 35 : 0;
+        node.LayerOrder = LayerOrdering.GetFrontLayerOrder(Document);
+        node.GroupId = null;
+        TextNodeSizing.UpdateHeight(node, _textMeasurer);
+        node.X = Clamp(center.X - node.Width / 2 + offset, canvasSize.Width - node.Width);
+        node.Y = Clamp(center.Y - node.Height / 2 + offset, canvasSize.Height - node.Height);
+        return Insert(node);
+    }
+
+    private DiagramNode Insert(DiagramNode node)
+    {
         Document.Nodes.Add(node);
         _index.Rebuild(Document);
         _pending.Nodes.Add(node.Id);
@@ -210,17 +241,20 @@ public sealed class DiagramEditor
     }
 
     /// <summary>
-    /// Change la forme. Un texte ou une note suit son contenu ; une forme qui cesse d’en être un retrouve la
-    /// hauteur 100. La zone de texte d’une note est conservée, et réapparaît si la forme redevient une note.
+    /// Change la forme. Un texte, une note ou une icône suit son contenu ; une forme qui cesse d’en être un retrouve
+    /// la hauteur 100. La zone de texte d’une note et le logo sont conservés, et réapparaissent si la forme redevient
+    /// une note ou une icône. Seule une forme qui a un logo peut devenir une icône ; les autres sont ignorées.
     /// </summary>
     public void SetShape(IEnumerable<Guid> nodeIds, DiagramShapeKind shape) =>
-        UpdateNodes(nodeIds, node =>
-        {
-            var followedContent = node.IsText || node.IsNote;
-            node.Shape = shape;
-            if (followedContent && !node.IsText && !node.IsNote)
-                node.Height = DiagramNode.DefaultHeight;
-        });
+        UpdateNodes(
+            ResolveNodes(nodeIds).Where(node => shape != DiagramShapeKind.Icon || node.HasIcon).Select(node => node.Id),
+            node =>
+            {
+                var followedContent = node.FollowsContent;
+                node.Shape = shape;
+                if (followedContent && !node.FollowsContent)
+                    node.Height = DiagramNode.DefaultHeight;
+            });
 
     /// <summary>Modifie la zone de texte d’une note. La saisie au clavier (<paramref name="coalesceTextInput"/>) est fusionnée dans l’historique.</summary>
     public void SetNodeBody(Guid nodeId, string body, bool coalesceTextInput = false)
@@ -594,14 +628,23 @@ public sealed class DiagramEditor
         });
     }
 
-    /// <summary>Forme actuelle d’un lien, ou null si sa source ou sa cible manque.</summary>
+    /// <summary>
+    /// Forme actuelle d’un lien, telle qu’elle est dessinée, ou null si sa source ou sa cible manque (ou si le tracé est
+    /// impossible). Elle dépend des autres liens de ses deux formes, qui peuvent l’écarter du centre.
+    /// </summary>
     public EdgeShape? GetEdgeShape(Guid edgeId)
     {
         if (!_index.TryGetEdge(edgeId, out var edge) || _index.GetSource(edge) is not { } source ||
             _index.GetTarget(edge) is not { } target)
             return null;
 
-        return _edgeShapes.Build(edge, source, target);
+        var links = new List<EdgeLink>();
+        foreach (var neighbor in _index.GetAdjacentEdges(source.Id).Concat(_index.GetAdjacentEdges(target.Id)).Append(edge).Distinct())
+        {
+            if (_index.GetSource(neighbor) is { } from && _index.GetTarget(neighbor) is { } to)
+                links.Add(new EdgeLink(neighbor, from, to));
+        }
+        return _edgeShapes.BuildAll(links)[links.FindIndex(link => ReferenceEquals(link.Edge, edge))];
     }
 
     /// <summary>
@@ -630,7 +673,8 @@ public sealed class DiagramEditor
             _index.GetSource(edge) is not { } source || !_index.TryGetNode(edge.TargetId, out var target))
             return;
 
-        if (_edgeShapes.DragEditHandle(edge, source, target, point) is not { } adjustment)
+        var offsets = GetEdgeShape(edgeId)?.EndOffsets ?? EdgeEndOffsets.None;
+        if (_edgeShapes.DragEditHandle(edge, source, target, point, offsets) is not { } adjustment)
             return;
 
         adjustment.ApplyTo(edge);
@@ -740,6 +784,9 @@ public sealed class DiagramEditor
 
     private void RemoveEdge(DiagramEdge edge)
     {
+        // Les autres liens de ses formes peuvent se resserrer vers le centre : ils sont redessinés aussi.
+        foreach (var neighbor in _index.GetAdjacentEdges(edge.SourceId).Concat(_index.GetAdjacentEdges(edge.TargetId)))
+            _pending.Edges.Add(neighbor.Id);
         Document.Edges.Remove(edge);
         _pending.Edges.Add(edge.Id);
     }
@@ -789,7 +836,25 @@ public sealed class DiagramEditor
 
         var change = _pending;
         _pending = new ChangeSet();
+        AddSpreadNeighbors(change);
         Changed?.Invoke(this, new DiagramChangedEventArgs(change.DocumentReplaced, change.Nodes, change.Edges, change.LayersChanged));
+    }
+
+    /// <summary>
+    /// Un lien modifié peut en écarter d’autres sur ses deux formes (<see cref="EdgeEndSpreading"/>) : les autres liens
+    /// de ces formes sont signalés eux aussi, pour être redessinés.
+    /// </summary>
+    private void AddSpreadNeighbors(ChangeSet change)
+    {
+        if (change.DocumentReplaced)
+            return;
+        foreach (var edgeId in change.Edges.ToList())
+        {
+            if (!_index.TryGetEdge(edgeId, out var edge))
+                continue;
+            foreach (var neighbor in _index.GetAdjacentEdges(edge.SourceId).Concat(_index.GetAdjacentEdges(edge.TargetId)))
+                change.Edges.Add(neighbor.Id);
+        }
     }
 
     private void RaiseHistoryChanged() => HistoryChanged?.Invoke(this, EventArgs.Empty);

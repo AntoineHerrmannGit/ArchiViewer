@@ -1,57 +1,55 @@
 using ArchiViewer.Domain.Diagrams;
-using ArchiViewer.Domain.Styling;
 using ArchiViewer.Geometry.Paths;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Geometry.Shapes;
 
 namespace ArchiViewer.Geometry.Edges;
 
-/// <summary>Calcul des liens : extrémités, tracé, flèches, libellé et poignée, délégués au tracé du lien.</summary>
+/// <summary>
+/// Tracé dessiné des liens. Le tracé (délégué au tracé du lien) va d’un centre à l’autre, ou part à angle droit vers
+/// les points de passage ; il est ensuite découpé au contour réel des deux formes (<see cref="EdgeClipping"/>).
+/// Flèches et libellé suivent le tracé découpé ; la poignée d’édition reste calculée sur le tracé complet. Les points
+/// visés peuvent être décalés pour écarter les liens qui arriveraient au même endroit (<see cref="EdgeEndSpreading"/>).
+/// </summary>
 public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBuilder
 {
-    public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target)
+    private readonly SearchEdgeShapeBuilder _search = new(routers);
+
+    public IEdgeShapeBuilder SearchShapes => _search;
+
+    public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target) =>
+        Build(edge, source, target, EdgeEndOffsets.None);
+
+    public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
     {
         ArgumentNullException.ThrowIfNull(edge);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
-        return BuildShape(routers.Get(edge.Routing), edge, source, target);
+        var router = routers.Get(edge.Routing);
+        var route = CreateRoute(edge, source, target, offsets);
+        var figure = EdgeClipping.Clip(new PathFigure2D(route.Start, router.BuildSegments(route)), source, target);
+        return EdgeShapeAssembler.Assemble(router, route, figure, offsets);
     }
 
-    public EdgeRouteAdjustment? DragEditHandle(DiagramEdge edge, DiagramNode source, DiagramNode target, Point2D point) =>
-        routers.Get(edge.Routing).DragEditHandle(CreateRoute(edge, source, target), point);
+    public IReadOnlyList<EdgeShape?> BuildAll(IReadOnlyList<EdgeLink> links) => EdgeEndSpreading.BuildAll(this, links);
 
-    private static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target)
+    public EdgeRouteAdjustment? DragEditHandle(
+        DiagramEdge edge, DiagramNode source, DiagramNode target, Point2D point, EdgeEndOffsets offsets = default) =>
+        routers.Get(edge.Routing).DragEditHandle(CreateRoute(edge, source, target, offsets), point);
+
+    private static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
     {
         if (edge.HasWaypoints)
         {
             var first = edge.Waypoints[0];
             var last = edge.Waypoints[^1];
             return new(edge, source, target,
-                NodeGeometry.GetOrthogonalAttachment(source, new Point2D(first.X, first.Y)),
-                NodeGeometry.GetOrthogonalAttachment(target, new Point2D(last.X, last.Y)));
+                NodeGeometry.GetInnerAttachment(source, new Point2D(first.X, first.Y)) + offsets.Source,
+                NodeGeometry.GetInnerAttachment(target, new Point2D(last.X, last.Y)) + offsets.Target);
         }
 
         return new(edge, source, target,
-            NodeGeometry.GetConnectionPoint(source, target),
-            NodeGeometry.GetConnectionPoint(target, source));
-    }
-
-    private static EdgeShape BuildShape(IEdgeRouter router, DiagramEdge edge, DiagramNode source, DiagramNode target)
-    {
-        var route = CreateRoute(edge, source, target);
-        var figure = new PathFigure2D(route.Start, router.BuildSegments(route));
-        var (anchor, tangent) = router.GetLabelAnchor(route);
-        var (first, last) = router.GetArrowTangentPoints(route);
-        var isStroked = edge.StrokeStyle != LineStyle.Transparent;
-        return new EdgeShape(
-            figure,
-            anchor,
-            tangent,
-            EdgeLabelPlacement.GetCenter(anchor, tangent, edge.LabelOffsetAlong, edge.LabelOffsetPerpendicular),
-            ArrowHead.Create(route.Start, first),
-            isStroked && edge.Direction == EdgeDirection.Both,
-            ArrowHead.Create(route.End, last),
-            isStroked && edge.Direction is EdgeDirection.Forward or EdgeDirection.Both,
-            router.GetEditHandle(route));
+            NodeGeometry.GetCenter(source) + offsets.Source,
+            NodeGeometry.GetCenter(target) + offsets.Target);
     }
 }

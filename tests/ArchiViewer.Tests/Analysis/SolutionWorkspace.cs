@@ -32,14 +32,14 @@ public sealed class SolutionWorkspace : IDisposable
         </Project>
         """;
 
-    /// <summary>Dossier racine du dépôt ArchiViewer (celui qui contient AchiViewer.slnx).</summary>
+    /// <summary>Dossier racine du dépôt ArchiViewer (celui qui contient ArchiViewer.slnx).</summary>
     public static string RepositoryRoot
     {
         get
         {
             for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
             {
-                if (File.Exists(Path.Combine(directory.FullName, "AchiViewer.slnx")))
+                if (File.Exists(Path.Combine(directory.FullName, "ArchiViewer.slnx")))
                     return directory.FullName;
             }
             throw new InvalidOperationException("Dépôt ArchiViewer introuvable.");

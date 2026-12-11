@@ -16,8 +16,14 @@ public sealed record UserSettings
     /// <summary>Position de la barre d’onglets.</summary>
     public DocumentTabPlacement TabPlacement { get; init; } = DocumentTabPlacement.Top;
 
-    /// <summary>Documents ouverts dans les onglets, dans l’ordre, rouverts au démarrage.</summary>
-    public IReadOnlyList<string> OpenDocumentPaths { get; init; } = [];
+    /// <summary>
+    /// Onglets ouverts, dans l’ordre, rouverts au démarrage : diagrammes (leur fichier) et analyses (leur état
+    /// mémorisé). Les onglets vierges ou sur la page d’accueil n’y figurent pas.
+    /// </summary>
+    public IReadOnlyList<RecentItem> OpenTabs { get; init; } = [];
+
+    /// <summary>Position de l’onglet actif dans <see cref="OpenTabs"/>, ou null.</summary>
+    public int? ActiveTabIndex { get; init; }
 
     /// <summary>Fichiers récents de la page d’accueil, le plus récent en premier (au plus 10).</summary>
     public IReadOnlyList<RecentItem> RecentItems { get; init; } = [];
@@ -41,12 +47,13 @@ public sealed record UserSettings
         ShowCanvasGrid == other.ShowCanvasGrid &&
         LastDocumentPath == other.LastDocumentPath &&
         TabPlacement == other.TabPlacement &&
-        (OpenDocumentPaths ?? []).SequenceEqual(other.OpenDocumentPaths ?? []) &&
+        (OpenTabs ?? []).SequenceEqual(other.OpenTabs ?? []) &&
+        ActiveTabIndex == other.ActiveTabIndex &&
         (RecentItems ?? []).SequenceEqual(other.RecentItems ?? []) &&
         LastAnalyzerId == other.LastAnalyzerId &&
         OptimizeAfterAnalysis == other.OptimizeAfterAnalysis &&
         SettingsEquality.Equal(AnalysisOptions, other.AnalysisOptions);
 
     public override int GetHashCode() =>
-        HashCode.Combine(DefaultTheme, ApplicationFontFamily, DiagramFontFamily, ShowCanvasGrid, LastDocumentPath, TabPlacement, OpenDocumentPaths?.Count ?? 0);
+        HashCode.Combine(DefaultTheme, ApplicationFontFamily, DiagramFontFamily, ShowCanvasGrid, LastDocumentPath, TabPlacement, OpenTabs?.Count ?? 0);
 }

@@ -16,12 +16,6 @@ public interface IEdgeRouter
     /// <summary>Segments d’un lien à cible unique, à partir de <see cref="SingleTargetRoute.Start"/>.</summary>
     IReadOnlyList<PathSegment2D> BuildSegments(SingleTargetRoute route);
 
-    /// <summary>Point d’ancrage du libellé et tangente unitaire en ce point.</summary>
-    (Point2D Position, Vector2D Tangent) GetLabelAnchor(SingleTargetRoute route);
-
-    /// <summary>Points qui orientent la flèche de départ (First) et la flèche d’arrivée (Last).</summary>
-    (Point2D First, Point2D Last) GetArrowTangentPoints(SingleTargetRoute route);
-
     /// <summary>Position de la poignée d’édition du tracé, ou null s’il n’en a pas.</summary>
     Point2D? GetEditHandle(SingleTargetRoute route);
 

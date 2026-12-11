@@ -43,6 +43,8 @@ public sealed class PresentationFixture : IDisposable
     public PropertiesViewModel Properties => Shell.Properties;
     public IUserSettingsStore SettingsStore => _services.GetRequiredService<IUserSettingsStore>();
     public ILayoutEngineCatalog Layouts => _services.GetRequiredService<ILayoutEngineCatalog>();
+    public ArchiViewer.Persistence.Import.IDiagramImporterCatalog Importers =>
+        _services.GetRequiredService<ArchiViewer.Persistence.Import.IDiagramImporterCatalog>();
     public string Status => Diagram.Status.Message;
 
     /// <summary>Charge un document de formes (et de liens) comme s’il venait d’être ouvert.</summary>

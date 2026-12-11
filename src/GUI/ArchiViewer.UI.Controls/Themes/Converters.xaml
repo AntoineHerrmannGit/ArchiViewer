@@ -8,4 +8,5 @@
     <conv:VisibilityConverter x:Key="Visibility"/>
     <conv:InverseBooleanConverter x:Key="InverseBoolean"/>
     <conv:FontFamilyConverter x:Key="FontFamily"/>
+    <conv:IconGeometryConverter x:Key="IconGeometry"/>
 </ResourceDictionary>

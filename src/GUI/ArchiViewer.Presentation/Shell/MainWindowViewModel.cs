@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using ArchiViewer.Analysis;
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Persistence.Export;
+using ArchiViewer.Persistence.Import;
 using ArchiViewer.Persistence.Files;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.Presentation.Documents;
@@ -45,6 +46,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         StatusBarViewModel status,
         IDiagramFileService files,
         IDiagramExporterCatalog exporters,
+        IDiagramImporterCatalog importers,
         IEnumerable<IDiagramImageExporter> imageExporters,
         IUserSettingsStore settingsStore,
         IDialogService dialogs,
@@ -76,11 +78,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         PreviousDocumentCommand = new RelayCommand(() => ActivateRelative(-1));
         UndoCommand = new RelayCommand(() => Diagram.Undo(), () => Diagram.Editor.CanUndo && !Diagram.IsBusy);
         RedoCommand = new RelayCommand(() => Diagram.Redo(), () => Diagram.Editor.CanRedo && !Diagram.IsBusy);
+        SelectAllCommand = new RelayCommand(() => Diagram.SelectAll(), () => !IsStartPageActive && Diagram.CanSelectAll);
         ToggleDarkModeCommand = new RelayCommand(ToggleDarkMode);
         OpenSettingsCommand = new RelayCommand(OpenSettings);
         ShowTipsCommand = new RelayCommand(() => IsTipsOpen = true);
         CloseTipsCommand = new RelayCommand(() => IsTipsOpen = false);
         SetTabPlacementCommand = new RelayCommand<DocumentTabPlacement>(SetTabPlacement);
+
+        ImportItems = importers.Importers
+            .Select(importer => new ExportMenuItem($"Depuis _{importer.FormatName}…", new RelayCommand(() => _ = ImportAsync(importer))))
+            .ToArray();
 
         ExportItems =
         [
@@ -116,8 +123,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(Toolbox));
             OnPropertyChanged(nameof(CurrentFile));
             OnPropertyChanged(nameof(DocumentTitle));
-            UndoCommand.NotifyCanExecuteChanged();
-            RedoCommand.NotifyCanExecuteChanged();
+            RefreshEditCommands();
             RaiseStartPageChanged();
         }
     }
@@ -136,6 +142,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public RelayCommand PreviousDocumentCommand { get; }
     public RelayCommand UndoCommand { get; }
     public RelayCommand RedoCommand { get; }
+
+    /// <summary>Édition › Tout sélectionner (Ctrl+A) : toutes les formes du diagramme de l’onglet actif.</summary>
+    public RelayCommand SelectAllCommand { get; }
     public RelayCommand ToggleDarkModeCommand { get; }
     public RelayCommand OpenSettingsCommand { get; }
     public RelayCommand ShowTipsCommand { get; }
@@ -186,24 +195,40 @@ public sealed partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(TabPlacement));
         StartPage.Refresh(_settings.RecentItems);
 
-        var paths = _settings.OpenDocumentPaths.Count > 0
-            ? _settings.OpenDocumentPaths
-            : string.IsNullOrWhiteSpace(_settings.LastDocumentPath) ? [] : [_settings.LastDocumentPath];
-        DocumentViewModel? lastDocument = null;
-        foreach (var path in paths)
+        // Sans onglets mémorisés, le dernier document ouvert est rouvert seul.
+        var tabs = _settings.OpenTabs.Count > 0
+            ? _settings.OpenTabs
+            : string.IsNullOrWhiteSpace(_settings.LastDocumentPath) ? [] : [RecentItem.ForDiagram(_settings.LastDocumentPath)];
+        var activeIndex = _settings.OpenTabs.Count > 0 ? _settings.ActiveTabIndex : 0;
+        DocumentViewModel? activeDocument = null;
+        for (var index = 0; index < tabs.Count; index++)
         {
-            var document = FindDocument(path) ?? OpenInNewTab(path);
-            if (document is not null && SamePath(path, _settings.LastDocumentPath))
-                lastDocument = document;
+            var document = RestoreTab(tabs[index]);
+            if (document is not null && index == activeIndex)
+                activeDocument = document;
         }
 
-        if (lastDocument is not null)
-            ActiveDocument = lastDocument;
-        if (paths.Count > 0)
+        if (activeDocument is not null)
+            ActiveDocument = activeDocument;
+        if (tabs.Count > 0)
             RememberDocuments();
     }
 
+    /// <summary>Rouvre un onglet de la session précédente : un diagramme depuis son fichier, une analyse dans son état mémorisé.</summary>
+    private DocumentViewModel? RestoreTab(RecentItem tab) =>
+        tab.Kind == RecentItemKind.Diagram
+            ? FindDocument(tab.Path) ?? OpenInNewTab(tab.Path)
+            : RestoreAnalysisTab(tab);
+
     // ----- Onglets -----
+
+    /// <summary>Met à jour Annuler, Rétablir et Tout sélectionner (historique, onglet actif ou état occupé changés).</summary>
+    private void RefreshEditCommands()
+    {
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+        SelectAllCommand.NotifyCanExecuteChanged();
+    }
 
     private DocumentViewModel AddDocument(int? index = null)
     {
@@ -213,8 +238,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (!ReferenceEquals(document, ActiveDocument))
                 return;
-            UndoCommand.NotifyCanExecuteChanged();
-            RedoCommand.NotifyCanExecuteChanged();
+            RefreshEditCommands();
         };
         document.PropertyChanged += (_, e) =>
         {
@@ -229,8 +253,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (e.PropertyName != nameof(DiagramViewModel.IsBusy) || !ReferenceEquals(document, ActiveDocument))
                 return;
-            UndoCommand.NotifyCanExecuteChanged();
-            RedoCommand.NotifyCanExecuteChanged();
+            RefreshEditCommands();
         };
         Documents.Insert(index ?? Documents.Count, document);
         return document;
@@ -409,6 +432,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         // Une analyse enregistrée devient un diagramme ordinaire : son dernier état reste proposé par l’accueil.
         RememberAnalysisState(document, moveToTop: false);
         document.Analysis = null;
+        document.ImportedFrom = null;
         document.FilePath = path;
         if (ReferenceEquals(document, ActiveDocument))
         {
@@ -502,16 +526,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Mémorise les fichiers ouverts (dans l’ordre des onglets) et celui de l’onglet actif.</summary>
+    /// <summary>Mémorise les onglets ouverts (dans leur ordre) et l’onglet actif.</summary>
     private void RememberDocuments()
     {
-        var updated = _settings with
-        {
-            OpenDocumentPaths = Documents.Where(document => document.FilePath is not null).Select(document => document.FilePath!).ToArray(),
-            LastDocumentPath = ActiveDocument.FilePath ?? _settings.LastDocumentPath
-        };
-        if (updated.LastDocumentPath == _settings.LastDocumentPath &&
-            updated.OpenDocumentPaths.SequenceEqual(_settings.OpenDocumentPaths))
+        var updated = WithOpenTabs();
+        if (updated.Equals(_settings))
             return;
 
         _settings = updated;
@@ -527,7 +546,34 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Fermeture de l’application : mémorise l’onglet actif pour le rouvrir en premier.</summary>
+    /// <summary>Paramètres avec les onglets à rouvrir : diagrammes enregistrés et analyses, dans l’ordre des onglets.</summary>
+    private UserSettings WithOpenTabs()
+    {
+        var tabs = new List<RecentItem>();
+        int? active = null;
+        foreach (var document in Documents)
+        {
+            if (ToOpenTab(document) is not { } tab)
+                continue;
+            if (ReferenceEquals(document, ActiveDocument))
+                active = tabs.Count;
+            tabs.Add(tab);
+        }
+
+        return _settings with
+        {
+            OpenTabs = tabs,
+            ActiveTabIndex = active,
+            LastDocumentPath = ActiveDocument.FilePath ?? _settings.LastDocumentPath
+        };
+    }
+
+    private static RecentItem? ToOpenTab(DocumentViewModel document) =>
+        document.FilePath is { } path ? RecentItem.ForDiagram(path)
+        : document.Analysis is { } origin && !document.ShowsStartPage ? ToRecent(origin)
+        : null;
+
+    /// <summary>Fermeture de l’application : mémorise l’état des analyses et les onglets, pour les rouvrir au démarrage.</summary>
     public void Shutdown()
     {
         foreach (var document in Documents)
@@ -544,10 +590,10 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     private void RememberDocumentsSilently()
     {
-        var active = ActiveDocument.FilePath ?? _settings.LastDocumentPath;
-        if (active == _settings.LastDocumentPath)
+        var updated = WithOpenTabs();
+        if (updated.Equals(_settings))
             return;
-        _settings = _settings with { LastDocumentPath = active };
+        _settings = updated;
         _settingsStore.Save(_settings);
     }
 

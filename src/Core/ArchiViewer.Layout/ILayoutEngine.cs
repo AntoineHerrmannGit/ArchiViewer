@@ -19,6 +19,14 @@ public interface ILayoutEngine
     bool IsRecommendedFor(DiagramKind kind) => kind == DiagramKind.Drawing;
 
     /// <summary>Calcule les positions (coin supérieur gauche) des formes.</summary>
+    /// <param name="document">Document à disposer ; le moteur ne le modifie pas.</param>
+    /// <param name="cancellationToken">Annulation, vérifiée régulièrement.</param>
+    /// <param name="progress">
+    /// Avancement, facultatif. Il peut être publié depuis plusieurs fils ; il ne change jamais le résultat.
+    /// </param>
     /// <exception cref="LayoutException">La mise en page est impossible.</exception>
-    LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default);
+    LayoutResult Compute(
+        DiagramDocument document,
+        CancellationToken cancellationToken = default,
+        IProgress<LayoutProgress>? progress = null);
 }

@@ -66,16 +66,20 @@
                         <TextBlock Text="Alignement du texte" Style="{StaticResource SectionHeader}"/>
                         <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding TextAlignmentOptions}" SelectedValue="{Binding TextAlignment}"/>
                     </StackPanel>
-                    <StackPanel Visibility="{Binding IsNotText, Converter={StaticResource Visibility}}">
+                    <StackPanel Visibility="{Binding HasBox, Converter={StaticResource Visibility}}">
                         <TextBlock Text="APPARENCE" Style="{StaticResource SectionHeader}"/>
                         <TextBlock Text="Remplissage" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,0,0,5"/>
                         <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding FillingOptions}" SelectedValue="{Binding Filling}"/>
                         <TextBlock Text="Couleur du fond" Style="{StaticResource FieldLabel}"/>
                         <ContentControl Content="{Binding FillColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
                     </StackPanel>
+                    <StackPanel Visibility="{Binding IsIcon, Converter={StaticResource Visibility}}">
+                        <TextBlock Text="Couleur du logo" Style="{StaticResource SectionHeader}"/>
+                        <ContentControl Content="{Binding BorderColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
+                    </StackPanel>
                     <TextBlock Text="Couleur du texte" Style="{StaticResource SectionHeader}"/>
                     <ContentControl Content="{Binding TextColor}" ContentTemplate="{StaticResource ColorPaletteTemplate}" Focusable="False"/>
-                    <StackPanel Visibility="{Binding IsNotText, Converter={StaticResource Visibility}}">
+                    <StackPanel Visibility="{Binding HasBox, Converter={StaticResource Visibility}}">
                         <TextBlock Text="Contour" Style="{StaticResource SectionHeader}"/>
                         <TextBlock Text="Style" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,0,0,5"/>
                         <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding BorderStyleOptions}" SelectedValue="{Binding BorderStyle}"/>
@@ -84,7 +88,7 @@
                         <TextBlock Text="Épaisseur" FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}" Margin="0,4,0,0"/>
                         <Slider Minimum="1" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding BorderThickness}"/>
                     </StackPanel>
-                    <StackPanel Visibility="{Binding IsNotText, Converter={StaticResource Visibility}}">
+                    <StackPanel Visibility="{Binding HasBox, Converter={StaticResource Visibility}}">
                         <TextBlock Text="Image personnalisée" Style="{StaticResource SectionHeader}"/>
                         <Button Content="Choisir une image…" Command="{Binding ChooseImageCommand}"/>
                         <Button Content="Retirer l’image" Command="{Binding RemoveImageCommand}"/>

@@ -17,6 +17,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         _shell = shell;
         DataContext = shell;
+        var import = new MenuItem { Header = "_Importer" };
+        foreach (var item in shell.ImportItems)
+            import.Items.Add(new MenuItem { Header = item.Header, Command = item.Command });
+        FileMenu.Items.Add(import);
         foreach (var item in shell.ExportItems)
             FileMenu.Items.Add(new MenuItem { Header = item.Header, Command = item.Command });
         shell.PropertyChanged += (_, e) =>
@@ -68,7 +72,8 @@ public partial class MainWindow : Window
     /// Ctrl+Z annule, Ctrl+Y ou Ctrl+Maj+Z rétablit, Suppr efface la sélection hors des champs de saisie ;
     /// Ctrl+Tab et Ctrl+Maj+Tab changent d’onglet, Ctrl+F4 ferme l’onglet actif ;
     /// Ctrl+N ouvre un nouvel onglet sur la page d’accueil, Ctrl+S enregistre le diagramme de l’onglet actif
-    /// (dans son fichier, ou après le choix d’un fichier s’il n’a jamais été enregistré).
+    /// (dans son fichier, ou après le choix d’un fichier s’il n’a jamais été enregistré) ;
+    /// Ctrl+A sélectionne toutes les formes, sauf dans un champ de saisie (le texte y est sélectionné).
     /// </summary>
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -94,6 +99,13 @@ public partial class MainWindow : Window
         if (control && !shift && e.Key is Key.N or Key.S)
         {
             (e.Key == Key.N ? _shell.NewCommand : _shell.SaveCommand).Execute(null);
+            e.Handled = true;
+            return;
+        }
+
+        if (control && !shift && e.Key == Key.A && Keyboard.FocusedElement is not TextBoxBase)
+        {
+            _shell.SelectAllCommand.Execute(null);
             e.Handled = true;
             return;
         }

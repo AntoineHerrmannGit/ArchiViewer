@@ -21,6 +21,8 @@ public sealed class ShapePropertiesViewModel : PanelViewModel
     private LineStyle _borderStyle;
     private double _borderThickness = 1;
     private bool _isText;
+    private bool _isIcon;
+    private IReadOnlyList<Option<DiagramShapeKind>> _shapeOptions = Labels.Shapes;
     private bool _hasImage;
     private string _imageHint = "Aucune image";
 
@@ -34,7 +36,12 @@ public sealed class ShapePropertiesViewModel : PanelViewModel
         RemoveImageCommand = new RelayCommand(RemoveImage);
     }
 
-    public IReadOnlyList<Option<DiagramShapeKind>> ShapeOptions => Labels.Shapes;
+    /// <summary>Formes proposées : l’icône s’y ajoute quand la forme a un logo.</summary>
+    public IReadOnlyList<Option<DiagramShapeKind>> ShapeOptions
+    {
+        get => _shapeOptions;
+        private set => SetProperty(ref _shapeOptions, value);
+    }
     public IReadOnlyList<Option<DiagramTextAlignment>> TextAlignmentOptions => Labels.TextAlignments;
     public IReadOnlyList<Option<FillingStyle>> FillingOptions => Labels.Fillings;
     public IReadOnlyList<Option<LineStyle>> BorderStyleOptions => Labels.LineStyles;
@@ -116,12 +123,27 @@ public sealed class ShapePropertiesViewModel : PanelViewModel
             if (SetProperty(ref _isText, value))
             {
                 OnPropertyChanged(nameof(IsNotText));
+                OnPropertyChanged(nameof(HasBox));
                 OnPropertyChanged(nameof(ShowsTextAlignment));
             }
         }
     }
 
     public bool IsNotText => !IsText;
+
+    /// <summary>Icône : fond, contour et image masqués ; la couleur du contour devient celle du logo.</summary>
+    public bool IsIcon
+    {
+        get => _isIcon;
+        private set
+        {
+            if (SetProperty(ref _isIcon, value))
+                OnPropertyChanged(nameof(HasBox));
+        }
+    }
+
+    /// <summary>Vrai pour les formes dessinées dans un cadre (ni texte ni icône) : fond, contour, image.</summary>
+    public bool HasBox => !IsText && !IsIcon;
 
     /// <summary>Note : zone de texte et séparation proposées.</summary>
     public bool IsNote
@@ -166,6 +188,7 @@ public sealed class ShapePropertiesViewModel : PanelViewModel
         }
 
         _nodeId = node.Id;
+        ShapeOptions = node.HasIcon ? Labels.ShapesWithIcon : Labels.Shapes;
         Title = node.Title;
         Body = node.Body;
         ShowBodySeparator = node.ShowBodySeparator;
@@ -176,6 +199,7 @@ public sealed class ShapePropertiesViewModel : PanelViewModel
         BorderThickness = node.BorderThickness;
         IsText = node.IsText;
         IsNote = node.IsNote;
+        IsIcon = node.IsIcon;
         HasImage = node.HasImage;
         ImageHint = _diagram.EmbeddedImageFileName is { } fileName && node.HasImage
             ? $"{fileName} (intégrée)"

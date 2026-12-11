@@ -38,8 +38,8 @@ public sealed class JsonUserSettingsStore(IFileStorage storage, UserSettingsLoca
             string.IsNullOrWhiteSpace(settings.ApplicationFontFamily) ||
             string.IsNullOrWhiteSpace(settings.DiagramFontFamily) ||
             !Enum.IsDefined(settings.TabPlacement) ||
-            settings.OpenDocumentPaths is null ||
-            settings.OpenDocumentPaths.Any(string.IsNullOrWhiteSpace) ||
+            settings.OpenTabs is null ||
+            !settings.OpenTabs.All(tab => IsValid(tab) && (tab!.Kind != RecentItemKind.Analysis || tab.SnapshotId is not null)) ||
             settings.RecentItems is null ||
             !settings.RecentItems.All(IsValid) ||
             settings.AnalysisOptions is null ||

@@ -16,6 +16,7 @@ public sealed class DocumentViewModel : ObservableObject
     public const string StartPageTitle = "Accueil";
 
     private string? _filePath;
+    private string? _importedFrom;
     private AnalysisOrigin? _analysis;
     private bool _showsStartPage = true;
     private bool _isActive;
@@ -57,6 +58,18 @@ public sealed class DocumentViewModel : ObservableObject
         }
     }
 
+    /// <summary>Fichier d’un autre format importé dans ce document, tant qu’il n’est pas enregistré.</summary>
+    public string? ImportedFrom
+    {
+        get => _importedFrom;
+        set
+        {
+            if (!SetProperty(ref _importedFrom, value))
+                return;
+            RaiseTitleChanged();
+        }
+    }
+
     /// <summary>Source analysée, pour un diagramme produit par une analyse et pas encore enregistré dans un fichier.</summary>
     public AnalysisOrigin? Analysis
     {
@@ -80,12 +93,13 @@ public sealed class DocumentViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Nom du fichier sans extension, sinon nom de la source analysée, sinon « Accueil » sur la page d’accueil,
-    /// sinon « Diagramme sans titre ».
+    /// Nom du fichier sans extension, sinon nom de la source analysée ou du fichier importé, sinon « Accueil » sur la
+    /// page d’accueil, sinon « Diagramme sans titre ».
     /// </summary>
     public string Title =>
         FilePath is not null ? Path.GetFileNameWithoutExtension(FilePath)
         : Analysis is not null ? Path.GetFileNameWithoutExtension(Analysis.SourcePath.TrimEnd('\\', '/'))
+        : ImportedFrom is not null ? Path.GetFileNameWithoutExtension(ImportedFrom)
         : ShowsStartPage ? StartPageTitle
         : UntitledDocumentTitle;
 
@@ -95,7 +109,7 @@ public sealed class DocumentViewModel : ObservableObject
     public string TabTitle => IsDirty ? $"{Title}*" : Title;
 
     /// <summary>Chemin complet du fichier ou de la source analysée, sinon titre.</summary>
-    public string ToolTip => FilePath ?? Analysis?.SourcePath ?? Title;
+    public string ToolTip => FilePath ?? Analysis?.SourcePath ?? ImportedFrom ?? Title;
 
     /// <summary>Vrai pour l’onglet affiché.</summary>
     public bool IsActive
@@ -108,7 +122,7 @@ public sealed class DocumentViewModel : ObservableObject
     /// Document neuf, vide et jamais modifié (page d’accueil ou canevas vierge) : il peut être remplacé par un
     /// document ouvert ou analysé.
     /// </summary>
-    public bool IsPristine => FilePath is null && Analysis is null && !Diagram.IsBusy && !HasContent;
+    public bool IsPristine => FilePath is null && Analysis is null && ImportedFrom is null && !Diagram.IsBusy && !HasContent;
 
     /// <summary>Formes, liens ou historique : le diagramme n’est plus vierge.</summary>
     private bool HasContent =>

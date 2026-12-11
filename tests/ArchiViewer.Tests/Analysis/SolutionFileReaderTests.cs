@@ -91,7 +91,7 @@ public sealed class SolutionFileReaderTests
     [Fact]
     public void SolutionDuDepot_ToutesLesEntreesSontDesProjetsCSharp()
     {
-        var solution = SolutionFileReader.Read(Path.Combine(SolutionWorkspace.RepositoryRoot, "AchiViewer.slnx"));
+        var solution = SolutionFileReader.Read(Path.Combine(SolutionWorkspace.RepositoryRoot, "ArchiViewer.slnx"));
 
         Assert.Empty(solution.IgnoredEntries);
         Assert.Contains(solution.Projects, project => project is { Name: "ArchiViewer.Domain", SolutionFolder: "Domain" });

@@ -6,7 +6,7 @@ canevas. Elle permet de :
 - placer des formes, des textes et des notes (un titre et une zone de texte), puis les relier par des liens ;
 - regrouper des formes ;
 - optimiser automatiquement la disposition ;
-- enregistrer en JSON, ou exporter en DOT ou en PNG.
+- enregistrer en JSON ; exporter en DOT, GraphML, CSV ou PNG ; importer depuis JSON, DOT, GraphML ou CSV.
 
 Plusieurs diagrammes peuvent être ouverts à la fois, chacun dans son onglet.
 
@@ -30,15 +30,16 @@ dotnet run --project .\src\GUI\ArchiViewer.App
 Pour compiler toute la solution, puis lancer les tests :
 
 ```powershell
-dotnet build .\AchiViewer.slnx --configuration Release
-dotnet test  .\AchiViewer.slnx
+dotnet build .\ArchiViewer.slnx --configuration Release
+dotnet test  .\ArchiViewer.slnx
 ```
 
 ## Créer un diagramme
 
 1. **Nouveau diagramme** : **Fichier › Nouveau** (`Ctrl+N`) ouvre un diagramme vierge dans un nouvel onglet.
 2. **Formes** :
-   - ajoutez un rectangle, une ellipse, un losange, un texte ou une note depuis la boîte à outils, à gauche ;
+   - ajoutez un rectangle, une ellipse, un losange, un texte ou une note depuis la boîte à outils, à gauche, ou
+     une forme de ses bibliothèques (serveur, base de données, file de messages…) ;
    - sélectionnez une forme pour la déplacer ;
    - double-cliquez sur son titre pour le modifier (sur le texte d’une note pour modifier ce texte), ou utilisez le
      panneau des propriétés, à droite.
@@ -110,7 +111,11 @@ l’optimisation d’un coup. Si aucune meilleure disposition n’est trouvée, 
   L’écriture est atomique : une coupure ne corrompt pas un fichier existant.
 - **Fichier › Exporter en JSON…** crée une copie JSON.
 - **Fichier › Exporter en DOT…** exporte au format DOT, utilisable avec Graphviz.
+- **Fichier › Exporter en GraphML…** écrit un XML lu par yEd, Gephi ou NetworkX, sans perte.
+- **Fichier › Exporter en CSV…** écrit un tableau (une ligne par élément, séparateur « ; »).
 - **Fichier › Exporter en PNG…** produit une image du diagramme entier.
+- **Fichier › Importer** ouvre un fichier JSON, DOT, GraphML ou CSV dans un nouvel onglet non enregistré ; les formes
+  sans position sont posées en grille, puis rangées par l’optimiseur.
 
 ## Raccourcis
 
@@ -122,6 +127,7 @@ l’optimisation d’un coup. Si aucune meilleure disposition n’est trouvée, 
 | `Ctrl+Tab` / `Ctrl+Maj+Tab` | Onglet suivant / précédent |
 | `Ctrl+Z` | Annuler |
 | `Ctrl+Y` ou `Ctrl+Maj+Z` | Rétablir |
+| `Ctrl+A` | Tout sélectionner |
 | `Suppr` | Supprimer la sélection |
 | `Ctrl` + molette | Zoomer autour du pointeur |
 | `Maj` + molette | Défiler horizontalement |

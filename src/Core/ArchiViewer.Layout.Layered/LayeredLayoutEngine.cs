@@ -30,7 +30,10 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
 
     public bool IsRecommendedFor(DiagramKind kind) => kind == DiagramKind.Dependencies;
 
-    public LayoutResult Compute(DiagramDocument document, CancellationToken cancellationToken = default)
+    public LayoutResult Compute(
+        DiagramDocument document,
+        CancellationToken cancellationToken = default,
+        IProgress<LayoutProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         if (DependencyGraph.FindCycle(document) is { } cycle)
@@ -42,22 +45,28 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
             .Select(vertex => vertex.NodeId is { } id ? nodes[id].X + nodes[id].Width / 2 : double.MaxValue)
             .ToArray();
         var reduction = new CrossingReduction(graph, options);
+        var before = LayoutQuality.Measure(document, edgeShapes);
+        var initialFaults = Faults(before);
+
+        // Avancement : la recherche des ordres compte pour la première moitié, le tracé des candidats pour la seconde.
+        var candidates = reduction.Candidates(initialX, cancellationToken,
+            fraction => progress?.Report(new LayoutProgress(fraction / 2, initialFaults)));
 
         // Chaque ordre candidat est disposé et tracé ; le tracé final qui croise le moins l’emporte (à égalité, le
         // premier, donc le moins croisé entre étages).
         (Dictionary<Guid, Point2D> Positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>> Routes, DiagramDocument Arranged, QualityMeasure Quality)? best = null;
-        foreach (var order in reduction.Candidates(initialX, cancellationToken))
+        for (var index = 0; index < candidates.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            reduction.Use(order);
+            reduction.Use(candidates[index]);
             var (positions, routes) = Place(graph);
             var arranged = Arrange(document, positions, routes);
             var quality = LayoutQuality.Measure(arranged, edgeShapes);
             if (best is null || IsBetter(quality, best.Value.Quality))
                 best = (positions, routes, arranged, quality);
+            progress?.Report(new LayoutProgress(0.5 + 0.5 * (index + 1) / candidates.Count, initialFaults, Faults(best.Value.Quality)));
         }
 
-        var before = LayoutQuality.Measure(document, edgeShapes);
         var (bestPositions, bestRoutes, bestArranged, after) = best!.Value;
         var report = new LayoutReport(
             !SameLayout(document, bestArranged),
@@ -82,6 +91,9 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
         }
         return (positions, routes);
     }
+
+    private static LayoutFaults Faults(QualityMeasure quality) =>
+        new(quality.Overlaps, quality.EdgesThroughShapes, quality.Crossings);
 
     private static bool IsBetter(QualityMeasure candidate, QualityMeasure current) =>
         (candidate.Overlaps + candidate.EdgesThroughShapes, candidate.Crossings)

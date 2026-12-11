@@ -11,6 +11,7 @@ est un fichier JSON. Plusieurs diagrammes peuvent être ouverts à la fois, chac
 - **Barre de menus** : Fichier, Édition, Affichage, Paramètres, Astuces.
 - **Boîte à outils** (à gauche) : contient les commandes suivantes.
   - Ajouter une forme.
+  - Ajouter une forme d’une bibliothèque (serveur, base de données, file de messages, utilisateur…).
   - Choisir le sens et le tracé des liens, puis relier deux formes.
   - Grouper et dégrouper.
   - Passer au premier plan ou à l’arrière-plan.
@@ -66,7 +67,19 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 
 ## Formes et textes
 
-- **Ajouter** : choisissez un rectangle, une ellipse, un losange, un texte ou une note dans la boîte à outils.
+- **Ajouter** : choisissez un rectangle, une ellipse, un losange, un texte ou une note dans le menu « Formes de base »
+  de la boîte à outils. Les menus de la boîte à outils sont repliés au départ : un clic sur leur titre les déplie ou
+  les replie, et cet état est commun à tous les onglets.
+- **Bibliothèques** (boîte à outils, menu « Bibliothèques de formes », replié au départ) :
+  - trois bibliothèques, repliées elles aussi : Infrastructure, Clients, Sécurité et suivi ;
+  - une recherche déplie les bibliothèques qui ont des modèles trouvés ;
+  - la zone de recherche filtre les modèles (casse et accents ignorés, par exemple « donnees ») ;
+  - un clic ajoute la forme au centre de la vue ; un glisser-déposer la pose sur le canevas ;
+  - la forme créée est une **icône** : le logo vectoriel est la forme elle-même, sans cadre, et son titre est écrit
+    dessous ;
+  - le titre se modifie comme celui de toute forme (double-clic, ou panneau des propriétés) ;
+  - le panneau des propriétés règle la **couleur du logo** ; une icône sélectionnée est entourée d’un cadre pointillé ;
+  - une icône peut devenir un rectangle, une ellipse… puis redevenir une icône : son logo est conservé.
 - **Renommer** :
   - double-cliquez sur la forme et tapez le nouveau titre ;
   - **Entrée** valide, **Échap** annule ;
@@ -96,6 +109,9 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
   - **Ctrl+clic** ajoute une forme à la sélection ou l’en retire.
 - **Grouper / Dégrouper** (boîte à outils) : les formes d’un groupe se sélectionnent, se déplacent et se modifient ensemble.
 - **Plans** : le clic droit ou le panneau des propriétés passe un élément au premier plan ou à l’arrière-plan.
+- **Tout sélectionner** : **Ctrl+A** (ou **Édition › Tout sélectionner**) sélectionne toutes les formes du
+  diagramme ; il suffit ensuite de les déplacer, de les modifier ou de les supprimer ensemble. Dans une zone de
+  texte, Ctrl+A sélectionne le texte.
 - **Supprimer** : la touche **Suppr** efface la sélection.
 
 ## Liens
@@ -111,6 +127,10 @@ Ajustements possibles :
 - **Libellé** : faites-le glisser pour le déplacer autour du lien.
 - **Spline** : déplacez le point milieu ; la courbe passe toujours par ce point.
 - **Manhattan** : choisissez un ou deux angles. Déplacer la poignée d’un tracé à un angle le fait passer à deux angles.
+- **Extrémités** : un lien vise le centre de ses formes et s’arrête sur leur contour réel (bord de l’ellipse, du
+  losange, coin arrondi…), à 3 px du trait. Il s’arrête un peu avant un texte, et sous une icône, au cadre du logo
+  et de son titre. Plusieurs liens qui arriveraient au même endroit d’une forme sont écartés de part et d’autre du
+  centre, pour rester distincts.
 - **Une cible par lien** : un lien relie toujours une source à une seule cible.
   - Les liens multi-cibles (un tronc qui se divise en branches) ont été retirés.
   - Un ancien fichier qui en contient est converti à l’ouverture : chaque ancien lien multi-cibles devient un lien
@@ -133,8 +153,9 @@ Comportements à connaître :
 - **Modifications non enregistrées** : un astérisque (`Titre*`) les signale. Fermer un tel onglet demande confirmation.
 - **Toujours un onglet** : il reste au moins un onglet ouvert. Fermer le dernier rouvre la page d’accueil.
 - **Placement de la barre** : en haut de la vue, ou sur une barre verticale à gauche ou à droite, comme dans Visual Studio.
-- **Au redémarrage** : les onglets associés à un fichier sont rouverts. Les analyses restent accessibles depuis les
-  récents.
+- **Au redémarrage** : les onglets ouverts à la fermeture sont rouverts dans le même ordre, l’onglet actif en
+  avant. Un diagramme est relu depuis son fichier ; une analyse reprend dans son état à la fermeture, sans être
+  relancée.
 
 ## Nature du diagramme
 
@@ -203,6 +224,8 @@ Ce qu’il faut savoir :
   utilisable pendant ce temps.
   - Le diagramme concerné est **grisé et verrouillé** : ni modification, ni annulation, ni suppression.
   - Une animation nommée « Optimisation du diagramme… » s’affiche au centre, avec un bouton **Annuler**.
+  - Une barre de progression montre l’avancement du calcul, et une ligne l’évolution des défauts depuis le départ,
+    par exemple « Croisements de liens : 11 → 7 ; liens sous une forme : 9 → 0 ».
   - L’onglet affiche le symbole ⟳.
 
 ### Arbre de dépendances
@@ -240,9 +263,25 @@ Un diagramme qui contient une dépendance circulaire est refusé par ce moteur, 
 |---|---|
 | **Enregistrer** (**Ctrl+S**) | Enregistre dans le fichier d’origine. Pour un nouveau diagramme, demande un emplacement. Indisponible sur la page d’accueil, comme les exports. |
 | **Exporter en JSON…** | Écrit une copie JSON (même format que l’enregistrement). |
-| **Exporter en DOT…** | Format Graphviz (`dot -Tsvg fichier.dot`). |
+| **Exporter en DOT…** | Format Graphviz (`dot -Tsvg fichier.dot`). Une icône devient un texte. |
+| **Exporter en GraphML…** | Format XML lu par yEd, Gephi ou NetworkX. Toutes les propriétés y sont, images comprises : réimporté, le diagramme est identique. |
+| **Exporter en CSV…** | Tableau pour un tableur : une ligne par élément, colonne `type` (`diagramme`, `forme`, `lien`), séparateur « ; ». Toutes les propriétés, sauf les images. |
+| **Importer › Depuis JSON / DOT / GraphML / CSV…** | Ouvre le fichier dans un nouvel onglet (voir ci-dessous). |
 | **Exporter en PNG…** | Image du diagramme entier, éléments hors écran compris. |
 
+- **Importer** :
+  - le diagramme importé s’ouvre dans un nouvel onglet, nommé d’après le fichier, **non enregistré** : Ctrl+S demande
+    un emplacement, et la fermeture demande confirmation ;
+  - les formes sans position sont posées en grille, puis l’optimiseur conseillé les range (Ctrl+Z annule ce
+    rangement) ;
+  - **DOT** : nœuds, liens (`a -> b -> c`), `label`, `shape`, couleurs (ramenées à la palette), `style`, `pos`, `dir` ;
+    un sous-graphe `cluster` devient un groupe ;
+  - **CSV** : séparateur « ; » ou « , ». Un tableau minimal suffit, par exemple les colonnes `Titre`, `Source`,
+    `Cible`, `Libellé` : une ligne avec une source et une cible est un lien, désignant ses formes par leur titre
+    (créées au besoin) ;
+  - **GraphML** : les fichiers d’autres logiciels donnent leurs nœuds et leurs arêtes, avec leur titre (`label`) ;
+  - un fichier illisible, ou un diagramme invalide (par exemple un cycle dans un diagramme de dépendances), est
+    refusé avec un message qui situe l’erreur.
 - **Fichiers invalides** : un fichier endommagé, ou écrit par une version plus récente, est refusé avec un message clair, et rien n’est modifié.
 - **Enregistrement sûr** : les enregistrements sont atomiques. Une coupure pendant l’écriture ne corrompt pas le fichier existant.
 - **Fermeture de l’application** : si des diagrammes ont des modifications non enregistrées, une question les
@@ -276,6 +315,7 @@ d’analyse. L’état des analyses récentes est conservé dans `%AppData%\Arch
 | Ctrl+Tab / Ctrl+Maj+Tab | Onglet suivant / précédent |
 | Ctrl+Z | Annuler |
 | Ctrl+Y ou Ctrl+Maj+Z | Rétablir |
+| Ctrl+A | Tout sélectionner |
 | Suppr | Supprimer la sélection |
 | Ctrl+clic | Ajouter ou retirer de la sélection |
 | Ctrl+molette | Zoom |

@@ -82,7 +82,8 @@ ViewModel met à jour uniquement les NodeViewModel / EdgeViewModel concernés
   taper un titre ne crée pas une entrée par caractère. La fusion s’arrête dès qu’une autre opération intervient ou
   que le champ perd le focus.
 - **Indicateur de modification.** `IsDirty` compare l’état courant à l’état enregistré (`MarkSaved`). Annuler
-  jusqu’à l’état enregistré efface donc l’astérisque de l’onglet.
+  jusqu’à l’état enregistré efface donc l’astérisque de l’onglet. Un diagramme importé n’a pas d’état enregistré
+  (`MarkUnsaved`) : il reste « modifié » jusqu’à son premier enregistrement.
 - **Optimisation.** `ApplyNodePositions` (appelée par « Optimiser ») crée une seule entrée : un **Ctrl+Z** annule
   toute l’optimisation.
 
@@ -111,6 +112,12 @@ ViewModel met à jour uniquement les NodeViewModel / EdgeViewModel concernés
 `RunExclusiveAsync(titre, travail)` exécute `travail(jeton)` par `Task.Run`, hors du fil de l’interface. La suite
 après `await` revient sur le fil de l’interface, grâce au `SynchronizationContext` de WPF.
 
+Une surcharge `RunExclusiveAsync(titre, (jeton, avancement) => …)` donne au travail un `IProgress<BusyProgress>`
+(part effectuée de 0 à 1, ou null si elle est inconnue, et une ligne de détail). `BusyProgressReporter` relaie
+chaque avancement vers le fil de l’interface, dans l’ordre ; un avancement qui arrive après la fin du travail est
+ignoré. Le diagramme expose `BusyFraction`, `IsBusyProgressIndeterminate` et `BusyDetail`. L’optimisation traduit
+l’avancement du moteur (`LayoutProgressReporter`) ; l’analyse n’en publie pas : sa barre reste indéterminée.
+
 - **Pendant le travail**, `IsBusy` est vrai et `IsEditable` est faux. `BusyTitle` donne le nom affiché.
   `CancelBackgroundWorkCommand` annule via un `CancellationTokenSource`. Un seul travail à la fois par diagramme.
 - **Immuabilité** :
@@ -119,8 +126,9 @@ après `await` revient sur le fil de l’interface, grâce au `SynchronizationCo
   - **règle** : le travail ne reçoit qu’une **copie** du document et ne touche jamais au document vivant.
 - **Fermeture** : `Release()` (onglet fermé) annule le travail et met `IsReleased` à vrai. Le résultat qui arrive
   ensuite est ignoré.
-- **Affichage** : `DocumentHostView` superpose au canevas un voile, un anneau animé, le nom du traitement et un
-  bouton **Annuler**. L’onglet affiche ⟳.
+- **Affichage** : `DocumentHostView` superpose au canevas un voile, un anneau animé, le nom du traitement, une
+  barre de progression (indéterminée sans avancement), la ligne de détail et un bouton **Annuler**. L’onglet
+  affiche ⟳.
 - **Réutilisation** : tout futur traitement long (import, export lourd, analyse) doit passer par
   `RunExclusiveAsync` pour bénéficier du même comportement.
 
@@ -150,8 +158,11 @@ Rien n’est partagé entre onglets, sauf `DiagramAppearance` (thème, police, g
 - **Fermer** : demande confirmation si le document est modifié, puis appelle `DiagramViewModel.Release()`. Cette
   méthode coupe les abonnements à l’apparence partagée et arrête les minuteries ; sans elle, l’onglet fermé
   resterait en mémoire.
-- **Persistance des onglets** : `UserSettings.OpenDocumentPaths` et `LastDocumentPath`, mis à jour à chaque
-  ouverture, enregistrement et fermeture, puis relus par `Initialize()` au démarrage.
+- **Persistance des onglets** : `UserSettings.OpenTabs` (diagrammes et analyses, dans l’ordre des onglets),
+  `ActiveTabIndex` et `LastDocumentPath`, mis à jour à chaque ouverture, analyse, enregistrement et fermeture, et à
+  la sortie. `Initialize()` les relit au démarrage : un diagramme est rouvert depuis son fichier, une analyse dans
+  son état mémorisé, sans être relancée. Un état disparu est signalé dans la barre d’état et l’onglet est ignoré.
+  Les onglets vierges ou sur la page d’accueil ne sont pas mémorisés.
 - **Placement de la barre** : `TabPlacement` (Top, Left, Right), appliqué par `DocumentHostView`.
 
 Côté vue, `DocumentHostView` affiche :

@@ -1,6 +1,7 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Geometry.Shapes;
 using ArchiViewer.Persistence.Validation;
 using ArchiViewer.Tests.Support;
 
@@ -204,7 +205,9 @@ public sealed class DependencyRulesTests
 
         var builder = new EdgeShapeBuilder(EdgeRouterCatalog.CreateDefault());
         var start = builder.Build(edge, source, target).Figure.Start;
-        Assert.Equal(new Point2D(120, 160), start);
+        // À la verticale du point de passage, 3 px sous le bas de la forme (y = 160).
+        Assert.Equal(120, start.X, 9);
+        Assert.Equal(160 + NodeOutline.ArrowGap, start.Y, 3);
     }
 
     [Fact]

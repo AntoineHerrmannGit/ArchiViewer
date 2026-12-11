@@ -145,7 +145,7 @@ public sealed class StartPageTests : IDisposable
         var (a, b) = (SaveDiagram("a.json"), SaveDiagram("b.json"));
         _fixture.SettingsStore.Save(new UserSettings
         {
-            OpenDocumentPaths = [b],
+            OpenTabs = [RecentItem.ForDiagram(b)],
             RecentItems = [RecentItem.ForDiagram(a), RecentItem.ForDiagram(b)]
         });
 

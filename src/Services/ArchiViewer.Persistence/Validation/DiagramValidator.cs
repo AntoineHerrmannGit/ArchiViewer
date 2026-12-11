@@ -62,7 +62,8 @@ public sealed class DiagramValidator : IDiagramValidator
         double.IsFinite(node.Width) && double.IsFinite(node.Height) &&
         node.X >= 0 && node.Y >= 0 && node.Width > 0 && node.Height > 0 &&
         IsValidLayerOrder(node.LayerOrder) &&
-        node.BorderThickness >= 1;
+        node.BorderThickness >= 1 &&
+        (node.Icon is null ? !node.IsIcon : IconPath.IsValid(node.Icon));
 
     /// <summary>Couleur de texte absente (couleur du thème), ou définie et non transparente.</summary>
     private static bool IsValidTextColor(ColorEnum? textColor) =>

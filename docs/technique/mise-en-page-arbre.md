@@ -33,6 +33,8 @@ cible. Un lien à double flèche est une dépendance mutuelle, donc un cycle.
    - **tamisage** : chaque sommet essaie toutes les places de son étage.
 4. **Choix sur le tracé final** : chaque ordre candidat est placé, tracé, puis mesuré exactement
    (`Evaluation/LayoutQuality`) ; le moins croisé l’emporte, le premier à égalité.
+   - **Avancement** (`IProgress<LayoutProgress>`) : la recherche des ordres (étape 3) compte pour la première
+     moitié, départ par départ ; le tracé des candidats pour la seconde, avec les défauts du meilleur tracé.
 5. **Placement horizontal** (`Placement/HorizontalPlacement`) : l’ordre et les écarts (`NodeSpacing` entre formes,
    `EdgeSpacing` autour d’un point de passage) sont imposés. Chaque sommet se rapproche de la moyenne de ses voisins
    par **régression isotone** pondérée (`Placement/IsotonicRegression`), qui donne le meilleur compromis exact pour

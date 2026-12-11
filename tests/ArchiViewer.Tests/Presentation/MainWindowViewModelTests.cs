@@ -16,11 +16,11 @@ public sealed class MainWindowViewModelTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     [Fact]
-    public void MenuExporter_JsonDotPuisImages()
+    public void MenuExporter_FormatsTextePuisImages()
     {
         using var fixture = new PresentationFixture(services => services.AddSingleton<IDiagramImageExporter, FakeImageExporter>());
 
-        Assert.Equal(["Exporter en _JSON…", "Exporter en _DOT…", "Exporter en _PNG…"], fixture.Shell.ExportItems.Select(item => item.Header));
+        Assert.Equal(["Exporter en _JSON…", "Exporter en _DOT…", "Exporter en _GraphML…", "Exporter en _CSV…", "Exporter en _PNG…"], fixture.Shell.ExportItems.Select(item => item.Header));
     }
 
     [Fact]
@@ -247,6 +247,22 @@ public sealed class MainWindowViewModelTests : IDisposable
             ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 2, 2, 1, 3)));
         Assert.Equal("Diagramme optimisé (croisements de liens : 4 → 6 ; chevauchements : 2 → 0 ; liens passant sous une forme : 35 → 0) — Ctrl+Z permet d’annuler",
             ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 4, 6, 0, 0, OverlapsBefore: 2, EdgesThroughShapesBefore: 35)));
+    }
+
+    [Fact]
+    public void Optimiser_Avancement_EvolutionDesDefauts()
+    {
+        Assert.Equal(string.Empty,
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.DescribeProgress(new LayoutProgress(0.2)));
+        Assert.Equal("Croisements de liens : 14 → 6",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.DescribeProgress(
+                new LayoutProgress(0.5, new LayoutFaults(0, 0, 14), new LayoutFaults(0, 0, 6))));
+        Assert.Equal("Croisements de liens : 3 → 3 ; chevauchements : 2 → 0 ; liens sous une forme : 0 → 1",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.DescribeProgress(
+                new LayoutProgress(0.5, new LayoutFaults(2, 0, 3))
+                {
+                    Best = new LayoutFaults(0, 1, 3)
+                }));
     }
 
     [Fact]

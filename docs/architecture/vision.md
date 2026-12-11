@@ -66,13 +66,9 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
 
 | Sujet | État | Piste |
 |---|---|---|
-| Progression de l’optimisation | calcul en arrière-plan et annulable, sans avancement chiffré | publier une progression (`IProgress<T>`) depuis le moteur |
 | Complexité de la mise en page | O(n²) par itération | grille spatiale ou Barnes-Hut au-delà de ~300 formes |
 | Ajustements manuels des liens | effacés par l’optimisation | les conserver quand les extrémités bougent peu, ou les recalculer relativement |
 | Interface non testée automatiquement | vérification manuelle | tests d’interface (FlaUI) sur quelques parcours critiques |
-| Nom du fichier de solution | `AchiViewer.slnx` (faute de frappe historique) | le renommer en `ArchiViewer.slnx` (scripts et documentation à mettre à jour) |
-| Taille des formes d’une analyse | estimée (9 px par caractère), sans la police réelle | passer une mesure de largeur du texte au langage d’analyse |
-| Analyses ouvertes à la sortie | mémorisées dans les récents, pas rouvertes en onglet | rouvrir aussi les onglets d’analyse au démarrage |
 | Groupes dans l’arbre de dépendances | ignorés : les membres d’un groupe peuvent être à des étages différents | rapprocher les membres d’un groupe dans chaque étage |
 | Étages très larges | un étage reste une seule ligne | replier un étage trop large, ou laisser le choix de l’orientation |
 
@@ -87,8 +83,9 @@ Elles sont classées par rapport effort/valeur estimé.
    techniques. Cela demande une extension du format et des routeurs.
 3. **Routage évitant les obstacles.** Aujourd’hui, l’optimiseur déplace les formes pour dégager les liens. Un
    routeur Manhattan capable de contourner les formes complèterait l’approche.
-4. **Bibliothèques de formes** (icônes cloud, bases de données, files de messages). Le modèle accueille déjà des
-   images par forme ; une palette réutilisable serait l’étape suivante.
+4. **Bibliothèques de formes.** Fait : trois bibliothèques fournies (`ArchiViewer.ShapeLibrary`), qui créent des
+   formes « Icône » (logo vectoriel sans cadre, titre dessous). Suite possible : bibliothèques personnelles
+   (« Enregistrer comme modèle », fichiers dans `%AppData%`) ; le contrat `IShapeLibrary` le permet sans reprise.
 5. **Export SVG** vectoriel. Il s’ajoute comme un nouvel `IDiagramExporter` ; la géométrie hors WPF est déjà
    disponible.
 6. **Interface multiplateforme.** Le cœur ne dépend pas de WPF : une interface Avalonia réutiliserait Presentation

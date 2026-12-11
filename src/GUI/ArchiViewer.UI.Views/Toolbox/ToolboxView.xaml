@@ -1,16 +1,89 @@
 <UserControl x:Class="ArchiViewer.UI.Views.Toolbox.ToolboxView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:ArchiViewer.UI.Controls.Controls;assembly=ArchiViewer.UI.Controls">
+    <UserControl.Resources>
+        <Style x:Key="LibraryItemButton" TargetType="Button" BasedOn="{StaticResource ToolButton}">
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <!-- En-tête d’un menu dépliant de la boîte à outils : le texte revient à la ligne plutôt que d’être coupé. -->
+        <Style x:Key="ToolboxSectionHeader" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+    </UserControl.Resources>
     <Border Background="{DynamicResource ThemeSidebarBrush}" CornerRadius="14" Padding="12">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="0,0,8,0">
-                <TextBlock Text="OUTILS" Style="{StaticResource SidebarHeader}" Margin="0,2,0,12"/>
-                <Button Style="{StaticResource ToolButton}" Content="▭   Rectangle" Command="{Binding Diagram.AddRectangleCommand}"/>
-                <Button Style="{StaticResource ToolButton}" Content="◯   Ellipse" Command="{Binding Diagram.AddEllipseCommand}"/>
-                <Button Style="{StaticResource ToolButton}" Content="◇   Losange" Command="{Binding Diagram.AddDiamondCommand}"/>
-                <Button Style="{StaticResource ToolButton}" Content="T   Texte" Command="{Binding Diagram.AddTextCommand}"/>
-                <Button Style="{StaticResource ToolButton}" Content="▤   Note" Command="{Binding Diagram.AddNoteCommand}"
-                        ToolTip="Un titre et une zone de texte, séparés par un trait"/>
+                <Expander IsExpanded="{Binding Sections.AreBasicShapesOpen}" Margin="0,2,0,0"
+                          Foreground="{DynamicResource ThemeSidebarTextBrush}" AutomationProperties.Name="Formes de base">
+                    <Expander.Header>
+                        <TextBlock Text="Formes de base" Style="{StaticResource ToolboxSectionHeader}"/>
+                    </Expander.Header>
+                    <StackPanel Margin="0,9,0,0">
+                        <Button Style="{StaticResource ToolButton}" Content="▭   Rectangle" Command="{Binding Diagram.AddRectangleCommand}"/>
+                        <Button Style="{StaticResource ToolButton}" Content="◯   Ellipse" Command="{Binding Diagram.AddEllipseCommand}"/>
+                        <Button Style="{StaticResource ToolButton}" Content="◇   Losange" Command="{Binding Diagram.AddDiamondCommand}"/>
+                        <Button Style="{StaticResource ToolButton}" Content="T   Texte" Command="{Binding Diagram.AddTextCommand}"/>
+                        <Button Style="{StaticResource ToolButton}" Content="▤   Note" Command="{Binding Diagram.AddNoteCommand}"
+                                ToolTip="Un titre et une zone de texte, séparés par un trait"/>
+                    </StackPanel>
+                </Expander>
+                <Expander IsExpanded="{Binding Sections.AreLibrariesOpen}" Margin="0,12,0,0"
+                          Foreground="{DynamicResource ThemeSidebarTextBrush}"
+                          AutomationProperties.Name="Bibliothèques de formes"
+                          Visibility="{Binding Libraries.HasLibraries, Converter={StaticResource Visibility}}">
+                    <Expander.Header>
+                        <TextBlock Text="Bibliothèques de formes" Style="{StaticResource ToolboxSectionHeader}"/>
+                    </Expander.Header>
+                    <StackPanel Margin="0,9,0,0" DataContext="{Binding Libraries}">
+                    <TextBox x:Name="LibrarySearch" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Padding="7,5"
+                             ToolTip="Rechercher une forme dans les bibliothèques" Margin="0,0,0,6"
+                             BorderBrush="{DynamicResource ThemeControlBorderBrush}"/>
+                    <TextBlock Text="Aucune forme trouvée" FontSize="11" Foreground="{DynamicResource ThemeSidebarTextBrush}"
+                               Margin="2,0,0,6" Visibility="{Binding HasNoMatch, Converter={StaticResource Visibility}}"/>
+                    <controls:AccessibleItemsControl ItemsSource="{Binding Groups}" Focusable="False">
+                        <controls:AccessibleItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Expander IsExpanded="{Binding IsExpanded}" Margin="0,0,0,4" Foreground="{DynamicResource ThemeSidebarTextBrush}">
+                                    <Expander.Header>
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"/>
+                                    </Expander.Header>
+                                    <controls:AccessibleItemsControl ItemsSource="{Binding Items}" Focusable="False" Margin="0,4,0,0">
+                                        <controls:AccessibleItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource LibraryItemButton}" Command="{Binding AddCommand}"
+                                                        AutomationProperties.Name="{Binding Name}"
+                                                        ToolTip="{Binding ToolTip}"
+                                                        PreviewMouseLeftButtonDown="LibraryItem_PreviewMouseLeftButtonDown"
+                                                        PreviewMouseMove="LibraryItem_PreviewMouseMove">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <Border Width="26" Height="26" Margin="0,0,8,0">
+                                                            <Path Data="{Binding IconData, Converter={StaticResource IconGeometry}}"
+                                                                  Stroke="{Binding IconColorHex, Converter={StaticResource ColorBrush}}"
+                                                                  StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                                  StrokeLineJoin="Round" Width="24" Height="24" Stretch="None">
+                                                                <Path.LayoutTransform>
+                                                                    <ScaleTransform ScaleX="0.75" ScaleY="0.75"/>
+                                                                </Path.LayoutTransform>
+                                                            </Path>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                    </StackPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </controls:AccessibleItemsControl.ItemTemplate>
+                                    </controls:AccessibleItemsControl>
+                                </Expander>
+                            </DataTemplate>
+                        </controls:AccessibleItemsControl.ItemTemplate>
+                    </controls:AccessibleItemsControl>
+                    </StackPanel>
+                </Expander>
                 <TextBlock Text="LIENS" Style="{StaticResource SidebarHeader}"/>
                 <Button Content="↗   Relier deux formes" Command="{Binding Diagram.StartConnectionCommand}">
                     <Button.Style>

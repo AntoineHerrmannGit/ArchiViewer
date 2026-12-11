@@ -12,6 +12,7 @@
     <ProjectReference Include="..\..\Analysis\ArchiViewer.Analysis\ArchiViewer.Analysis.csproj" />
     <ProjectReference Include="..\..\Core\ArchiViewer.Editing\ArchiViewer.Editing.csproj" />
     <ProjectReference Include="..\..\Core\ArchiViewer.Layout\ArchiViewer.Layout.csproj" />
+    <ProjectReference Include="..\..\Core\ArchiViewer.ShapeLibrary\ArchiViewer.ShapeLibrary.csproj" />
     <ProjectReference Include="..\..\Services\ArchiViewer.Persistence\ArchiViewer.Persistence.csproj" />
     <ProjectReference Include="..\..\Services\ArchiViewer.Settings\ArchiViewer.Settings.csproj" />
   </ItemGroup>

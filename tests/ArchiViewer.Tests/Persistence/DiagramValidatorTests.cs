@@ -19,6 +19,16 @@ public sealed class DiagramValidatorTests
     public void DocumentValide_EstAccepte() => Validator.Validate(Valid().Document);
 
     [Fact]
+    public void IconeAvecLogo_EstAcceptee()
+    {
+        var (document, a, b, _, _) = Valid();
+        a.Shape = DiagramShapeKind.Icon;
+        a.Icon = "M4 4h16v6H4z";
+        b.Icon = "M0 0L24 24"; // Logo conservé par une forme qui n’est plus une icône.
+        Validator.Validate(document);
+    }
+
+    [Fact]
     public void LienSimpleVersSaSource_EstAccepteCommeDansLAncienFormat()
     {
         var (document, a, _, _, edge) = Valid();
@@ -43,6 +53,8 @@ public sealed class DiagramValidatorTests
         { "plan négatif", (_, a, _, _, _) => a.LayerOrder = -1 },
         { "plan trop grand", (_, a, _, _, _) => a.LayerOrder = int.MaxValue / 2 + 1 },
         { "épaisseur nulle", (_, a, _, _, _) => a.BorderThickness = 0 },
+        { "icône sans logo", (_, a, _, _, _) => a.Shape = DiagramShapeKind.Icon },
+        { "logo invalide", (_, a, _, _, _) => a.Icon = "L0 0" },
         { "groupe d’une forme", (_, a, _, _, _) => a.GroupId = Guid.NewGuid() },
         { "groupe vide", (_, a, b, _, _) => a.GroupId = b.GroupId = Guid.Empty },
         { "lien en double", (d, _, _, _, e) => d.Edges.Add(e.Clone()) },

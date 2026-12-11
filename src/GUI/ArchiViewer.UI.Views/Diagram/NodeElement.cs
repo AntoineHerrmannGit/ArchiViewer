@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Domain.Styling;
 using ArchiViewer.Editing.Text;
 using ArchiViewer.Geometry.Shapes;
 using ArchiViewer.Presentation.Diagram;
@@ -22,18 +23,23 @@ namespace ArchiViewer.UI.Views.Diagram;
 /// <summary>
 /// Dessin d’une forme : fond, image, contour et titre (ou zone d’édition du titre). Une note dispose en plus,
 /// sous le titre, d’un trait de séparation facultatif et de sa zone de texte (éditable sur place), selon
-/// <see cref="NoteLayout"/>, la mise en page qui sert aussi à calculer sa hauteur.
+/// <see cref="NoteLayout"/>, la mise en page qui sert aussi à calculer sa hauteur. Une icône n’a ni fond ni contour :
+/// son logo vectoriel, puis son titre, selon <see cref="IconLayout"/> ; un cadre pointillé la signale sélectionnée.
 /// Les éléments sont recréés seulement quand la nature de la forme change ; sinon ils sont mis à jour.
 /// </summary>
 public sealed class NodeElement : Grid
 {
     public const double TitleFontSize = 14;
 
+    /// <summary>Épaisseur du cadre pointillé d’une icône sélectionnée.</summary>
+    private const double SelectedIconFrameThickness = 1.5;
+
     private NodeViewModel? _node;
     private (DiagramShapeKind Shape, bool HasImage, double Width, double Height)? _structure;
     private FrameworkElement? _shape;
     private System.Windows.Controls.Image? _image;
     private ShapeElement? _outline;
+    private WpfPath? _logo;
     private readonly Border _titleSurface = new() { IsHitTestVisible = false };
     private readonly TextBlock _title = new() { FontSize = TitleFontSize, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, IsHitTestVisible = false };
     private TextBox? _editor;
@@ -104,6 +110,7 @@ public sealed class NodeElement : Grid
         }
 
         UpdateFill(node);
+        UpdateLogo(node);
         UpdateOutline();
         UpdateTitle(node);
         UpdateEditor(node);
@@ -146,8 +153,23 @@ public sealed class NodeElement : Grid
         _shape.Height = height;
         Children.Insert(layer++, _shape);
 
+        _logo = null;
+        if (node.IsIcon)
+        {
+            _logo = new WpfPath
+            {
+                Stretch = Stretch.None,
+                VerticalAlignment = VerticalAlignment.Top,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                IsHitTestVisible = false
+            };
+            Children.Insert(layer++, _logo);
+        }
+
         _image = null;
-        if (!node.IsText && node.ImageData is { } data)
+        if (!node.IsText && !node.IsIcon && node.ImageData is { } data)
         {
             _image = new System.Windows.Controls.Image
             {
@@ -189,7 +211,7 @@ public sealed class NodeElement : Grid
 
     private void UpdateFill(NodeViewModel node)
     {
-        var fill = node.IsText ? Brushes.Transparent : DiagramBrushes.Fill(node.FillColor, node.Filling);
+        var fill = node.IsText || node.IsIcon ? Brushes.Transparent : DiagramBrushes.Fill(node.FillColor, node.Filling);
         switch (_shape)
         {
             case Border border:
@@ -206,9 +228,49 @@ public sealed class NodeElement : Grid
         if (_node is not { } node || _outline is null)
             return;
 
+        if (node.IsIcon)
+        {
+            _outline.Stroke = node.IsSelected ? DiagramBrushes.Solid(node.BorderColor) : Brushes.Transparent;
+            _outline.StrokeThickness = SelectedIconFrameThickness;
+            _outline.StrokeDashArray = DiagramBrushes.DashArray(LineStyle.Dashed);
+            return;
+        }
+
         _outline.Stroke = node.IsText ? Brushes.Transparent : DiagramBrushes.Line(node.BorderColor, node.BorderStyle);
         _outline.StrokeThickness = node.DisplayBorderThickness;
         _outline.StrokeDashArray = DiagramBrushes.DashArray(node.BorderStyle);
+    }
+
+    /// <summary>Logo d’une icône : tracé 24 × 24 agrandi au côté du logo, trait proportionnel, couleur du contour.</summary>
+    private void UpdateLogo(NodeViewModel node)
+    {
+        if (_logo is null)
+            return;
+
+        var size = IconLayout.LogoSize(node.Width);
+        var scale = size / IconPath.BoxSize;
+        _logo.Data = TryParseIcon(node.Icon);
+        _logo.RenderTransform = new ScaleTransform(scale, scale);
+        _logo.Width = IconPath.BoxSize;
+        _logo.Height = IconPath.BoxSize;
+        _logo.HorizontalAlignment = HorizontalAlignment.Left;
+        _logo.Margin = new Thickness((node.Width - size) / 2, IconLayout.Padding, 0, 0);
+        _logo.Stroke = DiagramBrushes.Solid(node.BorderColor);
+        _logo.StrokeThickness = IconLayout.StrokeThickness;
+    }
+
+    private static System.Windows.Media.Geometry? TryParseIcon(string? icon)
+    {
+        if (string.IsNullOrEmpty(icon))
+            return null;
+        try
+        {
+            return IconGeometry.Parse(icon);
+        }
+        catch (FormatException)
+        {
+            return null;
+        }
     }
 
     private void UpdateTitle(NodeViewModel node)
@@ -216,6 +278,12 @@ public sealed class NodeElement : Grid
         if (node.IsNote)
         {
             UpdateNoteTitle(node);
+            return;
+        }
+
+        if (node.IsIcon)
+        {
+            UpdateIconTitle(node);
             return;
         }
 
@@ -236,6 +304,27 @@ public sealed class NodeElement : Grid
         _titleSurface.HorizontalAlignment = isText ? HorizontalAlignment.Left : HorizontalAlignment.Center;
         _titleSurface.VerticalAlignment = isText ? VerticalAlignment.Top : VerticalAlignment.Center;
         _titleSurface.Margin = isText ? new Thickness(4) : new Thickness(12);
+    }
+
+    /// <summary>Titre d’une icône : sous le logo, centré, sur toute la largeur de la forme.</summary>
+    private void UpdateIconTitle(NodeViewModel node)
+    {
+        _title.Text = node.Title;
+        _title.FontFamily = new FontFamily(node.FontFamily);
+        ApplyTextBrush(_title, TextBlock.ForegroundProperty, node);
+        _title.TextAlignment = TextAlignment.Center;
+        _title.VerticalAlignment = VerticalAlignment.Top;
+        _title.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _title.Width = double.NaN;
+        _title.MaxWidth = Math.Max(1, node.Width);
+
+        _titleSurface.Background = Brushes.Transparent;
+        _titleSurface.CornerRadius = new CornerRadius(0);
+        _titleSurface.Padding = new Thickness(0);
+        _titleSurface.Width = Math.Max(1, node.Width);
+        _titleSurface.HorizontalAlignment = HorizontalAlignment.Left;
+        _titleSurface.VerticalAlignment = VerticalAlignment.Top;
+        _titleSurface.Margin = new Thickness(0, IconLayout.TitleTop(node.Width), 0, 0);
     }
 
     /// <summary>Titre d’une note : en haut, sur toute la largeur utile, aligné comme le texte.</summary>
@@ -382,9 +471,11 @@ public sealed class NodeElement : Grid
         _editor.FontFamily = new FontFamily(node.FontFamily);
         ApplyTextBrush(_editor, Control.ForegroundProperty, node);
         _editor.TextAlignment = isText ? ToTextAlignment(node.TextAlignment) : TextAlignment.Center;
-        _editor.VerticalContentAlignment = isText ? VerticalAlignment.Top : VerticalAlignment.Center;
-        _editor.Width = node.IsText ? Math.Max(1, node.Width - 8) : double.NaN;
-        _editor.MaxWidth = node.IsNote ? NoteLayout.ContentWidth(node.Width) : Math.Max(1, node.Width - (isText ? 8 : 48));
+        _editor.VerticalContentAlignment = isText || node.IsIcon ? VerticalAlignment.Top : VerticalAlignment.Center;
+        _editor.Width = node.IsText ? Math.Max(1, node.Width - 8) : node.IsIcon ? Math.Max(1, node.Width) : double.NaN;
+        _editor.MaxWidth = node.IsNote ? NoteLayout.ContentWidth(node.Width)
+            : node.IsIcon ? Math.Max(1, node.Width)
+            : Math.Max(1, node.Width - (isText ? 8 : 48));
     }
 
     private void OnEditorKeyDown(object sender, KeyEventArgs e)

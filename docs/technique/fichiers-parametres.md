@@ -11,6 +11,9 @@ Un diagramme est enregistré en JSON indenté, en UTF-8 :
 - **Propriété inconnue** : le fichier est refusé.
 - **Propriétés calculées** (`IsText`, `HasImage`…) : jamais écrites.
 - **`ImageData`** : octets en Base64.
+- **`Icon`** : logo d’une forme « Icône », tracé SVG dans une boîte de 24 × 24 (`IconPath.IsValid`, 8 000 caractères
+  au plus) ; `null` pour les autres formes, qui peuvent toutefois garder le logo d’une icône dont on a changé la
+  forme. Ajouté le 2026-12-10 : les fichiers existants ont été réécrits avec `"Icon": null`.
 
 ```json
 {
@@ -107,7 +110,9 @@ fichier (`DiagramEditor.PrepareTitleForSave`). Si l’écriture échoue, l’anc
 | Exporteur | Projet | Contenu |
 |---|---|---|
 | `JsonDiagramExporter` | Persistence | Même JSON que l’enregistrement |
-| `DotDiagramExporter` | Persistence | `digraph ArchiViewer { … }` : formes → nœuds (`box`, `ellipse`, `diamond`, `plaintext` ; note séparée → `record` `{titre|texte}`, sinon `box` avec le titre puis le texte), liens → arcs (un arc par cible), libellés et sens conservés. Les positions ne sont **pas** exportées : Graphviz recalcule la disposition. |
+| `DotDiagramExporter` | Persistence | `digraph ArchiViewer { … }` : formes → nœuds (`box`, `ellipse`, `diamond`, `plaintext` pour un texte ou une icône ; note séparée → `record` `{titre|texte}`, sinon `box` avec le titre puis le texte), liens → arcs, libellés, sens et couleurs conservés. `pos="x,y!"` donne le **centre** de la forme en points (¾ de pixel), axe vertical vers le haut, pour `neato -n`. |
+| `GraphMlDiagramExporter` | Persistence | GraphML : une clé `<key>` par propriété (`d_…` document, `n_…` forme, `e_…` lien ; le titre d’une forme s’appelle `label`), valeurs nulles omises, images en Base64. Sans perte. |
+| `CsvDiagramExporter` | Persistence | Un seul tableau : colonnes `type`, `id`, propriétés du document, des formes, `source`, `target`, propriétés des liens ; séparateur « ; », UTF-8 avec BOM, sans les images. |
 | `PngDiagramExporter` | App (WPF) | Image du diagramme entier ; voir [Géométrie et rendu](geometrie-rendu.md) |
 
 Pour ajouter un format sans WPF :
@@ -116,6 +121,35 @@ Pour ajouter un format sans WPF :
 2. l’enregistrer dans `AddArchiViewerPersistence()`.
 
 Le menu **Fichier** liste automatiquement les exporteurs du catalogue.
+
+### Propriétés échangées (`Interchange/`)
+
+GraphML et CSV ne listent pas les propriétés à la main : `InterchangeProperties` prend par réflexion toutes les
+propriétés modifiables du domaine, dans l’ordre du JSON, sauf celles que le format porte autrement (identifiants,
+extrémités, listes). Une propriété ajoutée au domaine est donc échangée sans autre changement. `InterchangeText`
+les écrit sans perte (culture invariante, `R` pour les nombres, énumérations par leur nom, points « x,y x,y »).
+
+## Imports (`IDiagramImporter`)
+
+| Importateur | Ordre | Contenu |
+|---|---|---|
+| `JsonDiagramImporter` | 0 | Le JSON d’ArchiViewer, comme Ouvrir, mais sans lien avec le fichier |
+| `DotDiagramImporter` | 10 | Sous-ensemble de DOT (`Import/Dot/` : `DotTokenizer`, `DotReader`) : nœuds, chaînes `a -> b -> c`, attributs par défaut (portée des sous-graphes), `label` (`\n`, `\N`, enregistrements, HTML simple), `shape`, `color` / `fillcolor` / `fontcolor` (`ColorMatcher` : couleur la plus proche de la palette), `style`, `penwidth`, `width` / `height`, `pos`, `dir`, `cluster` → groupe (2 formes au moins) |
+| `GraphMlDiagramImporter` | 20 | Clés reconnues par leur nom, sans casse ; clés inconnues ignorées ; `edgedefault` et `directed` |
+| `CsvDiagramImporter` | 30 | Séparateur « ; », « , » ou tabulation ; en-têtes sans casse ni accents, alias français (`Titre`, `Cible`, `Libellé`…) ; sans colonne `type`, une ligne avec source et cible est un lien ; extrémités par identifiant puis par titre, formes créées au besoin |
+
+- **Identifiants étrangers** (`ForeignIds`) : un GUID est gardé, tout autre identifiant (« n0 », « A ») reçoit un
+  GUID neuf.
+- **Placement** (`ImportPlacement`) : des positions négatives (DOT) sont décalées pour commencer à la marge ; les
+  formes sans position sont posées en grille sous les autres, et `DiagramImport.NeedsLayout` le signale.
+- **Validation** : `DiagramFileService.Import` valide le document comme un fichier ouvert. Les erreurs de lecture
+  deviennent des `InvalidDataException` dont le message situe l’erreur (« ligne 3 : … »).
+- **Interface** (`MainWindowViewModel.Import.cs`) : nouvel onglet (`DocumentViewModel.ImportedFrom` donne son nom),
+  `DiagramEditor.MarkUnsaved()` le rend « modifié », puis le moteur conseillé range les formes si `NeedsLayout`.
+  Message : « Import DOT : fichier.dot — bilan de l’optimisation ».
+
+Pour ajouter un format : implémenter `IDiagramImporter`, l’enregistrer par `TryAddEnumerable` ; le sous-menu
+**Fichier › Importer** le liste.
 
 ## Paramètres utilisateur (`ArchiViewer.Settings`)
 
@@ -129,7 +163,8 @@ par `with`) :
 | `ApplicationFontFamily` / `DiagramFontFamily` | `Segoe UI` | Polices de l’interface et des diagrammes |
 | `ShowCanvasGrid` | `true` | Grille du canevas |
 | `TabPlacement` | `Top` | Barre d’onglets : `Top`, `Left`, `Right` |
-| `OpenDocumentPaths` | `[]` | Onglets associés à un fichier, rouverts au démarrage |
+| `OpenTabs` | `[]` | Onglets rouverts au démarrage, dans l’ordre : diagrammes et analyses (`RecentItem` ; une analyse exige `SnapshotId`) |
+| `ActiveTabIndex` | `null` | Position de l’onglet actif dans `OpenTabs` |
 | `LastDocumentPath` | `null` | Dernier document actif |
 | `RecentItems` | `[]` | Fichiers récents de la page d’accueil (`RecentItem`) |
 | `LastAnalyzerId` | `null` | Dernier langage d’analyse choisi |

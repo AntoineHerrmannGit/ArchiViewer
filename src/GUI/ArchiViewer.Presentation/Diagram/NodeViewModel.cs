@@ -29,6 +29,12 @@ public sealed class NodeViewModel(DiagramNode node, DiagramAppearance appearance
     public bool ShowBodySeparator => Node.ShowBodySeparator;
     public DiagramShapeKind Shape => Node.Shape;
     public bool IsText => Node.IsText;
+
+    /// <summary>Icône : le logo est la forme, le titre est dessous.</summary>
+    public bool IsIcon => Node.IsIcon;
+
+    /// <summary>Logo d’une icône (tracé 24 × 24).</summary>
+    public string? Icon => Node.Icon;
     public DiagramTextAlignment TextAlignment => Node.TextAlignment;
     public ColorEnum FillColor => Node.FillColor;
     public FillingStyle Filling => Node.Filling;
@@ -43,9 +49,9 @@ public sealed class NodeViewModel(DiagramNode node, DiagramAppearance appearance
     /// <summary>Couleur du titre ; null pour la couleur du texte du thème.</summary>
     public string? TextColorHex => Node.TextColor?.ToHex();
 
-    /// <summary>Épaisseur affichée du contour : renforcée quand la forme est sélectionnée (sauf texte).</summary>
+    /// <summary>Épaisseur affichée du contour : renforcée quand la forme est sélectionnée (sauf texte et icône).</summary>
     public double DisplayBorderThickness =>
-        IsText ? Node.BorderThickness
+        IsText || IsIcon ? Node.BorderThickness
         : IsSelected ? Math.Max(3, Node.BorderThickness + 1)
         : Node.BorderThickness;
 
@@ -54,7 +60,7 @@ public sealed class NodeViewModel(DiagramNode node, DiagramAppearance appearance
     /// Null sans image (fond transparent).
     /// </summary>
     public string? LabelSurfaceHex =>
-        IsText || !Node.HasImage
+        IsText || IsIcon || !Node.HasImage
             ? null
             : ColorExtensions.GetBestContrastingHex(Node.TextColor?.ToHex() ?? appearance.PrimaryTextHex);
 
