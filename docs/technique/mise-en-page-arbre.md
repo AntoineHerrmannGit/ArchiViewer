@@ -35,7 +35,7 @@ cible. Un lien à double flèche est une dépendance mutuelle, donc un cycle.
    (`Evaluation/LayoutQuality`) ; le moins croisé l’emporte, le premier à égalité.
    - **Avancement** (`IProgress<LayoutProgress>`) : la recherche des ordres (étape 3) compte pour la première
      moitié, départ par départ ; le tracé des candidats pour la seconde, avec les défauts du meilleur tracé.
-5. **Placement horizontal** (`Placement/HorizontalPlacement`) : l’ordre et les écarts (`NodeSpacing` entre formes,
+5. **Placement horizontal** (`Placement/HorizontalPlacement`, puis `Placement/ColumnPlacement`, voir plus bas) : l’ordre et les écarts (`NodeSpacing` entre formes,
    `EdgeSpacing` autour d’un point de passage) sont imposés. Chaque sommet se rapproche de la moyenne de ses voisins
    par **régression isotone** pondérée (`Placement/IsotonicRegression`), qui donne le meilleur compromis exact pour
    un étage. Les points de passage pèsent `DummyWeight` (8) fois plus, pour garder droits les liens longs.
@@ -58,8 +58,8 @@ peuvent être à des étages différents (aucun cadre n’est dessiné autour d�
 `LayoutReport` donne les croisements, chevauchements et liens sous une forme, avant et après, mesurés sur les tracés
 réels. `IsImproved` est faux si la disposition calculée est déjà celle du diagramme.
 
-Solution ArchiViewer (16 projets, 40 liens, tous les projets) : croisements 90 → 26, liens sous une forme 26 → 0,
-en moins de 0,1 s. Dans l’application, avec les réglages par défaut de l’analyse : croisements 21 → 6, liens
+Solution ArchiViewer (tous les projets) : 36 croisements après optimisation, aucun lien sous une forme, en moins de 0,2 s.
+Avant le placement en colonnes, 29 croisements, mais 24 liens à plus de 3 points (jusqu’à 10). Dans l’application, avec les réglages par défaut de l’analyse : croisements 21 → 6, liens
 sous une forme 17 → 0.
 
 ## Réglages (`LayeredLayoutOptions`)
@@ -76,15 +76,35 @@ sous une forme 17 → 0.
 | `PlacementPasses` | 12 | passes de placement horizontal |
 | `DummyWeight` | 8 | poids d’alignement d’un point de passage |
 
+## Placement en colonnes (`Placement/ColumnPlacement`)
+
+Un lien a au plus trois points de passage (`DiagramEdge.MaximumWaypoints`) ; un lien de l’arbre, qui part du bas et
+arrive en haut, en a donc au plus deux : un seul décalage. Après le placement libre (`HorizontalPlacement`, qui
+guide les choix) :
+
+1. **Coupure** : les points de passage d’un lien long au-dessus de la coupure sont rattachés à la source, ceux du
+   dessous à la cible. La coupure retenue est celle où ils s’écartent le moins du placement libre.
+2. **Blocs** : une forme et ses colonnes forment un bloc rigide ; chaque colonne est à l’aplomb de son point
+   d’attache. Chaque étage est rangé par bloc (les colonnes se placent là où pend leur forme).
+3. **Écarts** : deux blocs voisins dans un étage gardent leur écart minimal (`NodeSpacing`, `EdgeSpacing`). Le
+   rangement par bloc rend ces contraintes sans cycle : une disposition existe toujours.
+4. **Rapprochement** : 60 passes déplacent chaque bloc vers ses voisins reliés, dans les limites de ses écarts.
+
+Mesures (solution ArchiViewer, puis graphes construits de 20 à 50 projets) : au plus 2 points par lien (jusqu’à 24
+avant) ; 25 à 40 % de croisements en plus ; diagramme plus large (+ 30 % à + 120 %), mais moins haut (– 8 % à
+– 42 %, moins de pistes).
+
 ## Points de passage et édition
 
-- Un lien à points de passage n’a pas de poignée ; ses extrémités se raccrochent à angle droit aux formes.
-- Les points sont recalculés depuis ceux du début du geste (`Editing/Routes/WaypointMove`) :
+- Comme tout lien Manhattan, chaque segment a une poignée qui le déplace ; les extrémités se raccrochent à angle
+  droit aux formes.
+- Les points sont recalculés depuis ceux du début du geste (`Editing/Routes/WaypointMove`), sans jamais en changer le
+  nombre :
   - un clic sans déplacement (sélection) les laisse intacts ;
   - déplacer **les deux** extrémités d’un lien déplace tous ses points ;
-  - n’en déplacer qu’**une** garde le tracé et ajoute un coude près de la forme déplacée. Sur la piste horizontale
-    voisine, un point suit la forme à l’horizontale.
-- Changer le tracé, le nombre d’angles, les extrémités du lien, ou « Réinitialiser » efface les points.
+  - n’en déplacer qu’**une** fait suivre l’angle voisin le long de son segment ; si le tracé devient impossible
+    (angle sous la forme), le lien revient au tracé automatique.
+- Changer le tracé, les extrémités du lien, ou « Réinitialiser le tracé » efface les points.
 - Une optimisation par le moteur physique les efface aussi.
 
 ## Limites

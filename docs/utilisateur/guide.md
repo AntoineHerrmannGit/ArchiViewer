@@ -125,8 +125,14 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 Ajustements possibles :
 
 - **Libellé** : faites-le glisser pour le déplacer autour du lien.
-- **Spline** : déplacez le point milieu ; la courbe passe toujours par ce point.
-- **Manhattan** : choisissez un ou deux angles. Déplacer la poignée d’un tracé à un angle le fait passer à deux angles.
+- **Spline** : déplacez le point du lien sélectionné ; la courbe passe toujours par lui.
+- **Manhattan** : chaque segment du lien sélectionné a une poignée qui le déplace. Un segment relié à une forme
+  reste en face d’elle. Entre deux formes l’une au-dessus de l’autre (ou côte à côte), le lien a deux angles ; en
+  biais, un seul.
+- **Points d’un lien** : un lien a au plus trois points (angles ou points de courbe), créés automatiquement quand il
+  relie deux formes. On peut les déplacer, mais pas en ajouter ni en retirer. Quand une forme bouge, les points
+  réglés suivent ; si le tracé n’est plus possible, le lien revient à son tracé automatique. Le bouton
+  **Réinitialiser le tracé** y revient aussi.
 - **Extrémités** : un lien vise le centre de ses formes et s’arrête sur leur contour réel (bord de l’ellipse, du
   losange, coin arrondi…), à 3 px du trait. Il s’arrête un peu avant un texte, et sous une icône, au cadre du logo
   et de son titre. Plusieurs liens qui arriveraient au même endroit d’une forme sont écartés de part et d’autre du
@@ -218,8 +224,7 @@ Ce qu’il faut savoir :
 - **Annulation en cours de calcul** : le bouton **Annuler** de l’animation arrête le calcul sans rien modifier.
   Fermer l’onglet arrête aussi le calcul.
 - **Un seul Ctrl+Z** : l’optimisation compte pour une seule action ; **Ctrl+Z** l’annule entièrement.
-- **Tracés manuels** : les ajustements manuels des tracés (points de spline, angles Manhattan, points de passage)
-  sont réinitialisés.
+- **Tracés manuels** : les points réglés des liens sont effacés ; chaque lien revient à son tracé automatique.
 - **En arrière-plan** : le calcul dure environ une seconde pour une trentaine de formes, et l’application reste
   utilisable pendant ce temps.
   - Le diagramme concerné est **grisé et verrouillé** : ni modification, ni annulation, ni suppression.
@@ -240,10 +245,12 @@ Deux projets qui dépendent l’un de l’autre, même indirectement, ne sont ja
 l’ordre des projets réduit au mieux les croisements. Les formes ne se chevauchent pas.
 
 Chaque lien part du bas de son projet et arrive en haut de sa dépendance, à angles droits, en passant entre les
-étages. Aucun lien ne passe sur ou sous une forme. Ces tracés suivent des **points de passage** :
+étages. Aucun lien ne passe sur ou sous une forme. Un lien ne se décale qu’une fois : il descend tout droit sous son
+projet, change de colonne entre deux étages, puis descend tout droit jusqu’à sa dépendance (deux angles au plus).
+Ces angles sont des points du lien, comme ailleurs :
 
 - déplacer les deux formes d’un lien les déplace ;
-- déplacer une seule des deux garde le tracé : un coude de plus rejoint la forme déplacée ;
+- déplacer une seule des deux garde le tracé : l’angle voisin suit la forme déplacée ;
 - changer le tracé du lien les efface aussi.
 
 Un diagramme qui contient une dépendance circulaire est refusé par ce moteur, avec la boucle citée.

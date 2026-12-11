@@ -19,7 +19,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 543 tests, ~18 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 550 tests, ~18 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -53,7 +53,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
-| `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Routing/ChannelRouter` (pistes entre étages), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
+| `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
 | `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (icône : tracé SVG 24 × 24, `CreateNode`, `Matches` sans accents), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Infrastructure, Clients, Sécurité et suivi : 21 modèles), `Icons/ShapeIcons.cs` |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
@@ -126,9 +126,12 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 - **Diagrammes de dépendances** : aucun cycle (validateur, éditeur, analyse, moteur « arbre »). Un lien fléché ou
   sans flèche : la source dépend de la cible ; double flèche = cycle. Seul l’arbre refuse un dessin avec cycle.
-- **Points de passage** (`DiagramEdge.Waypoints`) : posés par une mise en page. Ils sont recalculés depuis le début
-  du geste (`WaypointMove`) : intacts sans décalage (clic de sélection), suivis si les deux extrémités bougent, avec
-  un coude si une seule bouge. Tout changement de tracé les efface.
+- **Points de passage** (`DiagramEdge.Waypoints`, **0 à 3**, absolus) : vide = tracé automatique (Manhattan : 1 ou
+  2 coins ; spline : 1 point). Créés par une poignée déplacée (même nombre que le tracé automatique) ou par une mise
+  en page ; l’utilisateur ne peut ni en ajouter ni en retirer. Au déplacement des formes (`WaypointMove`, depuis le
+  début du geste) : intacts sans décalage, suivis si les deux extrémités bougent, ajustés sans ajout si une seule
+  bouge, effacés si le tracé devient impossible. Changer de tracé, d’extrémités, « Réinitialiser » ou l’optimiseur
+  physique les efface. L’arbre n’en pose que 2 au plus (`ColumnPlacement`).
 
 - **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur. Ne pas
   réintroduire `AdditionalTargetIds` sans revoir l’optimiseur. L’ancien code se trouve avant le commit qui les retire.
@@ -154,6 +157,13 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Points des liens uniformes (2026-12-11)** : `DiagramEdge` n’a plus que `Waypoints` (0 à 3) ; décalages de
+  spline, `ManhattanBendCount` et point Manhattan retirés (**format modifié** : démo et analyses de l’utilisateur
+  converties). Manhattan automatique en Z entre formes face à face. Une poignée par segment Manhattan et par point de
+  spline (`EdgeEditHandle`, `IEdgeRouter.GetEditHandles` / `DragEditHandle`), « Réinitialiser le tracé » unique ;
+  « Nombre d’angles » retiré. Arbre : `ColumnPlacement`, un seul décalage par lien (solution ArchiViewer : 29 → 36
+  croisements, plus large, moins haut). Démo physique : 5 croisements sur 24 variantes (6 avant).
 
 - **Extrémités des liens sur le contour réel (2026-12-11)** : tracé de centre à centre (ou à l’aplomb des points
   de passage), coupé au contour réel + 3 px (texte : marge 4 ; icône : cadre logo + titre). Libellé et flèches sur

@@ -37,11 +37,17 @@ l’optimiseur rapide.
 Le tracé d’un lien dépend de son `Routing`. Chaque type de tracé est une stratégie `IEdgeRouter`, enregistrée dans
 le catalogue `IEdgeRouterCatalog` :
 
-| Routeur | Tracé | Ajustement manuel |
+| Routeur | Tracé automatique | Poignées |
 |---|---|---|
 | `StraightEdgeRouter` | segment droit entre les deux centres | — |
-| `ManhattanEdgeRouter` | segments horizontaux et verticaux, à 1 ou 2 angles, ou suivant des points de passage calculés (`DiagramEdge.Waypoints`, raccords à angle droit sur les formes, sans poignée) | position de l’angle (ou du palier) |
-| `SplineEdgeRouter` | courbe de Bézier passant par un point milieu | point milieu (ou anciens points de contrôle) |
+| `ManhattanEdgeRouter` | formes l’une au-dessus de l’autre (ou côte à côte) : deux coins, segment du milieu au milieu de l’espace qui les sépare ; en biais : un coin, dans la direction dominante | une par segment visible ; elle le déplace perpendiculairement ; un segment relié à une forme reste en face d’elle, à 8 px de ses coins |
+| `SplineEdgeRouter` | un point, au milieu des extrémités (courbe droite) ; la courbe passe par ses points (une Bézier pour un point, Catmull-Rom au-delà) | une par point |
+
+**Points de passage** (`DiagramEdge.Waypoints`, 0 à 3). Vide : le tracé est automatique (`IEdgeRouter.GetWaypoints`
+le calcule). Sinon le routeur suit les points du lien : coins d’un tracé Manhattan, points d’une spline. Déplacer une
+poignée (`IEdgeRouter.DragEditHandle`) renvoie les points du tracé, en même nombre : l’utilisateur ne peut ni en
+ajouter ni en retirer. « Réinitialiser » les efface. Les poignées (`EdgeEditHandle` : indice et position) sont
+dans `EdgeShape.EditHandles`.
 
 **Extrémités sur le contour réel.** Le routeur trace le lien d’un centre à l’autre. Avec des points de passage, le
 départ et l’arrivée sont, à l’intérieur de la forme, à l’aplomb du premier et du dernier point (`NodeGeometry
@@ -82,7 +88,7 @@ L’apparence du libellé (police 11, marges 4 × 2, largeur maximale 220) est d
 une estimation par défaut (`EstimatedEdgeLabelMeasurer`), remplacée dans l’application par une mesure WPF exacte
 (`WpfEdgeLabelMeasurer`). L’optimiseur s’en sert pour qu’aucun libellé ne recouvre une forme.
 
-`EdgeRouteAdjustment` traduit le glisser d’une poignée en nouveaux décalages. `BezierMath` et `PolylineMath`
+`BezierMath` et `PolylineMath`
 calculent les points, les longueurs, les tangentes, le point le plus proche et l’échantillonnage.
 
 **Ajouter un tracé de lien** demande quatre étapes :

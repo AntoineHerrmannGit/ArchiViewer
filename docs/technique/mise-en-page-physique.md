@@ -385,8 +385,8 @@ liens.
   peut, pour cela, ajouter des croisements. Exemple dans l’application, où les textes sont mesurés par WPF :
   4 → 6 croisements, mais 35 → 0 liens sous une forme. Le bilan le montre :
   `LayoutReport.OverlapsBefore` / `EdgesThroughShapesBefore`.
-- **Tracés réinitialisés.** Les ajustements manuels des tracés (points de spline, angles Manhattan) sont effacés,
-  car ils ne seraient plus pertinents après déplacement.
+- **Tracés réinitialisés.** Les points de passage réglés des liens sont effacés : chaque lien revient à son tracé
+  automatique, qui n’aurait plus de sens après déplacement.
 - **Pas d’optimum global garanti.** Les longs déplacements et le recuit explorent beaucoup plus loin, mais
   minimiser les croisements est un problème NP-difficile : le résultat reste le meilleur trouvé dans le budget.
 - **Durée.** Les longs déplacements doublent à peu près le temps de calcul. Chaque mécanisme se désactive par

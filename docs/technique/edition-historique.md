@@ -26,10 +26,10 @@ Ce sont de simples classes mutables, clonables (`Clone()`) et sérialisées tell
 |---|---|
 | Extrémités | `SourceId`, `TargetId` (une source et une cible par lien) |
 | Apparence | `Label`, `Direction` (trait, flèche, double flèche), `Routing` (`Straight`, `Manhattan`, `Spline`), `StrokeColor`, `StrokeStyle`, `LayerOrder` |
-| Ajustements manuels du tracé | décalages `Control1/2OffsetX/Y`, `SplinePointOffsetX/Y`, `ManhattanBendCount`, `ManhattanPointOffsetX/Y`, et position du libellé `LabelOffsetAlong/Perpendicular` |
+| Ajustements manuels du tracé | points de passage `Waypoints` (0 à 3, coordonnées absolues), et position du libellé `LabelOffsetAlong/Perpendicular` |
 
-Les décalages sont **relatifs** au tracé par défaut. Pour revenir à ce tracé, on les remet à null
-(`ClearRouteOffsets()`).
+Sans point de passage, le tracé est **automatique** : il est recalculé à chaque déplacement des formes. Déplacer
+une poignée fixe les points du tracé (même nombre) ; `ResetRoute()` les efface et revient au tracé automatique.
 
 Un groupe n’est pas un objet. C’est l’ensemble des formes qui partagent le même `GroupId`, et un groupe a toujours
 au moins deux membres.
