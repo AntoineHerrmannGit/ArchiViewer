@@ -10,7 +10,8 @@ namespace ArchiViewer.Geometry.Edges;
 /// englobant, dans la direction de l’autre centre (<see cref="BoundingBoxAttachment"/>), sans découpe ni écartement.
 /// Un tracé Manhattan suit ainsi de près la droite entre les centres, sur laquelle raisonnent les heuristiques de
 /// l’optimiseur (ressorts, relocalisations) : la recherche y trouve de bien meilleures dispositions qu’avec le tracé
-/// dessiné, qui ne sert qu’à affiner à la fin.
+/// dessiné, qui ne sert qu’à affiner à la fin. Le tracé Manhattan automatique y garde l’ancien calcul : un coin, dans
+/// la direction dominante.
 /// </summary>
 public sealed class SearchEdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBuilder
 {
@@ -25,10 +26,11 @@ public sealed class SearchEdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeSh
         ArgumentNullException.ThrowIfNull(edge);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
-        var router = routers.Get(edge.Routing);
         var route = CreateRoute(edge, source, target);
-        return EdgeShapeAssembler.Assemble(
-            router, route, new PathFigure2D(route.Start, router.BuildSegments(route)), EdgeEndOffsets.None);
+        var segments = edge.Routing == EdgeRouting.Manhattan && !edge.HasWaypoints
+            ? OneCorner(route.Start, route.End)
+            : routers.Get(edge.Routing).BuildSegments(route);
+        return EdgeShapeAssembler.Assemble(route, new PathFigure2D(route.Start, segments), [], EdgeEndOffsets.None);
     }
 
     public IReadOnlyList<EdgeShape?> BuildAll(IReadOnlyList<EdgeLink> links)
@@ -49,13 +51,25 @@ public sealed class SearchEdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeSh
         return shapes;
     }
 
-    public EdgeRouteAdjustment? DragEditHandle(
-        DiagramEdge edge, DiagramNode source, DiagramNode target, Point2D point, EdgeEndOffsets offsets = default) =>
-        routers.Get(edge.Routing).DragEditHandle(CreateRoute(edge, source, target), point);
+    /// <summary>Le tracé de recherche n’a pas de poignée.</summary>
+    public IReadOnlyList<Point2D>? DragEditHandle(
+        DiagramEdge edge, DiagramNode source, DiagramNode target, int handle, Point2D point, EdgeEndOffsets offsets = default) =>
+        null;
+
+    /// <summary>Tracé à un coin, dans la direction dominante.</summary>
+    private static IReadOnlyList<PathSegment2D> OneCorner(Point2D start, Point2D end)
+    {
+        var corner = Math.Abs(end.X - start.X) >= Math.Abs(end.Y - start.Y)
+            ? new Point2D(end.X, start.Y)
+            : new Point2D(start.X, end.Y);
+        return start == corner || corner == end
+            ? [new LineSegment2D(end)]
+            : [new LineSegment2D(corner), new LineSegment2D(end)];
+    }
 
     private static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target)
     {
-        if (edge.HasWaypoints)
+        if (edge.HasWaypoints && edge.Routing == EdgeRouting.Manhattan)
         {
             var first = edge.Waypoints[0];
             var last = edge.Waypoints[^1];

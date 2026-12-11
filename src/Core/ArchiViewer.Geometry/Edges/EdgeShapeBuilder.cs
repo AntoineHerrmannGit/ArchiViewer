@@ -8,7 +8,7 @@ namespace ArchiViewer.Geometry.Edges;
 /// <summary>
 /// Tracé dessiné des liens. Le tracé (délégué au tracé du lien) va d’un centre à l’autre, ou part à angle droit vers
 /// les points de passage ; il est ensuite découpé au contour réel des deux formes (<see cref="EdgeClipping"/>).
-/// Flèches et libellé suivent le tracé découpé ; la poignée d’édition reste calculée sur le tracé complet. Les points
+/// Flèches et libellé suivent le tracé découpé ; les poignées d’édition viennent du tracé. Les points
 /// visés peuvent être décalés pour écarter les liens qui arriveraient au même endroit (<see cref="EdgeEndSpreading"/>).
 /// </summary>
 public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBuilder
@@ -28,18 +28,19 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
         var router = routers.Get(edge.Routing);
         var route = CreateRoute(edge, source, target, offsets);
         var figure = EdgeClipping.Clip(new PathFigure2D(route.Start, router.BuildSegments(route)), source, target);
-        return EdgeShapeAssembler.Assemble(router, route, figure, offsets);
+        return EdgeShapeAssembler.Assemble(route, figure, router.GetEditHandles(route), offsets);
     }
 
     public IReadOnlyList<EdgeShape?> BuildAll(IReadOnlyList<EdgeLink> links) => EdgeEndSpreading.BuildAll(this, links);
 
-    public EdgeRouteAdjustment? DragEditHandle(
-        DiagramEdge edge, DiagramNode source, DiagramNode target, Point2D point, EdgeEndOffsets offsets = default) =>
-        routers.Get(edge.Routing).DragEditHandle(CreateRoute(edge, source, target, offsets), point);
+    public IReadOnlyList<Point2D>? DragEditHandle(
+        DiagramEdge edge, DiagramNode source, DiagramNode target, int handle, Point2D point, EdgeEndOffsets offsets = default) =>
+        routers.Get(edge.Routing).DragEditHandle(CreateRoute(edge, source, target, offsets), handle, point);
 
     private static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
     {
-        if (edge.HasWaypoints)
+        // Un tracé Manhattan réglé part à angle droit vers ses coins ; les autres visent le centre des formes.
+        if (edge.HasWaypoints && edge.Routing == EdgeRouting.Manhattan)
         {
             var first = edge.Waypoints[0];
             var last = edge.Waypoints[^1];

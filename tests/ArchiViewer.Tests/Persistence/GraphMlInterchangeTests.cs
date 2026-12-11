@@ -32,14 +32,13 @@ public sealed class GraphMlInterchangeTests
         var other = new DiagramNode { X = 300, Y = 40 };
         var edge = new DiagramEdge
         {
-            SourceId = node.Id, TargetId = other.Id, Routing = EdgeRouting.Manhattan, Waypoints = [new(10, 20.25), new(30, 40)]
+            SourceId = node.Id, TargetId = other.Id, Routing = EdgeRouting.Manhattan, Waypoints = [new(10, 20.25), new(30, 20.25)]
         };
         var document = new DiagramDocument { Title = "Essai", Nodes = [node, other], Edges = [edge] };
 
         var copy = new GraphMlDiagramImporter().Import(new GraphMlDiagramExporter().Export(document)).Document;
 
         Assert.Equal(Serializer.Serialize(document), Serializer.Serialize(copy));
-        Assert.Null(copy.Edges[0].Control1OffsetX);
     }
 
     [Fact]

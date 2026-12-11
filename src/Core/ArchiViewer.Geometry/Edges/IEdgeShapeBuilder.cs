@@ -22,9 +22,12 @@ public interface IEdgeShapeBuilder
     /// </summary>
     IReadOnlyList<EdgeShape?> BuildAll(IReadOnlyList<EdgeLink> links);
 
-    /// <summary>Réglage du tracé d’un lien à cible unique quand sa poignée est déplacée, ou null.</summary>
-    EdgeRouteAdjustment? DragEditHandle(
-        DiagramEdge edge, DiagramNode source, DiagramNode target, Point2D point, EdgeEndOffsets offsets = default);
+    /// <summary>
+    /// Points de passage d’un lien quand sa poignée <paramref name="handle"/> est amenée en <paramref name="point"/>, ou
+    /// null. Leur nombre ne change pas.
+    /// </summary>
+    IReadOnlyList<Point2D>? DragEditHandle(
+        DiagramEdge edge, DiagramNode source, DiagramNode target, int handle, Point2D point, EdgeEndOffsets offsets = default);
 
     /// <summary>
     /// Tracé de recherche de l’optimiseur : proche de la droite entre les centres, plus rapide, sans écartement. La

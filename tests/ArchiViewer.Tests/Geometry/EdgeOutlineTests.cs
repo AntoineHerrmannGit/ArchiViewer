@@ -101,7 +101,11 @@ public sealed class EdgeOutlineTests
     public void Courbe_DecoupeeAuxContours_PoigneeSurLaCourbe()
     {
         var (a, b) = (Node(0, 0, DiagramShapeKind.Ellipse), Node(400, 200, DiagramShapeKind.Ellipse));
-        var edge = new DiagramEdge { SourceId = a.Id, TargetId = b.Id, Routing = EdgeRouting.Spline, SplinePointOffsetX = 0, SplinePointOffsetY = -60 };
+        var middle = NodeGeometry.GetCenter(a) + (NodeGeometry.GetCenter(b) - NodeGeometry.GetCenter(a)) / 2;
+        var edge = new DiagramEdge
+        {
+            SourceId = a.Id, TargetId = b.Id, Routing = EdgeRouting.Spline, Waypoints = [new DiagramPoint(middle.X, middle.Y - 60)]
+        };
         var shape = Builder.Build(edge, a, b);
         var cubic = Assert.IsType<CubicBezierSegment2D>(Assert.Single(shape.Figure.Segments));
 
@@ -110,8 +114,8 @@ public sealed class EdgeOutlineTests
         Assert.True(NodeOutline.Contains(a, shape.Figure.Start + (NodeGeometry.GetCenter(a) - shape.Figure.Start) * 0.01));
         Assert.True(NodeOutline.Contains(b, cubic.End + (NodeGeometry.GetCenter(b) - cubic.End) * 0.01));
 
-        // La poignée, au milieu de la courbe complète, reste sur la courbe dessinée.
-        var handle = shape.EditHandle!.Value;
+        // La poignée, sur le point de passage, reste sur la courbe dessinée.
+        var handle = Assert.Single(shape.EditHandles).Position;
         var nearest = Enumerable.Range(0, 1001)
             .Select(step => BezierMath.GetCubicPointAndTangent(shape.Figure.Start, cubic.Control1, cubic.Control2, cubic.End, step / 1000d).Position)
             .Min(point => (point - handle).Length);

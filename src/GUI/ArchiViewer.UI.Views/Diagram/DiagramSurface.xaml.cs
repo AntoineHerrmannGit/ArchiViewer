@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Presentation.Diagram;
@@ -21,6 +22,7 @@ namespace ArchiViewer.UI.Views.Diagram;
 public partial class DiagramSurface : UserControl
 {
     private const double ExportMargin = 32;
+    private const double EditHandleSize = 12;
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DiagramViewModel, DiagramSurface> Surfaces = new();
 
@@ -32,6 +34,7 @@ public partial class DiagramSurface : UserControl
     private bool _isPanning;
     private Point _panLastPosition;
     private Point _lastPointerPosition;
+    private readonly List<Ellipse> _editHandles = [];
 
     public DiagramSurface()
     {
@@ -81,7 +84,7 @@ public partial class DiagramSurface : UserControl
         _diagram.SelectionChanged += Diagram_ContentChanged;
         _diagram.DocumentChanged += Diagram_ContentChanged;
         UpdateCursors();
-        UpdateEditHandle();
+        UpdateEditHandles();
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e) => ScheduleRecenter();
@@ -129,9 +132,10 @@ public partial class DiagramSurface : UserControl
         var position = PointerPosition(e);
         _lastPointerPosition = e.GetPosition(Host);
         var capture = false;
-        if (ReferenceEquals(e.OriginalSource, EditHandle) && diagram.Selection.EdgeId is { } handleEdge)
+        if (e.OriginalSource is Ellipse { Tag: int handle } ellipse && _editHandles.Contains(ellipse) &&
+            diagram.Selection.EdgeId is { } handleEdge)
         {
-            capture = diagram.PointerDownOnEditHandle(handleEdge, position);
+            capture = diagram.PointerDownOnEditHandle(handleEdge, handle, position);
         }
         else if (FindAncestor<NodeElement>(e.OriginalSource) is { Node: { } node })
         {
@@ -412,7 +416,7 @@ public partial class DiagramSurface : UserControl
         }
     }
 
-    private void Diagram_ContentChanged(object? sender, EventArgs e) => UpdateEditHandle();
+    private void Diagram_ContentChanged(object? sender, EventArgs e) => UpdateEditHandles();
 
     private void UpdateCursors()
     {
@@ -439,18 +443,37 @@ public partial class DiagramSurface : UserControl
         }
     }
 
-    private void UpdateEditHandle()
+    /// <summary>
+    /// Poignées d’édition du lien sélectionné : une par point de spline ou par segment Manhattan. Chacune garde dans
+    /// <see cref="FrameworkElement.Tag"/> l’indice que le geste transmet.
+    /// </summary>
+    private void UpdateEditHandles()
     {
-        if (Diagram is { Selection.EdgeId: { } edgeId } diagram &&
-            diagram.TryGetEdgeItem(edgeId, out var edge) && edge.ShowEditHandle)
+        var handles = Diagram is { Selection.EdgeId: { } edgeId } diagram && diagram.TryGetEdgeItem(edgeId, out var edge)
+            ? edge.EditHandles
+            : [];
+        while (_editHandles.Count < handles.Count)
         {
-            Canvas.SetLeft(EditHandle, edge.EditHandle.X - EditHandle.Width / 2);
-            Canvas.SetTop(EditHandle, edge.EditHandle.Y - EditHandle.Height / 2);
-            EditHandle.Visibility = Visibility.Visible;
+            var ellipse = new Ellipse
+            {
+                Width = EditHandleSize, Height = EditHandleSize, Fill = Brushes.White, StrokeThickness = 2, Cursor = Cursors.SizeAll
+            };
+            ellipse.SetResourceReference(Shape.StrokeProperty, "Accent");
+            Overlay.Children.Add(ellipse);
+            _editHandles.Add(ellipse);
         }
-        else
+        for (var index = 0; index < _editHandles.Count; index++)
         {
-            EditHandle.Visibility = Visibility.Collapsed;
+            var ellipse = _editHandles[index];
+            if (index >= handles.Count)
+            {
+                ellipse.Visibility = Visibility.Collapsed;
+                continue;
+            }
+            ellipse.Tag = handles[index].Index;
+            Canvas.SetLeft(ellipse, handles[index].Position.X - EditHandleSize / 2);
+            Canvas.SetTop(ellipse, handles[index].Position.Y - EditHandleSize / 2);
+            ellipse.Visibility = Visibility.Visible;
         }
     }
 

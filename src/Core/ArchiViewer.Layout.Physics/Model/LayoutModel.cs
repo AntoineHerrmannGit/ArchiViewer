@@ -53,7 +53,7 @@ internal sealed class LayoutModel
             if (!Index.TryGetValue(edge.TargetId, out var target))
                 continue;
             var copy = edge.Clone();
-            copy.ClearRouteOffsets();
+            copy.ResetRoute();
             links.Add(new LayoutLink(copy, source, target, labels.Measure(copy.Label)));
         }
         Links = links;

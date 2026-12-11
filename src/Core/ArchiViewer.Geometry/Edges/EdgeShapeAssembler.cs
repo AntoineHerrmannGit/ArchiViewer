@@ -7,12 +7,12 @@ namespace ArchiViewer.Geometry.Edges;
 
 /// <summary>
 /// Assemble la forme d’un lien à partir de sa figure : libellé au milieu de la figure, flèches orientées selon ses
-/// extrémités, poignée calculée sur le tracé complet. Commun au tracé dessiné et au tracé de recherche.
+/// extrémités ; poignées fournies par le tracé. Commun au tracé dessiné et au tracé de recherche.
 /// </summary>
 internal static class EdgeShapeAssembler
 {
     public static EdgeShape Assemble(
-        IEdgeRouter router, SingleTargetRoute route, PathFigure2D figure, EdgeEndOffsets offsets)
+        SingleTargetRoute route, PathFigure2D figure, IReadOnlyList<EdgeEditHandle> handles, EdgeEndOffsets offsets)
     {
         var edge = route.Edge;
         var (anchor, tangent) = GetMidpoint(figure);
@@ -28,7 +28,7 @@ internal static class EdgeShapeAssembler
             isStroked && edge.Direction == EdgeDirection.Both,
             ArrowHead.Create(end, last),
             isStroked && edge.Direction is EdgeDirection.Forward or EdgeDirection.Both,
-            router.GetEditHandle(route),
+            handles,
             offsets);
     }
 

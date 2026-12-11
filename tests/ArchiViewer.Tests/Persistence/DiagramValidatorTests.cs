@@ -63,11 +63,13 @@ public sealed class DiagramValidatorTests
         { "sens inconnu", (_, _, _, _, e) => e.Direction = (EdgeDirection)9 },
         { "tracé inconnu", (_, _, _, _, e) => e.Routing = (EdgeRouting)9 },
         { "style inconnu", (_, _, _, _, e) => e.StrokeStyle = (LineStyle)9 },
-        { "paire incomplète", (_, _, _, _, e) => e.SplinePointOffsetX = 1 },
-        { "décalage infini", (_, _, _, _, e) => { e.Control1OffsetX = double.NaN; e.Control1OffsetY = 0; } },
+        { "point sur un lien droit", (_, _, _, _, e) => e.Waypoints = [new DiagramPoint(1, 1)] },
+        { "point infini", (_, _, _, _, e) => { e.Routing = EdgeRouting.Spline; e.Waypoints = [new DiagramPoint(double.NaN, 0)]; } },
+        { "point négatif", (_, _, _, _, e) => { e.Routing = EdgeRouting.Spline; e.Waypoints = [new DiagramPoint(-1, 0)]; } },
+        { "quatre points", (_, _, _, _, e) => { e.Routing = EdgeRouting.Spline; e.Waypoints = [new(1, 1), new(2, 2), new(3, 3), new(4, 4)]; } },
+        { "Manhattan en biais", (_, _, _, _, e) => { e.Routing = EdgeRouting.Manhattan; e.Waypoints = [new(1, 1), new(2, 2)]; } },
         { "libellé trop loin", (_, _, _, _, e) => e.LabelOffsetAlong = 48.5 },
         { "libellé trop écarté", (_, _, _, _, e) => e.LabelOffsetPerpendicular = -24.1 },
-        { "coudes", (_, _, _, _, e) => e.ManhattanBendCount = 3 },
     };
 
     [Theory]

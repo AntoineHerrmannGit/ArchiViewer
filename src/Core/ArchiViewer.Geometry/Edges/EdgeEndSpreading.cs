@@ -53,7 +53,7 @@ public static class EdgeEndSpreading
         for (var index = 0; index < links.Count; index++)
         {
             var (edge, source, target) = (links[index].Edge, links[index].Source, links[index].Target);
-            if (shapes[index] is not { } shape || source.Id == target.Id || edge.HasWaypoints)
+            if (shapes[index] is not { } shape || source.Id == target.Id || (edge.HasWaypoints && edge.Routing == EdgeRouting.Manhattan))
                 continue;
             var figure = shape.Figure;
             var start = figure.Start;

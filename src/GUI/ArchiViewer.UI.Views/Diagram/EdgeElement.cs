@@ -88,7 +88,7 @@ public sealed class EdgeElement : Canvas
 
     private void OnEdgePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EdgeViewModel.ZIndex) || e.PropertyName == nameof(EdgeViewModel.ShowEditHandle))
+        if (e.PropertyName == nameof(EdgeViewModel.ZIndex) || e.PropertyName == nameof(EdgeViewModel.EditHandles))
             return;
         if (e.PropertyName == nameof(EdgeViewModel.StrokeThickness))
         {

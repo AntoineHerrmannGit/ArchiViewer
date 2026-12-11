@@ -8,6 +8,7 @@ internal readonly record struct Gesture(
     Point2D Start,
     IReadOnlyDictionary<Guid, Point2D>? NodeStarts = null,
     Guid EdgeId = default,
+    int Handle = 0,
     double StartAlong = 0,
     double StartPerpendicular = 0,
     bool Moved = false)

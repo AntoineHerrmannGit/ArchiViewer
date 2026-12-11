@@ -1,4 +1,5 @@
 using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
 
 namespace ArchiViewer.Presentation.Diagram;
@@ -91,8 +92,11 @@ public sealed partial class DiagramViewModel
         return true;
     }
 
-    /// <summary>Clic gauche sur la poignée d’édition d’un lien ; renvoie vrai si la vue doit capturer la souris.</summary>
-    public bool PointerDownOnEditHandle(Guid edgeId, Point2D position)
+    /// <summary>
+    /// Clic gauche sur une poignée d’édition d’un lien (<see cref="EdgeEditHandle.Index"/>) ; renvoie vrai si la vue
+    /// doit capturer la souris.
+    /// </summary>
+    public bool PointerDownOnEditHandle(Guid edgeId, int handle, Point2D position)
     {
         if (!Editor.Index.ContainsEdge(edgeId))
             return false;
@@ -100,7 +104,7 @@ public sealed partial class DiagramViewModel
         FinishTitleEdit(commit: true);
         if (Selection.EdgeId != edgeId)
             SelectEdge(edgeId);
-        _gesture = new Gesture(GestureKind.MoveEditHandle, position, EdgeId: edgeId);
+        _gesture = new Gesture(GestureKind.MoveEditHandle, position, EdgeId: edgeId, Handle: handle);
         return true;
     }
 
@@ -131,7 +135,7 @@ public sealed partial class DiagramViewModel
             case GestureKind.MoveEditHandle:
                 if (position != _gesture.Start)
                     _gesture = _gesture with { Moved = true };
-                Editor.PreviewEditHandleDrag(_gesture.EdgeId, position);
+                Editor.PreviewEditHandleDrag(_gesture.EdgeId, _gesture.Handle, position);
                 break;
         }
     }
@@ -160,8 +164,8 @@ public sealed partial class DiagramViewModel
             case GestureKind.MoveEditHandle when gesture.Moved:
                 Editor.Commit();
                 AfterEdit(Editor.Index.TryGetEdge(gesture.EdgeId, out var edge) && edge.Routing == EdgeRouting.Manhattan
-                    ? "Point milieu Manhattan modifié"
-                    : "Point milieu de la spline modifié");
+                    ? "Segment du tracé Manhattan déplacé"
+                    : "Point de la spline déplacé");
                 RaiseSelectionChanged();
                 break;
         }

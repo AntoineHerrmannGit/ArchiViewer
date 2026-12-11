@@ -78,8 +78,9 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
     /// <summary>Positions des formes et tracés des liens pour l’ordre actuel des étages.</summary>
     private (Dictionary<Guid, Point2D> Positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>> Routes) Place(LayeredGraph graph)
     {
-        var centers = HorizontalPlacement.Compute(graph, options);
-        var router = new ChannelRouter(graph, centers, options);
+        var placement = ColumnPlacement.Compute(graph, HorizontalPlacement.Compute(graph, options), options);
+        var centers = placement.Centers;
+        var router = new ChannelRouter(graph, placement, options);
         var routes = router.Route();
 
         var positions = new Dictionary<Guid, Point2D>();
@@ -111,11 +112,10 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
         }
         foreach (var edge in copy.Edges)
         {
-            edge.ClearRouteOffsets();
+            edge.ResetRoute();
             if (routes.TryGetValue(edge.Id, out var route) && route.Count > 0)
             {
                 edge.Routing = EdgeRouting.Manhattan;
-                edge.ManhattanBendCount = 1;
                 edge.Waypoints = route.Select(point => new DiagramPoint(point.X, point.Y)).ToList();
             }
         }

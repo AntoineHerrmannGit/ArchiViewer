@@ -254,50 +254,68 @@ public sealed class DiagramEditorTests
     }
 
     [Fact]
-    public void NombreDeCoudes_ChangerEffaceLePointMilieu()
+    public void PoigneeManhattan_DeplaceUnSegmentSansAjouterDePoint_PuisReinitialisation()
     {
-        var (a, b) = (_fixture.Node(), _fixture.Node(500));
-        var edge = _fixture.Edge(a, b);
-        edge.ManhattanPointOffsetX = 0;
-        edge.ManhattanPointOffsetY = 12;
-        _fixture.Load([a, b], [edge]);
-
-        Editor.SetManhattanBendCount(edge.Id, 1);
-        Assert.Equal(12, edge.ManhattanPointOffsetY);
-        Editor.SetManhattanBendCount(edge.Id, 2);
-        Assert.Null(edge.ManhattanPointOffsetY);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Editor.SetManhattanBendCount(edge.Id, 3));
-    }
-
-    [Fact]
-    public void PoigneeManhattan_PasseADeuxCoudesPuisReinitialisation()
-    {
-        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 200));
+        // En biais : un seul coin, en (590, 50) ; le segment 1 descend vers la cible.
+        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 300));
         var edge = _fixture.Edge(a, b);
         edge.Routing = EdgeRouting.Manhattan;
         _fixture.Load([a, b], [edge]);
 
-        Editor.PreviewEditHandleDrag(edge.Id, new Point2D(300, 300));
-        Assert.Equal(2, edge.ManhattanBendCount);
+        Editor.PreviewEditHandleDrag(edge.Id, 1, new Point2D(640, 200));
+        Assert.Equal([new DiagramPoint(640, 50)], edge.Waypoints);
         Assert.True(Editor.Commit());
 
-        Editor.ResetManhattan(edge.Id);
-        Assert.Equal(1, edge.ManhattanBendCount);
-        Assert.Null(edge.ManhattanPointOffsetX);
+        // Le segment reste en face de la cible, à 8 px de son coin.
+        Editor.PreviewEditHandleDrag(edge.Id, 1, new Point2D(900, 200));
+        Assert.Equal([new DiagramPoint(672, 50)], edge.Waypoints);
+        Assert.True(Editor.Commit());
+
+        Editor.ResetEdgeRoute(edge.Id);
+        Assert.Empty(edge.Waypoints);
+        Editor.Undo();
+        Assert.Single(Editor.Document.Edges[0].Waypoints);
     }
 
     [Fact]
-    public void PoigneeSpline_FixeLePointMilieuPuisReinitialisation()
+    public void PoigneeSpline_DeplaceLePointPuisReinitialisation()
     {
         var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 0));
         var edge = _fixture.Edge(a, b);
         edge.Routing = EdgeRouting.Spline;
         _fixture.Load([a, b], [edge]);
 
-        Editor.PreviewEditHandleDrag(edge.Id, new Point2D(340, 150));
-        Assert.NotNull(edge.SplinePointOffsetX);
-        Editor.ResetSpline(edge.Id);
-        Assert.Null(edge.SplinePointOffsetX);
+        Editor.PreviewEditHandleDrag(edge.Id, 0, new Point2D(340, 150));
+        Assert.Equal([new DiagramPoint(340, 150)], edge.Waypoints);
+        Editor.ResetEdgeRoute(edge.Id);
+        Assert.Empty(edge.Waypoints);
+    }
+
+    [Fact]
+    public void Spline_UneExtremiteBouge_LePointSuitAMiChemin()
+    {
+        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 0));
+        var edge = _fixture.Edge(a, b);
+        edge.Routing = EdgeRouting.Spline;
+        edge.Waypoints = [new DiagramPoint(340, 150)];
+        _fixture.Load([a, b], [edge]);
+
+        Editor.PreviewMoveNodes(new Dictionary<Guid, Point2D> { [b.Id] = new(500, 0) }, new Vector2D(100, 40));
+
+        Assert.Equal([new DiagramPoint(390, 170)], edge.Waypoints);
+    }
+
+    [Fact]
+    public void PoigneeInconnue_RienNeChange()
+    {
+        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 0));
+        var edge = _fixture.Edge(a, b);
+        edge.Routing = EdgeRouting.Spline;
+        _fixture.Load([a, b], [edge]);
+
+        Editor.PreviewEditHandleDrag(edge.Id, 1, new Point2D(340, 150));
+        Assert.Empty(edge.Waypoints);
+        Assert.False(Editor.Commit());
     }
 
     [Fact]
@@ -337,12 +355,13 @@ public sealed class DiagramEditorTests
     {
         var (a, b) = (_fixture.Node(), _fixture.Node());
         var edge = _fixture.Edge(a, b);
-        edge.ManhattanPointOffsetX = edge.ManhattanPointOffsetY = 3;
+        edge.Routing = EdgeRouting.Spline;
+        edge.Waypoints = [new DiagramPoint(3, 3)];
         _fixture.Load([a, b], [edge]);
 
         Assert.True(Editor.ApplyNodePositions(new Dictionary<Guid, Point2D> { [a.Id] = new(10, 20) }));
         Assert.Equal((10, 20), (a.X, a.Y));
-        Assert.Null(edge.ManhattanPointOffsetX);
+        Assert.Empty(edge.Waypoints);
         Editor.Undo();
         Assert.Equal(100, Editor.Document.Nodes[0].X);
     }

@@ -116,15 +116,13 @@
                     <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding RoutingOptions}" SelectedValue="{Binding Routing}"/>
                     <StackPanel Visibility="{Binding ShowSplineTools, Converter={StaticResource Visibility}}">
                         <TextBlock Style="{StaticResource Hint}"
-                                   Text="Sélectionnez le lien, puis glissez son point milieu pour faire passer la courbe par ce point."/>
-                        <Button Content="Réinitialiser le point milieu" Margin="0,12,0,0" Command="{Binding ResetSplineCommand}"/>
+                                   Text="Glissez le point du lien sélectionné : la courbe passe toujours par lui."/>
+                        <Button Content="Réinitialiser le tracé" Margin="0,12,0,0" Command="{Binding ResetRouteCommand}"/>
                     </StackPanel>
                     <StackPanel Visibility="{Binding ShowManhattanTools, Converter={StaticResource Visibility}}">
                         <TextBlock Style="{StaticResource Hint}"
-                                   Text="Choisissez un ou deux angles. Déplacer la poignée d’un lien à un angle le fait passer à deux angles."/>
-                        <ComboBox Style="{StaticResource Choice}" Margin="0,8,0,0"
-                                  ItemsSource="{Binding BendCountOptions}" SelectedValue="{Binding ManhattanBendCount}"/>
-                        <Button Content="Réinitialiser le tracé Manhattan" Margin="0,8,0,0" Command="{Binding ResetManhattanCommand}"/>
+                                   Text="Glissez une poignée du lien sélectionné pour déplacer son segment ; un segment relié à une forme reste en face d’elle."/>
+                        <Button Content="Réinitialiser le tracé" Margin="0,12,0,0" Command="{Binding ResetRouteCommand}"/>
                     </StackPanel>
                     <Button Content="Supprimer le lien" Margin="0,8,0,0" Command="{Binding DeleteCommand}"/>
                 </StackPanel>

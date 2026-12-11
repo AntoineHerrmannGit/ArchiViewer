@@ -39,11 +39,5 @@ public static class DiagramDocumentComparer
         first.Direction == second.Direction && first.Routing == second.Routing &&
         first.StrokeColor == second.StrokeColor && first.StrokeStyle == second.StrokeStyle &&
         first.LayerOrder == second.LayerOrder &&
-        first.Control1OffsetX == second.Control1OffsetX && first.Control1OffsetY == second.Control1OffsetY &&
-        first.Control2OffsetX == second.Control2OffsetX && first.Control2OffsetY == second.Control2OffsetY &&
-        first.SplinePointOffsetX == second.SplinePointOffsetX && first.SplinePointOffsetY == second.SplinePointOffsetY &&
-        first.ManhattanBendCount == second.ManhattanBendCount &&
-        first.ManhattanPointOffsetX == second.ManhattanPointOffsetX &&
-        first.ManhattanPointOffsetY == second.ManhattanPointOffsetY &&
         first.Waypoints.SequenceEqual(second.Waypoints);
 }

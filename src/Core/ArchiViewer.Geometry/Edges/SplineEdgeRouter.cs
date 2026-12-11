@@ -4,74 +4,56 @@ using ArchiViewer.Geometry.Primitives;
 
 namespace ArchiViewer.Geometry.Edges;
 
-/// <summary>Tracé en courbe de Bézier cubique.</summary>
+/// <summary>
+/// Tracé en courbe qui passe par ses points de passage. Le tracé automatique a un point, au milieu des extrémités :
+/// la courbe est droite tant qu’on ne l’a pas déplacé. Avec un point, la courbe est une Bézier cubique qui y passe à
+/// mi-parcours ; avec plusieurs, une suite de Bézier (Catmull-Rom). Chaque point a une poignée.
+/// </summary>
 public sealed class SplineEdgeRouter : IEdgeRouter
 {
     public EdgeRouting Routing => EdgeRouting.Spline;
 
-    /// <summary>
-    /// Points de contrôle d’un lien à cible unique : point milieu décalé s’il est défini,
-    /// sinon courbe passant par deux points d’interpolation (anciens points de contrôle
-    /// relatifs aux centres des formes, ou tiers du segment).
-    /// </summary>
-    public static (Point2D First, Point2D Second) GetRouteControls(SingleTargetRoute route)
-    {
-        var (edge, start, end) = (route.Edge, route.Start, route.End);
-        if (edge.SplinePointOffsetX is { } offsetX && edge.SplinePointOffsetY is { } offsetY)
-        {
-            var oneThird = (end - start) / 3;
-            var offset = new Vector2D(offsetX, offsetY) * (4d / 3);
-            return (start + oneThird + offset, start + oneThird * 2 + offset);
-        }
-
-        var interpolationPoint1 = GetInterpolationPoint(route, 1);
-        var interpolationPoint2 = GetInterpolationPoint(route, 2);
-        return GetBezierControls(start, end, interpolationPoint1, interpolationPoint2);
-    }
-
-    /// <summary>Contrôles de la Bézier passant par les points d’interpolation à t = 1/3 et t = 2/3.</summary>
-    public static (Point2D First, Point2D Second) GetBezierControls(
-        Point2D start, Point2D end, Point2D interpolationPoint1, Point2D interpolationPoint2)
-    {
-        var first = new Point2D(
-            27 * interpolationPoint1.X - 8 * start.X - end.X,
-            27 * interpolationPoint1.Y - 8 * start.Y - end.Y);
-        var second = new Point2D(
-            27 * interpolationPoint2.X - start.X - 8 * end.X,
-            27 * interpolationPoint2.Y - start.Y - 8 * end.Y);
-        return (
-            new Point2D((2 * first.X - second.X) / 18, (2 * first.Y - second.Y) / 18),
-            new Point2D((2 * second.X - first.X) / 18, (2 * second.Y - first.Y) / 18));
-    }
+    public IReadOnlyList<Point2D> GetWaypoints(SingleTargetRoute route) =>
+        route.Edge.HasWaypoints
+            ? route.Edge.Waypoints.Select(point => new Point2D(point.X, point.Y)).ToArray()
+            : [new Point2D((route.Start.X + route.End.X) / 2, (route.Start.Y + route.End.Y) / 2)];
 
     public IReadOnlyList<PathSegment2D> BuildSegments(SingleTargetRoute route)
     {
-        var (control1, control2) = GetRouteControls(route);
-        return [new CubicBezierSegment2D(control1, control2, route.End)];
+        var (start, end) = (route.Start, route.End);
+        var waypoints = GetWaypoints(route);
+        if (waypoints.Count == 1)
+        {
+            // Bézier qui passe par le point à t = ½ : contrôles au tiers et aux deux tiers, décalés de 4/3 du point.
+            var oneThird = (end - start) / 3;
+            var offset = (waypoints[0] - new Point2D((start.X + end.X) / 2, (start.Y + end.Y) / 2)) * (4d / 3);
+            return [new CubicBezierSegment2D(start + oneThird + offset, start + oneThird * 2 + offset, end)];
+        }
+
+        Point2D[] points = [start, .. waypoints, end];
+        var segments = new List<PathSegment2D>();
+        for (var index = 0; index + 1 < points.Length; index++)
+        {
+            var previous = points[Math.Max(0, index - 1)];
+            var next = points[Math.Min(points.Length - 1, index + 2)];
+            segments.Add(new CubicBezierSegment2D(
+                points[index] + (points[index + 1] - previous) / 6,
+                points[index + 1] - (next - points[index]) / 6,
+                points[index + 1]));
+        }
+        return segments;
     }
 
-    public Point2D? GetEditHandle(SingleTargetRoute route) => GetMidpoint(route).Position;
+    public IReadOnlyList<EdgeEditHandle> GetEditHandles(SingleTargetRoute route) =>
+        GetWaypoints(route).Select((point, index) => new EdgeEditHandle(index, point)).ToArray();
 
-    public EdgeRouteAdjustment? DragEditHandle(SingleTargetRoute route, Point2D point) =>
-        new SplinePointAdjustment(
-            point.X - (route.Start.X + route.End.X) / 2,
-            point.Y - (route.Start.Y + route.End.Y) / 2);
-
-    private static (Point2D Position, Vector2D Tangent) GetMidpoint(SingleTargetRoute route)
+    public IReadOnlyList<Point2D>? DragEditHandle(SingleTargetRoute route, int handle, Point2D point)
     {
-        var (control1, control2) = GetRouteControls(route);
-        return BezierMath.GetCubicPointAndTangent(route.Start, control1, control2, route.End, 0.5);
-    }
+        var waypoints = GetWaypoints(route).ToArray();
+        if (handle < 0 || handle >= waypoints.Length)
+            return null;
 
-    private static Point2D GetInterpolationPoint(SingleTargetRoute route, int index)
-    {
-        var (edge, source, target) = (route.Edge, route.Source, route.Target);
-        if (index == 1 && edge.Control1OffsetX is { } firstX && edge.Control1OffsetY is { } firstY)
-            return new Point2D(source.X + source.Width / 2 + firstX, source.Y + source.Height / 2 + firstY);
-        if (index == 2 && edge.Control2OffsetX is { } secondX && edge.Control2OffsetY is { } secondY)
-            return new Point2D(target.X + target.Width / 2 + secondX, target.Y + target.Height / 2 + secondY);
-
-        var t = index == 1 ? 1d / 3 : 2d / 3;
-        return new Point2D(route.Start.X + (route.End.X - route.Start.X) * t, route.Start.Y + (route.End.Y - route.Start.Y) * t);
+        waypoints[handle] = point;
+        return waypoints;
     }
 }

@@ -75,23 +75,23 @@ public sealed class DiagramValidator : IDiagramValidator
         Enum.IsDefined(edge.Direction) && Enum.IsDefined(edge.Routing) &&
         Enum.IsDefined(edge.StrokeColor) && Enum.IsDefined(edge.StrokeStyle) &&
         IsValidLayerOrder(edge.LayerOrder) &&
-        IsValidOffsetPair(edge.Control1OffsetX, edge.Control1OffsetY) &&
-        IsValidOffsetPair(edge.Control2OffsetX, edge.Control2OffsetY) &&
-        IsValidOffsetPair(edge.SplinePointOffsetX, edge.SplinePointOffsetY) &&
-        IsValidOffsetPair(edge.ManhattanPointOffsetX, edge.ManhattanPointOffsetY) &&
         double.IsFinite(edge.LabelOffsetAlong) &&
         Math.Abs(edge.LabelOffsetAlong) <= DiagramEdge.MaximumLabelAlongOffset &&
         double.IsFinite(edge.LabelOffsetPerpendicular) &&
         Math.Abs(edge.LabelOffsetPerpendicular) <= DiagramEdge.MaximumLabelPerpendicularOffset &&
-        edge.ManhattanBendCount is 1 or 2 &&
-        edge.Waypoints is not null &&
-        edge.Waypoints.All(point => double.IsFinite(point.X) && double.IsFinite(point.Y) && point.X >= 0 && point.Y >= 0);
+        IsValidWaypoints(edge);
+
+    /// <summary>
+    /// Au plus trois points, finis et positifs ; aucun pour un lien droit ; en Manhattan, deux points voisins sont
+    /// alignés (même abscisse ou même ordonnée).
+    /// </summary>
+    private static bool IsValidWaypoints(DiagramEdge edge) =>
+        edge.Waypoints is { } points &&
+        points.Count <= DiagramEdge.MaximumWaypoints &&
+        (edge.Routing != EdgeRouting.Straight || points.Count == 0) &&
+        points.All(point => double.IsFinite(point.X) && double.IsFinite(point.Y) && point.X >= 0 && point.Y >= 0) &&
+        (edge.Routing != EdgeRouting.Manhattan ||
+         points.Zip(points.Skip(1)).All(pair => pair.First.X == pair.Second.X || pair.First.Y == pair.Second.Y));
 
     private static bool IsValidLayerOrder(int layerOrder) => layerOrder >= 0 && layerOrder <= int.MaxValue / 2;
-
-    /// <summary>Les deux décalages sont absents, ou présents et finis.</summary>
-    private static bool IsValidOffsetPair(double? x, double? y) =>
-        x.HasValue == y.HasValue &&
-        (x is not { } valueX || double.IsFinite(valueX)) &&
-        (y is not { } valueY || double.IsFinite(valueY));
 }

@@ -8,6 +8,9 @@ public sealed class DiagramEdge
     public const double MaximumLabelAlongOffset = 48;
     public const double MaximumLabelPerpendicularOffset = 24;
 
+    /// <summary>Nombre maximal de points de passage d’un lien.</summary>
+    public const int MaximumWaypoints = 3;
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid SourceId { get; set; }
     public Guid TargetId { get; set; }
@@ -20,44 +23,21 @@ public sealed class DiagramEdge
     public ColorEnum StrokeColor { get; set; } = ColorEnum.Gray;
     public LineStyle StrokeStyle { get; set; } = LineStyle.Solid;
     public int LayerOrder { get; set; }
-    public double? Control1OffsetX { get; set; }
-    public double? Control1OffsetY { get; set; }
-    public double? Control2OffsetX { get; set; }
-    public double? Control2OffsetY { get; set; }
-    public double? SplinePointOffsetX { get; set; }
-    public double? SplinePointOffsetY { get; set; }
-    public int ManhattanBendCount { get; set; } = 1;
-    public double? ManhattanPointOffsetX { get; set; }
-    public double? ManhattanPointOffsetY { get; set; }
 
     /// <summary>
-    /// Points de passage d’un tracé Manhattan calculé par une mise en page (coordonnées absolues). Vide : tracé
-    /// Manhattan ordinaire, à un ou deux coudes. Les extrémités se raccrochent orthogonalement aux formes.
+    /// Points de passage réglés, en coordonnées absolues : au plus <see cref="MaximumWaypoints"/>. Vide : tracé
+    /// automatique, recalculé à chaque déplacement des formes. Ils viennent de l’utilisateur, qui déplace les points
+    /// du tracé automatique sans pouvoir en ajouter ni en retirer, ou d’une mise en page. Un tracé Manhattan les
+    /// prend pour coins (extrémités raccrochées à angle droit aux formes) ; une spline passe par eux ; un lien droit
+    /// n’en a pas.
     /// </summary>
     public List<DiagramPoint> Waypoints { get; set; } = [];
 
-    /// <summary>Vrai si le tracé suit des points de passage.</summary>
-    public bool HasWaypoints => Routing == EdgeRouting.Manhattan && Waypoints.Count > 0;
+    /// <summary>Vrai si le tracé suit des points de passage réglés.</summary>
+    public bool HasWaypoints => Routing != EdgeRouting.Straight && Waypoints.Count > 0;
 
-    /// <summary>Efface tous les points de contrôle de spline et de Manhattan, et les points de passage.</summary>
-    public void ClearRouteOffsets()
-    {
-        ClearSplineOffsets();
-        ManhattanPointOffsetX = null;
-        ManhattanPointOffsetY = null;
-        Waypoints = [];
-    }
-
-    /// <summary>Efface les points de contrôle de spline.</summary>
-    public void ClearSplineOffsets()
-    {
-        Control1OffsetX = null;
-        Control1OffsetY = null;
-        Control2OffsetX = null;
-        Control2OffsetY = null;
-        SplinePointOffsetX = null;
-        SplinePointOffsetY = null;
-    }
+    /// <summary>Revient au tracé automatique : efface les points de passage.</summary>
+    public void ResetRoute() => Waypoints = [];
 
     /// <summary>Copie du lien.</summary>
     public DiagramEdge Clone()

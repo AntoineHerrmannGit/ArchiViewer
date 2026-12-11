@@ -48,10 +48,9 @@ public sealed class LayeredLayoutEngineTests(ITestOutputHelper output)
         // Tracés orthogonaux, raccords compris.
         foreach (var edge in arranged.Edges)
         {
-            var points = ManhattanEdgeRouter.GetRoutePoints(edge,
-                EdgeShapes.Build(edge, nodes[edge.SourceId], nodes[edge.TargetId]).Figure.Start,
-                EdgeShapes.Build(edge, nodes[edge.SourceId], nodes[edge.TargetId]).Figure.Segments[^1].End);
+            var points = EdgeShapes.Build(edge, nodes[edge.SourceId], nodes[edge.TargetId]).Figure.GetControlPolygon().ToArray();
             Assert.True(edge.HasWaypoints);
+            Assert.InRange(edge.Waypoints.Count, 1, 2);
             for (var index = 1; index < points.Length; index++)
                 Assert.True(Math.Abs(points[index].X - points[index - 1].X) < 0.01 || Math.Abs(points[index].Y - points[index - 1].Y) < 0.01);
         }

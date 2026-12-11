@@ -180,9 +180,10 @@ public sealed class DiagramEditor
     /// sans jamais passer en coordonnées négatives.
     /// </summary>
     /// <para>
-    /// Les points de passage sont recalculés depuis ceux du début du geste (<see cref="WaypointMove"/>) : intacts sans
-    /// décalage (un simple clic de sélection), décalés si les deux extrémités bougent, complétés d’un coude si une
-    /// seule bouge.
+    /// Les points de passage réglés sont recalculés depuis ceux du début du geste (<see cref="WaypointMove"/>), sans
+    /// jamais en changer le nombre : intacts sans décalage (un simple clic de sélection), décalés si les deux
+    /// extrémités bougent, ajustés si une seule bouge ; le lien revient au tracé automatique si le sien n’est plus
+    /// possible.
     /// </para>
     public void PreviewMoveNodes(IReadOnlyDictionary<Guid, Point2D> startPositions, Vector2D delta)
     {
@@ -211,10 +212,10 @@ public sealed class DiagramEditor
 
             var sourceMoves = startPositions.ContainsKey(edge.SourceId);
             var targetMoves = startPositions.ContainsKey(edge.TargetId);
-            if (!sourceMoves && !targetMoves)
+            if ((!sourceMoves && !targetMoves) || _index.GetSource(edge) is not { } source || _index.GetTarget(edge) is not { } target)
                 continue;
 
-            edge.Waypoints = WaypointMove.Apply(waypoints, sourceMoves, targetMoves, delta);
+            edge.Waypoints = WaypointMove.Apply(edge.Routing, waypoints, source, target, sourceMoves, targetMoves, delta);
             _pending.Edges.Add(edge.Id);
         }
         Flush();
@@ -421,8 +422,8 @@ public sealed class DiagramEditor
 
     /// <summary>
     /// Applique une mise en page en une seule entrée d’historique : positions des formes, puis tracés. Un lien qui a
-    /// un tracé calculé passe en Manhattan et suit ses points de passage ; les autres reviennent à leur tracé
-    /// ordinaire.
+    /// un tracé calculé passe en Manhattan et suit ses points de passage ; les autres reviennent au tracé
+    /// automatique.
     /// </summary>
     public bool ApplyLayout(IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes)
     {
@@ -439,11 +440,10 @@ public sealed class DiagramEditor
 
         foreach (var edge in Document.Edges)
         {
-            edge.ClearRouteOffsets();
+            edge.ResetRoute();
             if (edgeRoutes is not null && edgeRoutes.TryGetValue(edge.Id, out var route) && route.Count > 0)
             {
                 edge.Routing = EdgeRouting.Manhattan;
-                edge.ManhattanBendCount = 1;
                 edge.Waypoints = route.Select(point => new DiagramPoint(Math.Max(0, point.X), Math.Max(0, point.Y))).ToList();
             }
             _pending.Edges.Add(edge.Id);
@@ -592,40 +592,13 @@ public sealed class DiagramEditor
     public void SetEdgeStrokeColor(Guid edgeId, ColorEnum color) =>
         UpdateEdge(edgeId, edge => edge.StrokeColor = color);
 
-    /// <summary>Nombre de coudes Manhattan (1 ou 2) ; un changement efface le point milieu.</summary>
-    public void SetManhattanBendCount(Guid edgeId, int bendCount)
+    /// <summary>Revient au tracé automatique : les points de passage réglés sont effacés.</summary>
+    public void ResetEdgeRoute(Guid edgeId)
     {
-        if (bendCount is not (1 or 2))
-            throw new ArgumentOutOfRangeException(nameof(bendCount), bendCount, "Un tracé Manhattan a un ou deux coudes.");
-
-        UpdateEdge(edgeId, edge =>
-        {
-            if (edge.ManhattanBendCount == bendCount)
-                return;
-
-            edge.ManhattanBendCount = bendCount;
-            edge.ManhattanPointOffsetX = null;
-            edge.ManhattanPointOffsetY = null;
-            edge.Waypoints = [];
-        });
-    }
-
-    /// <summary>Efface les réglages de la spline.</summary>
-    public void ResetSpline(Guid edgeId) => UpdateEdge(edgeId, edge => edge.ClearSplineOffsets());
-
-    /// <summary>Revient à un tracé Manhattan à un coude, sans point milieu ni points de passage.</summary>
-    public void ResetManhattan(Guid edgeId)
-    {
-        if (!_index.TryGetEdge(edgeId, out var edge) || edge.Routing != EdgeRouting.Manhattan)
+        if (!_index.TryGetEdge(edgeId, out var edge) || edge.Waypoints.Count == 0)
             return;
 
-        UpdateEdge(edgeId, target =>
-        {
-            target.ManhattanPointOffsetX = null;
-            target.ManhattanPointOffsetY = null;
-            target.ManhattanBendCount = 1;
-            target.Waypoints = [];
-        });
+        UpdateEdge(edgeId, target => target.ResetRoute());
     }
 
     /// <summary>
@@ -666,18 +639,21 @@ public sealed class DiagramEditor
         Flush();
     }
 
-    /// <summary>Aperçu du déplacement de la poignée d’édition d’un lien.</summary>
-    public void PreviewEditHandleDrag(Guid edgeId, Point2D point)
+    /// <summary>
+    /// Aperçu du déplacement d’une poignée d’édition d’un lien : les points du tracé, automatiques ou déjà réglés,
+    /// deviennent ses points de passage réglés, en même nombre.
+    /// </summary>
+    public void PreviewEditHandleDrag(Guid edgeId, int handle, Point2D point)
     {
         if (!_index.TryGetEdge(edgeId, out var edge) ||
             _index.GetSource(edge) is not { } source || !_index.TryGetNode(edge.TargetId, out var target))
             return;
 
         var offsets = GetEdgeShape(edgeId)?.EndOffsets ?? EdgeEndOffsets.None;
-        if (_edgeShapes.DragEditHandle(edge, source, target, point, offsets) is not { } adjustment)
+        if (_edgeShapes.DragEditHandle(edge, source, target, handle, point, offsets) is not { } waypoints)
             return;
 
-        adjustment.ApplyTo(edge);
+        edge.Waypoints = waypoints.Select(waypoint => new DiagramPoint(Math.Max(0, waypoint.X), Math.Max(0, waypoint.Y))).ToList();
         _pending.Edges.Add(edge.Id);
         Flush();
     }
