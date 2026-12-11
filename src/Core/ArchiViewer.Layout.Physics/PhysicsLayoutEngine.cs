@@ -12,7 +12,8 @@ namespace ArchiViewer.Layout.Physics;
 /// <summary>
 /// Moteur de mise en page « physique ». Les formes sont des corps soumis à des forces (liens attractifs,
 /// répulsion de contact, cohésion des groupes, ancrage à la position de départ…) ; une recherche par échanges
-/// réduit ensuite les croisements de liens. Toute disposition candidate est notée avec le vrai tracé des liens.
+/// réduit ensuite les croisements de liens. Toute disposition candidate est notée avec un tracé exact des liens :
+/// le tracé de recherche pendant la recherche, puis le tracé dessiné pour l’affinage et le bilan.
 /// <para>Déroulement :</para>
 /// <list type="number">
 /// <item>Modèle : satellites (textes collés), groupes, familles de la matrice d’adjacence.</item>
@@ -24,7 +25,10 @@ namespace ArchiViewer.Layout.Physics;
 /// s’il trouve mieux, les recherches locales affinent son résultat.</item>
 /// <item>Ce déroulement est lancé depuis plusieurs départs en parallèle : la disposition de l’utilisateur avec
 /// plusieurs réglages, et des dispositions calculées à partir des seuls liens (par couches, en grille par familles).
-/// On garde la meilleure disposition, qui n’est renvoyée que si elle est nettement meilleure que celle de départ.</item>
+/// On garde la meilleure disposition.</item>
+/// <item>Affinage : quatre départs locaux reprennent cette disposition avec le tracé dessiné (extrémités sur le contour,
+/// liens écartés). La meilleure, notée avec ce tracé, n’est renvoyée que si elle est nettement meilleure que celle de
+/// départ.</item>
 /// <item>Si des formes sont passées en coordonnées négatives, tout le diagramme est décalé d’un bloc.</item>
 /// </list>
 /// Le budget est un nombre d’itérations, pas une durée : le même diagramme donne le même résultat sur toutes les machines.
@@ -58,28 +62,41 @@ public sealed class PhysicsLayoutEngine(
         var initialScore = new LayoutEvaluator(reference, edgeShapes, _options).Evaluate();
         var initialFaults = SearchProgress.Faults(initialScore);
 
-        // Plusieurs départs indépendants, calculés en parallèle ; chacun est noté avec les réglages de référence.
-        // Avancement : les tours de chaque départ, puis son recuit.
+        // 1. Recherche : plusieurs départs indépendants, calculés en parallèle avec le tracé de recherche, proche de la
+        //    droite entre les centres (les heuristiques raisonnent sur cette droite) ; chacun est noté avec les réglages
+        //    de référence. Avancement : les tours de chaque départ, puis son recuit.
+        // 2. Affinage : depuis la meilleure disposition, quelques départs locaux avec le tracé dessiné (extrémités sur le
+        //    contour, liens écartés), pour que le résultat soit jugé sur ce que l’utilisateur verra.
+        var searchShapes = edgeShapes.SearchShapes;
         var plans = StartPlans(_options);
-        var tracker = new SearchProgress(progress, plans.Count, plans.Max(plan => plan.Options.Rounds) + 1, initialFaults);
+        var refinements = RefinementPlans(_options);
+        var tracker = new SearchProgress(
+            progress, plans.Count + refinements.Count, plans.Max(plan => plan.Options.Rounds) + 1, initialFaults);
         var outcomes = new (LayoutSnapshot Snapshot, LayoutScore Score)[plans.Count];
         Parallel.For(0, plans.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
         {
             var model = LayoutModel.Build(document, labels);
             GlobalStarts.Apply(model, plans[index].Options, plans[index].Kind);
-            Search(model, plans[index].Options, tracker, cancellationToken);
-            outcomes[index] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
+            Search(model, plans[index].Options, searchShapes, tracker, cancellationToken);
+            outcomes[index] = (model.Snapshot(), new LayoutEvaluator(model, searchShapes, _options).Evaluate());
+        });
+        var found = outcomes[Best(outcomes)].Snapshot;
+
+        // Candidats de l’affinage, notés avec le tracé dessiné : la disposition trouvée telle quelle, puis chaque départ
+        // local repris depuis elle.
+        var candidates = new (LayoutSnapshot Snapshot, LayoutScore Score)[refinements.Count + 1];
+        reference.Restore(found);
+        candidates[0] = (found, new LayoutEvaluator(reference, edgeShapes, _options).Evaluate());
+        Parallel.For(0, refinements.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
+        {
+            var model = LayoutModel.Build(document, labels);
+            model.Restore(found);
+            Search(model, refinements[index].Options, edgeShapes, tracker, cancellationToken);
+            candidates[index + 1] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
         });
 
-        // Meilleur départ ; à égalité, le premier (le choix ne dépend donc pas de l’ordre d’exécution).
-        var best = 0;
-        for (var index = 1; index < outcomes.Length; index++)
-        {
-            if (outcomes[index].Score.IsBetterThan(outcomes[best].Score))
-                best = index;
-        }
-
-        var bestScore = outcomes[best].Score;
+        var best = Best(candidates);
+        var bestScore = candidates[best].Score;
         if (!IsWorthApplying(bestScore, initialScore))
         {
             progress?.Report(new LayoutProgress(1, initialFaults, initialFaults));
@@ -89,7 +106,7 @@ public sealed class PhysicsLayoutEngine(
                     initialScore.Overlaps, initialScore.EdgesThroughShapes));
         }
 
-        reference.Restore(outcomes[best].Snapshot);
+        reference.Restore(candidates[best].Snapshot);
         progress?.Report(new LayoutProgress(1, initialFaults, SearchProgress.Faults(bestScore)));
         return new LayoutResult(
             ToPositions(reference),
@@ -131,12 +148,40 @@ public sealed class PhysicsLayoutEngine(
     }
 
     /// <summary>
-    /// Recherche complète depuis la disposition de départ ; le modèle finit sur la meilleure disposition trouvée.
-    /// Chaque tour, puis le recuit, compte pour une étape de <paramref name="tracker"/>.
+    /// Départs de l’affinage : la disposition trouvée, reprise avec chaque réglage de <see cref="StartVariants"/>, et
+    /// des graines de recuit distinctes de celles de la recherche.
     /// </summary>
-    private void Search(LayoutModel model, PhysicsLayoutOptions options, SearchProgress tracker, CancellationToken cancellationToken)
+    internal static IReadOnlyList<StartPlan> RefinementPlans(PhysicsLayoutOptions options) =>
+        StartVariants(options)
+            .Select((variant, index) => new StartPlan(
+                variant with { AnnealingSeed = options.AnnealingSeed + 100 + (ulong)index }, StartKind.Current))
+            .ToArray();
+
+    /// <summary>Meilleure disposition ; à égalité, la première (le choix ne dépend pas de l’ordre d’exécution).</summary>
+    private static int Best((LayoutSnapshot Snapshot, LayoutScore Score)[] outcomes)
     {
-        var evaluator = new LayoutEvaluator(model, edgeShapes, options);
+        var best = 0;
+        for (var index = 1; index < outcomes.Length; index++)
+        {
+            if (outcomes[index].Score.IsBetterThan(outcomes[best].Score))
+                best = index;
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Recherche complète depuis la disposition actuelle du modèle, avec le tracé <paramref name="shapes"/> ; le modèle
+    /// finit sur la meilleure disposition trouvée. Chaque tour, puis le recuit, compte pour une étape de
+    /// <paramref name="tracker"/>.
+    /// </summary>
+    private static void Search(
+        LayoutModel model,
+        PhysicsLayoutOptions options,
+        IEdgeShapeBuilder shapes,
+        SearchProgress tracker,
+        CancellationToken cancellationToken)
+    {
+        var evaluator = new LayoutEvaluator(model, shapes, options);
         var simulation = new ForceSimulation(model, options, evaluator.BuildRoutes);
         var swaps = new CrossingSwapSearch(model, simulation, evaluator, options);
         var obstacles = new ObstacleSearch(model, simulation, evaluator, options);

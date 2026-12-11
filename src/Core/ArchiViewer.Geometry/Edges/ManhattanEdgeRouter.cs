@@ -72,12 +72,6 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
     public IReadOnlyList<PathSegment2D> BuildSegments(SingleTargetRoute route) =>
         ToLineSegments(GetRoutePoints(route.Edge, route.Start, route.End));
 
-    public (Point2D Position, Vector2D Tangent) GetLabelAnchor(SingleTargetRoute route) =>
-        PolylineMath.GetMidpoint(GetRoutePoints(route.Edge, route.Start, route.End));
-
-    public (Point2D First, Point2D Last) GetArrowTangentPoints(SingleTargetRoute route) =>
-        GetTangentPoints(route.Edge, route.Start, route.End);
-
     public Point2D? GetEditHandle(SingleTargetRoute route)
     {
         if (route.Edge.HasWaypoints)
@@ -102,28 +96,4 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
 
     private static IReadOnlyList<PathSegment2D> ToLineSegments(Point2D[] points) =>
         points.Skip(1).Select(point => (PathSegment2D)new LineSegment2D(point)).ToArray();
-
-    private static (Point2D First, Point2D Last) GetTangentPoints(DiagramEdge edge, Point2D start, Point2D end)
-    {
-        var points = GetRoutePoints(edge, start, end);
-        var first = end;
-        for (var index = 1; index < points.Length; index++)
-        {
-            if (points[index] == start)
-                continue;
-            first = points[index];
-            break;
-        }
-
-        var last = start;
-        for (var index = points.Length - 2; index >= 0; index--)
-        {
-            if (points[index] == end)
-                continue;
-            last = points[index];
-            break;
-        }
-
-        return (first, last);
-    }
 }

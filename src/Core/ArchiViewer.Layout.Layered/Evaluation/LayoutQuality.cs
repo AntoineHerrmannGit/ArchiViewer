@@ -14,7 +14,7 @@ namespace ArchiViewer.Layout.Layered.Evaluation;
 internal static class LayoutQuality
 {
     private const double ShapeInset = 2;
-    private const double SharedEndTolerance = 4;
+    private const double SharedEndTolerance = 8;
 
     public static QualityMeasure Measure(DiagramDocument document, IEdgeShapeBuilder edgeShapes)
     {
@@ -31,19 +31,17 @@ internal static class LayoutQuality
             }
         }
 
+        var measured = document.Edges
+            .Where(edge => nodes.ContainsKey(edge.SourceId) && nodes.ContainsKey(edge.TargetId))
+            .Select(edge => new EdgeLink(edge, nodes[edge.SourceId], nodes[edge.TargetId]))
+            .ToList();
+        // Tracés tels qu’ils sont dessinés ; un tracé impossible (forme de taille nulle) n’est pas mesuré.
+        var shapes = edgeShapes.BuildAll(measured);
         var links = new List<(DiagramEdge Edge, List<Point2D> Points)>();
-        foreach (var edge in document.Edges)
+        for (var index = 0; index < measured.Count; index++)
         {
-            if (!nodes.TryGetValue(edge.SourceId, out var source) || !nodes.TryGetValue(edge.TargetId, out var target))
-                continue;
-            try
-            {
-                links.Add((edge, PathFlattening.Flatten(edgeShapes.Build(edge, source, target).Figure)));
-            }
-            catch (ArgumentException)
-            {
-                // Tracé impossible (forme de taille nulle) : le lien n’est pas mesuré.
-            }
+            if (shapes[index] is { } shape)
+                links.Add((measured[index].Edge, PathFlattening.Flatten(shape.Figure)));
         }
 
         var throughShapes = 0;

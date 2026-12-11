@@ -9,6 +9,9 @@ public static class ShapeOutlines
     /// <summary>Rayon des coins des rectangles.</summary>
     public const double RectangleCornerRadius = 14;
 
+    /// <summary>Distance maximale, le long des arêtes, entre un sommet du losange et le début de son arrondi.</summary>
+    public const double MaximumDiamondCornerRadius = 12;
+
     /// <summary>Losange aux coins arrondis (rayon au plus 12, ou 22 % du côté).</summary>
     public static PathFigure2D CreateDiamond(double width, double height)
     {
@@ -20,7 +23,7 @@ public static class ShapeOutlines
             new Point2D(0, height / 2)
         };
         var edgeLength = (vertices[1] - vertices[0]).Length;
-        var cornerRadius = Math.Min(12, edgeLength * 0.22);
+        var cornerRadius = Math.Min(MaximumDiamondCornerRadius, edgeLength * 0.22);
         var corners = new (Point2D Before, Point2D After)[vertices.Length];
 
         for (var index = 0; index < vertices.Length; index++)

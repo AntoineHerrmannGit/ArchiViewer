@@ -50,14 +50,6 @@ public sealed class SplineEdgeRouter : IEdgeRouter
         return [new CubicBezierSegment2D(control1, control2, route.End)];
     }
 
-    public (Point2D Position, Vector2D Tangent) GetLabelAnchor(SingleTargetRoute route) => GetMidpoint(route);
-
-    public (Point2D First, Point2D Last) GetArrowTangentPoints(SingleTargetRoute route)
-    {
-        var (control1, control2) = GetRouteControls(route);
-        return GetTangentPoints(route.Start, control1, control2, route.End);
-    }
-
     public Point2D? GetEditHandle(SingleTargetRoute route) => GetMidpoint(route).Position;
 
     public EdgeRouteAdjustment? DragEditHandle(SingleTargetRoute route, Point2D point) =>
@@ -82,9 +74,4 @@ public sealed class SplineEdgeRouter : IEdgeRouter
         var t = index == 1 ? 1d / 3 : 2d / 3;
         return new Point2D(route.Start.X + (route.End.X - route.Start.X) * t, route.Start.Y + (route.End.Y - route.Start.Y) * t);
     }
-
-    private static (Point2D First, Point2D Last) GetTangentPoints(
-        Point2D start, Point2D control1, Point2D control2, Point2D end) =>
-        (control1 != start ? control1 : control2 != start ? control2 : end,
-         control2 != end ? control2 : control1 != end ? control1 : start);
 }

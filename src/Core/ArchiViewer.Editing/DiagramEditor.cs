@@ -628,14 +628,23 @@ public sealed class DiagramEditor
         });
     }
 
-    /// <summary>Forme actuelle d’un lien, ou null si sa source ou sa cible manque.</summary>
+    /// <summary>
+    /// Forme actuelle d’un lien, telle qu’elle est dessinée, ou null si sa source ou sa cible manque (ou si le tracé est
+    /// impossible). Elle dépend des autres liens de ses deux formes, qui peuvent l’écarter du centre.
+    /// </summary>
     public EdgeShape? GetEdgeShape(Guid edgeId)
     {
         if (!_index.TryGetEdge(edgeId, out var edge) || _index.GetSource(edge) is not { } source ||
             _index.GetTarget(edge) is not { } target)
             return null;
 
-        return _edgeShapes.Build(edge, source, target);
+        var links = new List<EdgeLink>();
+        foreach (var neighbor in _index.GetAdjacentEdges(source.Id).Concat(_index.GetAdjacentEdges(target.Id)).Append(edge).Distinct())
+        {
+            if (_index.GetSource(neighbor) is { } from && _index.GetTarget(neighbor) is { } to)
+                links.Add(new EdgeLink(neighbor, from, to));
+        }
+        return _edgeShapes.BuildAll(links)[links.FindIndex(link => ReferenceEquals(link.Edge, edge))];
     }
 
     /// <summary>
@@ -664,7 +673,8 @@ public sealed class DiagramEditor
             _index.GetSource(edge) is not { } source || !_index.TryGetNode(edge.TargetId, out var target))
             return;
 
-        if (_edgeShapes.DragEditHandle(edge, source, target, point) is not { } adjustment)
+        var offsets = GetEdgeShape(edgeId)?.EndOffsets ?? EdgeEndOffsets.None;
+        if (_edgeShapes.DragEditHandle(edge, source, target, point, offsets) is not { } adjustment)
             return;
 
         adjustment.ApplyTo(edge);
@@ -774,6 +784,9 @@ public sealed class DiagramEditor
 
     private void RemoveEdge(DiagramEdge edge)
     {
+        // Les autres liens de ses formes peuvent se resserrer vers le centre : ils sont redessinés aussi.
+        foreach (var neighbor in _index.GetAdjacentEdges(edge.SourceId).Concat(_index.GetAdjacentEdges(edge.TargetId)))
+            _pending.Edges.Add(neighbor.Id);
         Document.Edges.Remove(edge);
         _pending.Edges.Add(edge.Id);
     }
@@ -823,7 +836,25 @@ public sealed class DiagramEditor
 
         var change = _pending;
         _pending = new ChangeSet();
+        AddSpreadNeighbors(change);
         Changed?.Invoke(this, new DiagramChangedEventArgs(change.DocumentReplaced, change.Nodes, change.Edges, change.LayersChanged));
+    }
+
+    /// <summary>
+    /// Un lien modifié peut en écarter d’autres sur ses deux formes (<see cref="EdgeEndSpreading"/>) : les autres liens
+    /// de ces formes sont signalés eux aussi, pour être redessinés.
+    /// </summary>
+    private void AddSpreadNeighbors(ChangeSet change)
+    {
+        if (change.DocumentReplaced)
+            return;
+        foreach (var edgeId in change.Edges.ToList())
+        {
+            if (!_index.TryGetEdge(edgeId, out var edge))
+                continue;
+            foreach (var neighbor in _index.GetAdjacentEdges(edge.SourceId).Concat(_index.GetAdjacentEdges(edge.TargetId)))
+                change.Edges.Add(neighbor.Id);
+        }
     }
 
     private void RaiseHistoryChanged() => HistoryChanged?.Invoke(this, EventArgs.Empty);

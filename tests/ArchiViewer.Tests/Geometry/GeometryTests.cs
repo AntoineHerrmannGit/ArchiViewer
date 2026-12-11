@@ -18,22 +18,15 @@ public sealed class GeometryTests
         new() { SourceId = source.Id, TargetId = target.Id };
 
     [Fact]
-    public void PointDeConnexion_SurLeBordDuRectangleEnglobant()
-    {
-        var node = Node(0, 0);
-        Assert.Equal(new Point2D(100, 25), NodeGeometry.GetConnectionPoint(node, new Point2D(500, 25)));
-        Assert.Equal(new Point2D(50, 0), NodeGeometry.GetConnectionPoint(node, new Point2D(50, -300)));
-        Assert.Equal(new Point2D(50, 25), NodeGeometry.GetConnectionPoint(node, new Point2D(50, 25)));
-    }
-
-    [Fact]
-    public void LienDroit_RelieLesBordsEtPlaceLeLibelleAuMilieu()
+    public void LienDroit_RelieLesContoursEtPlaceLeLibelleAuMilieu()
     {
         var (a, b) = (Node(0, 0), Node(300, 0));
         var shape = Builder.Build(Edge(a, b), a, b);
         var figure = shape.Figure;
-        Assert.Equal(new Point2D(100, 25), figure.Start);
-        Assert.Equal(new Point2D(300, 25), Assert.IsType<LineSegment2D>(Assert.Single(figure.Segments)).End);
+        // Écart de 3 px avant chaque contour.
+        Assert.Equal(103, figure.Start.X, 3);
+        Assert.Equal(297, Assert.IsType<LineSegment2D>(Assert.Single(figure.Segments)).End.X, 3);
+        Assert.Equal(25, figure.Start.Y, 9);
         Assert.Equal(new Point2D(200, 25), shape.LabelCenter);
         Assert.Null(shape.EditHandle);
     }

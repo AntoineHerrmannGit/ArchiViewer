@@ -8,7 +8,8 @@ using ArchiViewer.Layout.Physics.Model;
 namespace ArchiViewer.Layout.Physics.Evaluation;
 
 /// <summary>
-/// Évaluation exacte d’une disposition, avec le vrai tracé des liens (<see cref="IEdgeShapeBuilder"/>, comme à l’écran),
+/// Évaluation exacte d’une disposition, avec le tracé des liens fourni (<see cref="IEdgeShapeBuilder"/> : le tracé
+/// dessiné, ou le tracé de recherche de l’optimiseur), tous les liens calculés ensemble (écartement compris),
 /// leurs réglages manuels étant effacés comme ils le seront après l’optimisation.
 /// </summary>
 internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeShapes, PhysicsLayoutOptions options)
@@ -20,7 +21,7 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     public const double ShapeInset = 2;
 
     /// <summary>Rayon (pixels) autour d’une forme commune à deux liens où leurs croisements ne comptent pas.</summary>
-    public const double SharedEndTolerance = 4;
+    public const double SharedEndTolerance = 8;
 
     public LayoutScore Evaluate() => Evaluate(out _);
 
@@ -60,23 +61,24 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     {
         var result = new List<Point2D>[model.Links.Count];
         var labels = new Rect2D?[model.Links.Count];
+        var links = new EdgeLink[model.Links.Count];
         for (var index = 0; index < model.Links.Count; index++)
         {
             var link = model.Links[index];
-            var source = model.PlacedNode(link.Source);
-            var target = model.PlacedNode(link.Target);
-            EdgeShape shape;
-            try
-            {
-                shape = edgeShapes.Build(link.Edge, source, target);
-            }
-            catch (ArgumentException)
+            links[index] = new EdgeLink(link.Edge, model.PlacedNode(link.Source), model.PlacedNode(link.Target));
+        }
+
+        // Tous les liens d’un coup : le tracé dessiné écarte les liens qui arrivent au même endroit d’une forme.
+        var shapes = edgeShapes.BuildAll(links);
+        for (var index = 0; index < model.Links.Count; index++)
+        {
+            if (shapes[index] is not { } shape)
             {
                 result[index] = [];
                 continue;
             }
             result[index] = PathFlattening.Flatten(shape.Figure);
-            if (link.LabelSize is { } size)
+            if (model.Links[index].LabelSize is { } size)
             {
                 labels[index] = new Rect2D(
                     shape.LabelCenter.X - size.Width / 2, shape.LabelCenter.Y - size.Height / 2, size.Width, size.Height);
