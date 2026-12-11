@@ -127,6 +127,10 @@ Ajustements possibles :
 - **Libellé** : faites-le glisser pour le déplacer autour du lien.
 - **Spline** : déplacez le point milieu ; la courbe passe toujours par ce point.
 - **Manhattan** : choisissez un ou deux angles. Déplacer la poignée d’un tracé à un angle le fait passer à deux angles.
+- **Extrémités** : un lien vise le centre de ses formes et s’arrête sur leur contour réel (bord de l’ellipse, du
+  losange, coin arrondi…), à 3 px du trait. Il s’arrête un peu avant un texte, et sous une icône, au cadre du logo
+  et de son titre. Plusieurs liens qui arriveraient au même endroit d’une forme sont écartés de part et d’autre du
+  centre, pour rester distincts.
 - **Une cible par lien** : un lien relie toujours une source à une seule cible.
   - Les liens multi-cibles (un tronc qui se divise en branches) ont été retirés.
   - Un ancien fichier qui en contient est converti à l’ouverture : chaque ancien lien multi-cibles devient un lien

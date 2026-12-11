@@ -35,8 +35,8 @@ Le résultat garde la « forme » du diagramme d’origine.
 ```
 Compute(document)
  ├─ LayoutModel.Build            corps, satellites (textes collés), groupes, familles (matrice d’adjacence)
- ├─ note de départ (LayoutEvaluator)
- ├─ Parallel.For sur 7 « départs » ── pour chacun, GlobalStarts.Apply puis Search() :
+ ├─ note de départ (LayoutEvaluator, tracé dessiné)
+ ├─ Parallel.For sur 7 « départs », tracé de recherche ── pour chacun, GlobalStarts.Apply puis Search() :
  │     répéter au plus Rounds fois :
  │        1. ForceSimulation.Run       relaxation, température décroissante
  │        2. OverlapRemover.Apply      supprime les chevauchements restants
@@ -47,6 +47,8 @@ Compute(document)
  │        garder le meilleur état ; arrêter si un tour n’apporte rien
  │     AnnealingSearch.Run             recuit depuis le meilleur état, puis étapes 3 à 6 s’il trouve mieux
  ├─ choisir le meilleur départ (à égalité : le premier → déterministe)
+ ├─ affinage : Parallel.For sur 4 départs locaux repris depuis lui, tracé dessiné ── Search()
+ ├─ garder le meilleur parmi la disposition trouvée et les 4 affinages, notés avec le tracé dessiné
  ├─ IsWorthApplying ?  sinon : résultat vide, IsImproved = false
  └─ ToPositions        coins supérieurs gauches, décalage d’ensemble si coordonnée < 0
 ```
@@ -258,6 +260,27 @@ Les départs 5 à 7 (`UseGlobalStarts`) sont calculés à partir des seuls liens
 Tous les départs sont notés avec les **réglages de base**, et on garde le meilleur. À égalité, c’est le premier :
 le résultat ne dépend donc pas de l’ordre d’exécution des fils.
 
+## Tracé de recherche, puis affinage au tracé dessiné
+
+Les heuristiques raisonnent sur la **droite entre les centres** : ressorts des liens, estimation des relocalisations
+(`RelocationCandidates`), tests de croisement de cette estimation. Le tracé dessiné (extrémités sur le contour réel,
+liens écartés, voir `geometrie-rendu.md`) s’en éloigne, surtout en Manhattan : un tracé qui part du centre forme des
+Z plus larges. Mesure sur 24 variantes de la démo, écart moyen d’un lien Manhattan à cette droite : 143 px avec le
+tracé dessiné, 88 px avec l’ancien calcul. Rechercher directement avec le tracé dessiné donnait 34 croisements en
+tout, contre 10 avec l’ancien calcul.
+
+Le moteur procède donc en deux temps :
+
+1. **Recherche** avec le tracé de recherche (`IEdgeShapeBuilder.SearchShapes`, `SearchEdgeShapeBuilder`) : l’ancien
+   calcul, extrémités sur le rectangle englobant, sans découpe ni écartement. C’est là que se trouve la bonne
+   disposition.
+2. **Affinage** avec le tracé dessiné (`RefinementPlans`) : les quatre réglages des départs locaux, repris depuis la
+   disposition trouvée, avec leurs propres graines de recuit. Le résultat est jugé sur ce que l’utilisateur verra.
+   Sans affinage, le tracé dessiné laisse des liens sous une forme ; avec un seul départ d’affinage, 14 croisements
+   sur les 24 variantes ; avec deux, 7 ; avec quatre, **6**.
+
+Le bilan affiché et la décision d’appliquer utilisent le tracé dessiné.
+
 ## Appliquer ou non
 
 `IsWorthApplying` décide si le résultat vaut d’être appliqué :
@@ -332,7 +355,7 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 | Liens sous une forme | 36 | 0 |
 | Libellés sur une forme (comptés dans les chevauchements) | 15 (estimation) ; 11 (mesure WPF, dans l’application) | 0 |
 | Croisements | 2 | 0 (4 sans les longs déplacements) |
-| Durée | — | ≈ 2,6 s (sept départs en parallèle, libellés compris ; ≈ 1,6 s sans les libellés, ≈ 0,75 s sans les longs déplacements) |
+| Durée | — | ≈ 5 s dans les tests (recherche puis affinage ; ≈ 3 s avant l’affinage au tracé dessiné) |
 
 Sur des cas construits (`LongMoveTests`), sans puis avec les longs déplacements : grille 4 × 4 mélangée, 2 et 5
 croisements → 0 ; deux familles dont l’une est à l’envers, 3 → 0.
@@ -342,7 +365,7 @@ croisements → 0 ; deux familles dont l’une est à l’envers, 3 → 0.
 `Compute` reçoit un `IProgress<LayoutProgress>` facultatif. `Search/SearchProgress` est partagé par les départs
 parallèles :
 
-- chaque départ compte `Rounds + 1` étapes : ses tours, puis le recuit ; un départ qui s’arrête tôt ajoute d’un
+- chaque départ, recherche ou affinage, compte `Rounds + 1` étapes : ses tours, puis le recuit ; un départ qui s’arrête tôt ajoute d’un
   coup les tours qu’il saute. La fraction ne recule donc jamais et vaut 1 à la fin ;
 - les défauts publiés (`LayoutFaults` : chevauchements, liens sous une forme, croisements) sont ceux du meilleur
   départ jusqu’ici, comparés dans l’ordre de priorité ; ceux du départ sont publiés avec ;

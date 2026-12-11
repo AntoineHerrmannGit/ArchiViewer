@@ -15,10 +15,22 @@ Le dessin et l’évaluation utilisent donc **exactement** le même tracé.
 
 ### Formes
 
-`NodeGeometry` et `ShapeOutlines` calculent, pour chaque type de forme :
+`NodeGeometry` et `ShapeOutlines` calculent le contour dessiné de chaque type de forme : rectangle arrondi, ellipse,
+losange arrondi.
 
-- le contour : rectangle arrondi, ellipse, losange arrondi ;
-- le point de connexion d’un lien, c’est-à-dire l’intersection du contour avec la droite issue du centre.
+`NodeOutline` dit si un point est à l’intérieur du **contour où s’arrêtent les liens**, c’est-à-dire le contour réel
+élargi d’un petit écart (`ArrowGap` = 3 px) pour que la pointe de flèche ne touche pas le trait :
+
+| Forme | Contour des liens |
+|---|---|
+| rectangle, note | rectangle aux coins arrondis (rayon 14), comme le dessin |
+| ellipse | ellipse |
+| losange | losange arrondi (contour échantillonné près des sommets, test direct ailleurs) |
+| texte | cadre du texte, plus une marge de 4 px (`TextMargin`) |
+| icône | cadre du logo et du titre |
+
+Pour une droite, `NodeOutline.LineExit` calcule la sortie exactement (ellipse, cadres, arrondis), ce qui garde
+l’optimiseur rapide.
 
 ### Tracés de liens
 
@@ -27,9 +39,34 @@ le catalogue `IEdgeRouterCatalog` :
 
 | Routeur | Tracé | Ajustement manuel |
 |---|---|---|
-| `StraightEdgeRouter` | segment droit entre les deux points de connexion | — |
+| `StraightEdgeRouter` | segment droit entre les deux centres | — |
 | `ManhattanEdgeRouter` | segments horizontaux et verticaux, à 1 ou 2 angles, ou suivant des points de passage calculés (`DiagramEdge.Waypoints`, raccords à angle droit sur les formes, sans poignée) | position de l’angle (ou du palier) |
 | `SplineEdgeRouter` | courbe de Bézier passant par un point milieu | point milieu (ou anciens points de contrôle) |
+
+**Extrémités sur le contour réel.** Le routeur trace le lien d’un centre à l’autre. Avec des points de passage, le
+départ et l’arrivée sont, à l’intérieur de la forme, à l’aplomb du premier et du dernier point (`NodeGeometry
+.GetInnerAttachment`) : le dernier segment reste perpendiculaire au côté. `EdgeClipping` coupe ensuite ce tracé là
+où il sort du contour de la source et là où il entre dans celui de la cible (dichotomie pour les courbes, De
+Casteljau pour garder des segments de Bézier). Si les deux formes se chevauchent au point que ces deux endroits
+s’inversent, le tracé reste entier. Les flèches et le libellé se calculent sur le tracé coupé ; la poignée
+d’ajustement reste sur le tracé complet.
+
+**Liens écartés** (`EdgeEndSpreading`). Comme un dessinateur, chaque lien vise le centre autant que possible, mais
+deux extrémités à moins de 16 px l’une de l’autre sur une même forme (liens parallèles, liens Manhattan qui arrivent
+au milieu du même côté) sont réparties de part et d’autre, perpendiculairement à leur direction d’arrivée. Le point
+visé est décalé (`EdgeEndOffsets`), puis le tracé recalculé : un lien Manhattan arrive toujours à angle droit.
+L’ordre suit la position de l’autre forme, pour ne pas croiser les liens près de la forme, et le même sens est pris
+aux deux bouts : deux liens entre les mêmes formes restent parallèles. L’écart se resserre si le côté est court, sans
+approcher le coin arrondi à moins de 16 px. Les extrémités raccordées à un point de passage ne bougent pas.
+
+Cet écartement dépend de tous les liens d’une forme : `IEdgeShapeBuilder.BuildAll` calcule plusieurs liens à la fois
+(premier calcul sans décalage, puis recalcul des liens écartés). L’éditeur (`DiagramEditor.GetEdgeShape`) lui passe
+les liens des deux formes du lien, et signale à la vue les autres liens de ces formes quand un lien change.
+
+**Tracé de recherche** (`SearchShapes`, `SearchEdgeShapeBuilder`). L’optimiseur physique cherche d’abord avec
+l’ancien calcul (extrémités sur le rectangle englobant, `BoundingBoxAttachment`), plus proche de la droite entre
+les centres sur laquelle raisonnent ses heuristiques, puis affine avec le tracé dessiné
+(voir `mise-en-page-physique.md`).
 
 `EdgeShapeBuilder` (`IEdgeShapeBuilder`) assemble le tracé complet d’un lien, l’`EdgeShape` :
 
