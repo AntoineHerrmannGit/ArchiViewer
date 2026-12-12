@@ -13,9 +13,6 @@ namespace ArchiViewer.Layout.Layered.Evaluation;
 /// </summary>
 internal static class LayoutQuality
 {
-    private const double ShapeInset = 2;
-    private const double SharedEndTolerance = 8;
-
     public static QualityMeasure Measure(DiagramDocument document, IEdgeShapeBuilder edgeShapes)
     {
         var nodes = document.Nodes.ToDictionary(node => node.Id);
@@ -37,52 +34,45 @@ internal static class LayoutQuality
             .ToList();
         // Tracés tels qu’ils sont dessinés ; un tracé impossible (forme de taille nulle) n’est pas mesuré.
         var shapes = edgeShapes.Arrange(measured, null, document.Nodes).Shapes;
-        var links = new List<(DiagramEdge Edge, List<Point2D> Points)>();
+        var links = new List<(DiagramEdge Edge, List<Point2D> Points, Rect2D Box)>();
         for (var index = 0; index < measured.Count; index++)
         {
             if (shapes[index] is { } shape)
-                links.Add((measured[index].Edge, PathFlattening.Flatten(shape.Figure)));
+            {
+                var points = PathFlattening.Flatten(shape.Figure);
+                links.Add((measured[index].Edge, points, PolylineMath.GetBounds(points)!.Value));
+            }
         }
 
         var throughShapes = 0;
-        foreach (var (edge, points) in links)
+        foreach (var (edge, points, box) in links)
         {
             foreach (var node in document.Nodes)
             {
-                if (node.Id == edge.SourceId || node.Id == edge.TargetId)
-                    continue;
-                if (Enumerable.Range(1, points.Count - 1).Any(index =>
-                        Geometry2D.SegmentEntersShape(points[index - 1], points[index], rects[node.Id], node.Shape, ShapeInset)))
+                if (node.Id != edge.SourceId && node.Id != edge.TargetId &&
+                    LinkFaults.FirstSegmentInside(points, box, rects[node.Id], node.Shape) >= 0)
                     throughShapes++;
             }
         }
 
         var crossings = 0;
+        Span<Rect2D> shared = stackalloc Rect2D[2];
         for (var first = 0; first < links.Count; first++)
         {
+            var (firstEdge, firstPoints, firstBox) = links[first];
             for (var second = first + 1; second < links.Count; second++)
             {
-                var shared = new[] { links[first].Edge.SourceId, links[first].Edge.TargetId }
-                    .Intersect([links[second].Edge.SourceId, links[second].Edge.TargetId])
-                    .Select(id => rects[id]).ToArray();
-                if (Cross(links[first].Points, links[second].Points, shared))
+                var (secondEdge, secondPoints, secondBox) = links[second];
+                var count = 0;
+                if (firstEdge.SourceId == secondEdge.SourceId || firstEdge.SourceId == secondEdge.TargetId)
+                    shared[count++] = rects[firstEdge.SourceId];
+                if (firstEdge.TargetId != firstEdge.SourceId &&
+                    (firstEdge.TargetId == secondEdge.SourceId || firstEdge.TargetId == secondEdge.TargetId))
+                    shared[count++] = rects[firstEdge.TargetId];
+                if (LinkFaults.Cross(firstPoints, firstBox, secondPoints, secondBox, shared[..count]))
                     crossings++;
             }
         }
         return new QualityMeasure(crossings, overlaps, throughShapes);
-    }
-
-    private static bool Cross(List<Point2D> a, List<Point2D> b, Rect2D[] sharedEnds)
-    {
-        for (var i = 1; i < a.Count; i++)
-        {
-            for (var j = 1; j < b.Count; j++)
-            {
-                if (Geometry2D.SegmentsCross(a[i - 1], a[i], b[j - 1], b[j], out var crossing) &&
-                    !sharedEnds.Any(rect => Geometry2D.Contains(rect, crossing, SharedEndTolerance)))
-                    return true;
-            }
-        }
-        return false;
     }
 }

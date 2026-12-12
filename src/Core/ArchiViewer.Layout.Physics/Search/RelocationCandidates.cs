@@ -1,6 +1,6 @@
+using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Geometry.Shapes;
-using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 
 namespace ArchiViewer.Layout.Physics.Search;
@@ -91,7 +91,7 @@ internal sealed class RelocationCandidates(LayoutModel model, PhysicsLayoutOptio
                 var owner = model.Owner[index];
                 if (owner == model.Owner[link.Source] || owner == model.Owner[link.Target])
                     continue;
-                if (Geometry2D.SegmentEntersShape(from, to, Rect(index), model.Nodes[index].Shape, LayoutEvaluator.ShapeInset))
+                if (Geometry2D.SegmentEntersShape(from, to, Rect(index), model.Nodes[index].Shape, LinkFaults.ShapeInset))
                     throughShapes++;
             }
         }
@@ -107,7 +107,7 @@ internal sealed class RelocationCandidates(LayoutModel model, PhysicsLayoutOptio
             {
                 if (Moves(link) || link.Source == link.Target)
                     continue;
-                if (Geometry2D.SegmentEntersShape(Center(link.Source), Center(link.Target), rect, model.Nodes[index].Shape, LayoutEvaluator.ShapeInset))
+                if (Geometry2D.SegmentEntersShape(Center(link.Source), Center(link.Target), rect, model.Nodes[index].Shape, LinkFaults.ShapeInset))
                     throughShapes++;
             }
             for (var other = 0; other < model.Count; other++)

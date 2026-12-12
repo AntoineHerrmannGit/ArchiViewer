@@ -1,4 +1,5 @@
 using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Geometry.Paths;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Geometry.Shapes;
 
@@ -62,7 +63,7 @@ internal static class ManhattanPathChoice
                         continue;
                     var (trialLine, trialBox) = LinkTraces.Trace(candidate);
                     var faults = Faults(index, link, trialLine!, trialBox!.Value, links, lines, boxes, obstacles);
-                    var (corners, length) = (trialLine!.Count - 2, Length(trialLine));
+                    var (corners, length) = (trialLine!.Count - 2, PolylineMath.GetLength(trialLine));
                     if (best is null || (faults, corners, length).CompareTo((best.Value.Faults, best.Value.Corners, best.Value.Length)) < 0)
                         best = (trial, candidate, trialLine, trialBox.Value, faults, corners, length);
                 }
@@ -117,13 +118,5 @@ internal static class ManhattanPathChoice
                 crossings++;
         }
         return (LinkTraces.ShapesCrossed(link, line, box, obstacles), crossings);
-    }
-
-    private static double Length(List<Point2D> line)
-    {
-        var length = 0.0;
-        for (var index = 1; index < line.Count; index++)
-            length += (line[index] - line[index - 1]).Length;
-        return length;
     }
 }
