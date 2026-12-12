@@ -17,7 +17,7 @@ namespace ArchiViewer.Editing.Routes;
 /// <see cref="MoveLegs"/>) ;</item>
 /// <item>une seule bouge, en Manhattan : les pistes restent en place ; le coin voisin de la forme déplacée la suit le
 /// long de sa piste, pour viser toujours le même point d’elle. La piste ne s’écarte que si la forme vient à moins de
-/// 12 px. Si le tracé n’est plus possible, le lien revient au tracé automatique (aucun point).</item>
+/// 24 px. Si le tracé n’est plus possible, le lien revient au tracé automatique (aucun point).</item>
 /// </list>
 /// </summary>
 public static class WaypointMove
@@ -25,8 +25,8 @@ public static class WaypointMove
     /// <summary>Marge entre un segment relié à une forme et le coin de celle-ci.</summary>
     private const double SideMargin = 8;
 
-    /// <summary>Distance gardée entre une piste et la forme déplacée.</summary>
-    private const double Clearance = 12;
+    /// <summary>Distance gardée entre une piste et la forme déplacée : la sortie droite d’un lien.</summary>
+    private const double Clearance = ManhattanPaths.ExitLength;
 
     /// <param name="routing">Tracé du lien.</param>
     /// <param name="start">Points de passage au début du geste.</param>
@@ -140,7 +140,7 @@ public static class WaypointMove
     /// <summary>
     /// Tracé à deux jambes pendant le déplacement d’une de ses formes. Chaque jambe suit sa forme (celles d’un segment
     /// droit partent de lui, pour garder l’écart avec les autres liens) et la piste reste en place, repoussée seulement si la forme vient à moins
-    /// de 12 px. Le tracé devient droit quand la piste est trop courte (<see cref="ManhattanEdgeRouter.Legs"/>).
+    /// de 24 px. Le tracé devient droit quand la piste est trop courte (<see cref="ManhattanEdgeRouter.Legs"/>).
     /// </summary>
     private static List<DiagramPoint> MoveLegs(
         IReadOnlyList<DiagramPoint> start, bool vertical, DiagramNode source, DiagramNode target, bool sourceMoves, Vector2D delta)

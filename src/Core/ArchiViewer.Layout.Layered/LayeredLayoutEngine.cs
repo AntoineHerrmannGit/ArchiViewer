@@ -54,20 +54,23 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
 
         // Chaque ordre candidat est disposé et tracé ; le tracé final qui croise le moins l’emporte (à égalité, le
         // premier, donc le moins croisé entre étages).
-        (Dictionary<Guid, Point2D> Positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>> Routes, DiagramDocument Arranged, QualityMeasure Quality)? best = null;
+        (List<List<int>> Order, LayerPlacement Placement, QualityMeasure Quality)? best = null;
         for (var index = 0; index < candidates.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             reduction.Use(candidates[index]);
-            var (positions, routes) = Place(graph);
-            var arranged = Arrange(document, positions, routes);
-            var quality = LayoutQuality.Measure(arranged, edgeShapes);
+            var placement = ColumnPlacement.Compute(graph, HorizontalPlacement.Compute(graph, options), options);
+            var quality = Route(document, graph, placement).Quality;
             if (best is null || IsBetter(quality, best.Value.Quality))
-                best = (positions, routes, arranged, quality);
+                best = (candidates[index], placement, quality);
             progress?.Report(new LayoutProgress(0.5 + 0.5 * (index + 1) / candidates.Count, initialFaults, Faults(best.Value.Quality)));
         }
 
-        var (bestPositions, bestRoutes, bestArranged, after) = best!.Value;
+        // Dénouage des points d’attache du tracé retenu : il n’est gardé que s’il est meilleur.
+        reduction.Use(best!.Value.Order);
+        var (untangled, _) = PortUntangling.Apply(graph, best.Value.Placement, best.Value.Quality,
+            placement => Route(document, graph, placement).Quality, IsBetter);
+        var (bestPositions, bestRoutes, bestArranged, after) = Route(document, graph, untangled);
         var report = new LayoutReport(
             !SameLayout(document, bestArranged),
             before.Crossings, after.Crossings, after.Overlaps, after.EdgesThroughShapes,
@@ -75,10 +78,13 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
         return new LayoutResult(bestPositions, report, bestRoutes);
     }
 
-    /// <summary>Positions des formes et tracés des liens pour l’ordre actuel des étages.</summary>
-    private (Dictionary<Guid, Point2D> Positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>> Routes) Place(LayeredGraph graph)
+    /// <summary>
+    /// Positions des formes et tracés des liens pour un placement horizontal, puis la copie du document ainsi disposée
+    /// et sa qualité exacte.
+    /// </summary>
+    private (Dictionary<Guid, Point2D> Positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>> Routes, DiagramDocument Arranged, QualityMeasure Quality)
+        Route(DiagramDocument document, LayeredGraph graph, LayerPlacement placement)
     {
-        var placement = ColumnPlacement.Compute(graph, HorizontalPlacement.Compute(graph, options), options);
         var centers = placement.Centers;
         var router = new ChannelRouter(graph, placement, options);
         var routes = router.Route();
@@ -90,7 +96,8 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
             if (vertex.NodeId is { } id)
                 positions[id] = new Point2D(centers[index] - vertex.Width / 2, router.RankTops[vertex.Rank]);
         }
-        return (positions, routes);
+        var arranged = Arrange(document, positions, routes);
+        return (positions, routes, arranged, LayoutQuality.Measure(arranged, edgeShapes));
     }
 
     private static LayoutFaults Faults(QualityMeasure quality) =>

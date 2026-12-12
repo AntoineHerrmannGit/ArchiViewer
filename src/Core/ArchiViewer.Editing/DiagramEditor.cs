@@ -31,6 +31,13 @@ public sealed class DiagramEditor
     private Dictionary<Guid, List<DiagramPoint>> _moveWaypoints = [];
     private HashSet<Guid> _moveAutomatic = [];
 
+    // Pendant un glissement, l’ordre des extrémités écartées et les chemins choisis sont figés (sans dénouage ni
+    // choix, donc sans saut) ; ils sont libérés à l’enregistrement suivant, et les liens sont alors redessinés.
+    private EdgeLayoutMemory? _frozen;
+
+    // Formes de tous les liens, gardées tant que le document ne change pas (voir Arrangement).
+    private (List<EdgeLink> Links, EdgeArrangement Result)? _arrangement;
+
     public DiagramEditor(IEdgeShapeBuilder edgeShapes, INodeTextMeasurer textMeasurer)
     {
         _edgeShapes = edgeShapes;
@@ -192,6 +199,7 @@ public sealed class DiagramEditor
         if (!ReferenceEquals(startPositions, _moveStarts))
         {
             _moveStarts = startPositions;
+            _frozen ??= Arrangement().Result.Memory;
             _moveWaypoints = Document.Edges
                 .Where(edge => edge.Waypoints.Count > 0)
                 .ToDictionary(edge => edge.Id, edge => edge.Waypoints.ToList());
@@ -626,13 +634,42 @@ public sealed class DiagramEditor
         if (!_index.TryGetEdge(edgeId, out var edge) || _index.GetSource(edge) is null || _index.GetTarget(edge) is null)
             return null;
 
+        var (links, result) = Arrangement();
+        var index = links.FindIndex(link => ReferenceEquals(link.Edge, edge));
+        return index < 0 ? null : result.Shapes[index];
+    }
+
+    /// <summary>
+    /// Formes de tous les liens, écartées et dénouées comme au dessin (ordre figé pendant un glissement). Le calcul
+    /// est gardé tant qu’aucune modification n’est en attente : toute modification passe par <c>_pending</c>, et
+    /// <see cref="Flush"/> l’oublie avant de prévenir les vues.
+    /// </summary>
+    private (List<EdgeLink> Links, EdgeArrangement Result) Arrangement()
+    {
+        if (_pending.IsEmpty && _arrangement is { } cached)
+            return cached;
+
         var links = new List<EdgeLink>();
-        foreach (var neighbor in Document.Edges)
+        foreach (var edge in Document.Edges)
         {
-            if (_index.GetSource(neighbor) is { } from && _index.GetTarget(neighbor) is { } to)
-                links.Add(new EdgeLink(neighbor, from, to));
+            if (_index.GetSource(edge) is { } from && _index.GetTarget(edge) is { } to)
+                links.Add(new EdgeLink(edge, from, to));
         }
-        return _edgeShapes.BuildAll(links)[links.FindIndex(link => ReferenceEquals(link.Edge, edge))];
+        var arrangement = (links, _edgeShapes.Arrange(links, _frozen, Document.Nodes));
+        if (_pending.IsEmpty)
+            _arrangement = arrangement;
+        return arrangement;
+    }
+
+    /// <summary>Fin d’un glissement : l’ordre des extrémités est libéré et tous les liens sont redessinés, dénoués.</summary>
+    private void ReleaseFrozenOrders()
+    {
+        if (_frozen is null)
+            return;
+        _frozen = null;
+        _arrangement = null;
+        foreach (var edge in Document.Edges)
+            _pending.Edges.Add(edge.Id);
     }
 
     /// <summary>
@@ -664,6 +701,7 @@ public sealed class DiagramEditor
             _index.GetSource(edge) is not { } source || !_index.TryGetNode(edge.TargetId, out var target))
             return;
 
+        _frozen ??= Arrangement().Result.Memory;
         var offsets = GetEdgeShape(edgeId)?.EndOffsets ?? EdgeEndOffsets.None;
         if (_edgeShapes.DragEditHandle(edge, source, target, handle, point, offsets) is not { } waypoints)
             return;
@@ -714,6 +752,7 @@ public sealed class DiagramEditor
         foreach (var node in Document.Nodes)
             TextNodeSizing.UpdateHeight(node, _textMeasurer);
         _index.Rebuild(Document);
+        _frozen = null;
         _pending = new ChangeSet { DocumentReplaced = true, LayersChanged = true };
         Flush();
     }
@@ -810,6 +849,7 @@ public sealed class DiagramEditor
 
     private bool Record(bool coalesceTextInput = false)
     {
+        ReleaseFrozenOrders();
         Flush();
         var canUndo = _history.CanUndo;
         var canRedo = _history.CanRedo;
@@ -827,18 +867,26 @@ public sealed class DiagramEditor
 
         var change = _pending;
         _pending = new ChangeSet();
+        _arrangement = null;
         AddSpreadNeighbors(change);
         Changed?.Invoke(this, new DiagramChangedEventArgs(change.DocumentReplaced, change.Nodes, change.Edges, change.LayersChanged));
     }
 
     /// <summary>
     /// Un lien modifié peut en écarter d’autres sur ses deux formes (<see cref="EdgeEndSpreading"/>) : les autres liens
-    /// de ces formes sont signalés eux aussi, pour être redessinés.
+    /// de ces formes sont signalés eux aussi, pour être redessinés. Hors glissement, il peut aussi en dénouer d’autres,
+    /// sur n’importe quelle forme qu’il croise : tous les liens sont alors signalés.
     /// </summary>
     private void AddSpreadNeighbors(ChangeSet change)
     {
-        if (change.DocumentReplaced)
+        if (change.DocumentReplaced || change.Edges.Count == 0)
             return;
+        if (_frozen is null)
+        {
+            foreach (var edge in Document.Edges)
+                change.Edges.Add(edge.Id);
+            return;
+        }
         foreach (var edgeId in change.Edges.ToList())
         {
             if (!_index.TryGetEdge(edgeId, out var edge))

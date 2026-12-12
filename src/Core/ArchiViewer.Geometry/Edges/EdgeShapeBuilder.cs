@@ -33,6 +33,9 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
 
     public IReadOnlyList<EdgeShape?> BuildAll(IReadOnlyList<EdgeLink> links) => EdgeEndSpreading.BuildAll(this, links);
 
+    public EdgeArrangement Arrange(IReadOnlyList<EdgeLink> links, EdgeLayoutMemory? frozen = null, IReadOnlyList<DiagramNode>? obstacles = null) =>
+        EdgeEndSpreading.Arrange(this, links, frozen, obstacles);
+
     public IReadOnlyList<Point2D>? DragEditHandle(
         DiagramEdge edge, DiagramNode source, DiagramNode target, int handle, Point2D point, EdgeEndOffsets offsets = default) =>
         routers.Get(edge.Routing).DragEditHandle(CreateRoute(edge, source, target, offsets), handle, point);

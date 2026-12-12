@@ -265,14 +265,14 @@ public sealed class DiagramEditorTests
         Editor.PreviewEditHandleDrag(edge.Id, 1, new Point2D(400, 250));
         Assert.Equal([new DiagramPoint(90, 250), new DiagramPoint(590, 250)], edge.Waypoints);
 
-        // Plus bas, le second coin passerait sous la cible (y à partir de 300) : la piste s’arrête à 12 px d’elle.
+        // Plus bas, le second coin passerait sous la cible (y à partir de 300) : la piste s’arrête à 24 px d’elle.
         Editor.PreviewEditHandleDrag(edge.Id, 1, new Point2D(400, 400));
-        Assert.Equal([new DiagramPoint(90, 288), new DiagramPoint(590, 288)], edge.Waypoints);
+        Assert.Equal([new DiagramPoint(90, 276), new DiagramPoint(590, 276)], edge.Waypoints);
         Assert.True(Editor.Commit());
 
         // Le segment relié à la source reste en face d’elle, à 8 px de son coin.
         Editor.PreviewEditHandleDrag(edge.Id, 0, new Point2D(-100, 100));
-        Assert.Equal([new DiagramPoint(8, 288), new DiagramPoint(590, 288)], edge.Waypoints);
+        Assert.Equal([new DiagramPoint(8, 276), new DiagramPoint(590, 276)], edge.Waypoints);
         Assert.True(Editor.Commit());
 
         Editor.ResetEdgeRoute(edge.Id);
@@ -352,6 +352,56 @@ public sealed class DiagramEditorTests
         Assert.Equal(422, Editor.GetEdgeShape(toC.Id)!.Figure.Start.X, 6);
         Assert.Equal(390, Editor.GetEdgeShape(toB.Id)!.Figure.Start.X, 6);
         Assert.Empty(toB.Waypoints);
+    }
+
+    [Fact]
+    public void Glissement_OrdreDesExtremitesFige_DenoueAuRelachement()
+    {
+        // A et C, à la même hauteur loin au-dessus de B, y arrivent côte à côte : A à gauche, C à droite.
+        var (a, b, c) = (_fixture.Node(200, 200), new DiagramNode { X = 300, Y = 800, Width = 200, Height = 100 }, _fixture.Node(400, 200));
+        var (fromA, fromC) = (_fixture.Edge(a, b), _fixture.Edge(c, b));
+        _fixture.Load([a, b, c], [fromA, fromC]);
+        double EndX(DiagramEdge edge) => Editor.GetEdgeShape(edge.Id)!.Figure.Segments[^1].End.X;
+        Assert.True(EndX(fromA) < EndX(fromC));
+
+        // C passe juste à gauche de A : pendant le geste, les arrivées gardent leur ordre (aucun saut), quitte à se croiser.
+        var moved = new Dictionary<Guid, Point2D> { [c.Id] = new(400, 200) };
+        Editor.PreviewMoveNodes(moved, new Vector2D(-220, 0));
+        Assert.True(EndX(fromA) < EndX(fromC));
+
+        // Au relâchement, elles sont dénouées.
+        Editor.Commit();
+        Assert.True(EndX(fromC) < EndX(fromA));
+    }
+
+    [Fact]
+    public void CheminChoisi_GlissementSansSaut_LeLGardeSonCoin()
+    {
+        // Le Z de C vers B passerait sous A : C → B prend un L (un coin, arrivée à gauche de B).
+        var a = new DiagramNode { X = 233, Y = 245, Width = 180, Height = 80 };
+        var b = new DiagramNode { X = 345, Y = 387, Width = 180, Height = 80 };
+        var c = new DiagramNode { X = 112, Y = 142, Width = 100, Height = 80 };
+        var (fromA, fromC) = (_fixture.Edge(a, b), _fixture.Edge(c, b));
+        fromA.Routing = fromC.Routing = EdgeRouting.Manhattan;
+        _fixture.Load([a, b, c], [fromA, fromC]);
+        List<Point2D> Points(DiagramEdge edge) =>
+            ArchiViewer.Geometry.Paths.PathFlattening.Flatten(Editor.GetEdgeShape(edge.Id)!.Figure);
+        var before = Points(fromC);
+        Assert.Equal(3, before.Count);
+        var otherBefore = Points(fromA);
+
+        // C glisse de 6 px à droite : le L est figé en coin réglé, sa jambe suit C, l’autre lien ne bouge pas.
+        var moved = new Dictionary<Guid, Point2D> { [c.Id] = new(112, 142) };
+        Editor.PreviewMoveNodes(moved, new Vector2D(6, 0));
+        var during = Points(fromC);
+        Assert.Single(fromC.Waypoints);
+        Assert.Equal(3, during.Count);
+        Assert.Equal(before[1].X + 6, during[1].X, 6);
+        Assert.Equal(before[1].Y, during[1].Y, 6);
+        Assert.Equal(otherBefore, Points(fromA));
+
+        Editor.Commit();
+        Assert.Equal(3, Points(fromC).Count);
     }
 
     [Fact]

@@ -51,6 +51,10 @@ public sealed class SearchEdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeSh
         return shapes;
     }
 
+    /// <summary>Le tracé de recherche n’écarte pas les liens : aucun ordre à mémoriser.</summary>
+    public EdgeArrangement Arrange(IReadOnlyList<EdgeLink> links, EdgeLayoutMemory? frozen = null, IReadOnlyList<DiagramNode>? obstacles = null) =>
+        new(BuildAll(links), EdgeLayoutMemory.Empty);
+
     /// <summary>Le tracé de recherche n’a pas de poignée.</summary>
     public IReadOnlyList<Point2D>? DragEditHandle(
         DiagramEdge edge, DiagramNode source, DiagramNode target, int handle, Point2D point, EdgeEndOffsets offsets = default) =>

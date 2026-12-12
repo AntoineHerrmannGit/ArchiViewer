@@ -9,7 +9,7 @@ public sealed class DiagramEdge
     public const double MaximumLabelPerpendicularOffset = 24;
 
     /// <summary>Nombre maximal de points de passage d’un lien.</summary>
-    public const int MaximumWaypoints = 3;
+    public const int MaximumWaypoints = 4;
 
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid SourceId { get; set; }

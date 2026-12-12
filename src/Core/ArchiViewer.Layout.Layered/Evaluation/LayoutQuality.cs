@@ -36,7 +36,7 @@ internal static class LayoutQuality
             .Select(edge => new EdgeLink(edge, nodes[edge.SourceId], nodes[edge.TargetId]))
             .ToList();
         // Tracés tels qu’ils sont dessinés ; un tracé impossible (forme de taille nulle) n’est pas mesuré.
-        var shapes = edgeShapes.BuildAll(measured);
+        var shapes = edgeShapes.Arrange(measured, null, document.Nodes).Shapes;
         var links = new List<(DiagramEdge Edge, List<Point2D> Points)>();
         for (var index = 0; index < measured.Count; index++)
         {

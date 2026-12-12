@@ -23,6 +23,13 @@ public interface IEdgeShapeBuilder
     IReadOnlyList<EdgeShape?> BuildAll(IReadOnlyList<EdgeLink> links);
 
     /// <summary>
+    /// Comme <see cref="BuildAll"/>, avec ce que le dessin a décidé (ordre des extrémités, chemins choisis). Si
+    /// <paramref name="frozen"/> est donné (pendant un geste), il est respecté, sans dénouage ni choix de chemin.
+    /// <paramref name="obstacles"/> : formes que les liens ne doivent pas traverser (par défaut, celles des liens).
+    /// </summary>
+    EdgeArrangement Arrange(IReadOnlyList<EdgeLink> links, EdgeLayoutMemory? frozen = null, IReadOnlyList<DiagramNode>? obstacles = null);
+
+    /// <summary>
     /// Points de passage d’un lien quand sa poignée <paramref name="handle"/> est amenée en <paramref name="point"/>, ou
     /// null. Leur nombre ne change pas.
     /// </summary>

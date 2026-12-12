@@ -23,8 +23,11 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
     /// <summary>Longueur visible minimale d’un segment pour qu’il ait une poignée.</summary>
     private const double MinimumHandleLength = 12;
 
-    /// <summary>Espace entre deux formes en dessous duquel le tracé préfère passer de l’autre côté.</summary>
-    private const double MinimumGap = 2 * MinimumHandleLength;
+    /// <summary>
+    /// Espace entre deux formes en dessous duquel le tracé par défaut préfère passer de l’autre côté : deux sorties
+    /// droites (<see cref="ManhattanPaths.ExitLength"/>).
+    /// </summary>
+    private const double MinimumGap = 2 * ManhattanPaths.ExitLength;
 
     /// <summary>Marge entre un segment relié à une forme et le coin de celle-ci.</summary>
     private const double SideMargin = 8;
@@ -40,7 +43,8 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
     /// <summary>
     /// Tracé Manhattan complet, dont chaque segment est horizontal ou vertical : coins réglés ou automatiques (calculés
     /// depuis les centres décalés par <paramref name="offsets"/>), départ et arrivée à angle droit vers le premier et le
-    /// dernier coin. Des coins réglés qu’on ne peut plus rejoindre à angle droit cèdent la place au tracé automatique ;
+    /// dernier coin. Le tracé automatique suit le chemin choisi (<see cref="EdgeEndOffsets.Path"/>) s’il est possible,
+    /// sinon le tracé par défaut. Des coins réglés qu’on ne peut plus rejoindre à angle droit cèdent la place au tracé automatique ;
     /// en dernier recours, un seul coin relie les deux centres.
     /// </summary>
     public static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
@@ -55,7 +59,9 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
                 return new(edge, source, target, first, last, points);
         }
 
-        var automatic = GetAutomaticWaypoints(start, end, NodeGeometry.GetBounds(source), NodeGeometry.GetBounds(target), offsets.Track);
+        var (sourceBounds, targetBounds) = (NodeGeometry.GetBounds(source), NodeGeometry.GetBounds(target));
+        var automatic = (offsets.Path is { } path ? ManhattanPaths.Build(path, start, end, sourceBounds, targetBounds, offsets.Track) : null)
+            ?? GetAutomaticWaypoints(start, end, sourceBounds, targetBounds, offsets.Track);
         TryAttach(source, automatic[0], start, out var from);
         TryAttach(target, automatic[^1], end, out var to);
         if (IsOrthogonal([from, .. automatic, to]))
@@ -213,13 +219,13 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
 
         var initial = horizontal ? from.Y : from.X;
         var waypoints = Moved(points, handle, horizontal, value);
-        if (IsReachable(waypoints, route.Source, route.Target, MinimumHandleLength))
+        if (IsReachable(waypoints, route.Source, route.Target, ManhattanPaths.ExitLength))
             return waypoints;
 
         // Le segment s’arrête avant qu’un coin passe sous une forme ou trop près d’elle : la position atteignable la plus
         // proche de la demande, entre la position de départ et celle-ci.
-        var margin = IsReachable(Moved(points, handle, horizontal, initial), route.Source, route.Target, MinimumHandleLength)
-            ? MinimumHandleLength
+        var margin = IsReachable(Moved(points, handle, horizontal, initial), route.Source, route.Target, ManhattanPaths.ExitLength)
+            ? ManhattanPaths.ExitLength
             : 0;
         var (low, high) = (0d, 1d);
         for (var step = 0; step < 40; step++)

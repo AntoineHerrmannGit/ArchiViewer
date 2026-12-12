@@ -217,10 +217,10 @@ public sealed class DependencyRulesTests
     {
         var (_, target, edge) = LoadRoutedLink();
 
-        // La cible remonte près de la piste (y = 220) : la piste reste à 12 px au-dessus d’elle.
+        // La cible remonte près de la piste (y = 220) : la piste reste à 24 px au-dessus d’elle.
         var targetOnly = new Dictionary<Guid, Point2D> { [target.Id] = new(400, 300) };
-        _fixture.Editor.PreviewMoveNodes(targetOnly, new Vector2D(0, -100));
-        Assert.Equal([new DiagramPoint(150, 188), new DiagramPoint(450, 188)], edge.Waypoints);
+        _fixture.Editor.PreviewMoveNodes(targetOnly, new Vector2D(0, -80));
+        Assert.Equal([new DiagramPoint(150, 196), new DiagramPoint(450, 196)], edge.Waypoints);
 
         // Plus haut, la piste passerait sous la source : retour au tracé automatique.
         _fixture.Editor.PreviewMoveNodes(targetOnly, new Vector2D(0, -150));

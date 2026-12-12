@@ -69,7 +69,8 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         }
 
         // Tous les liens d’un coup : le tracé dessiné écarte les liens qui arrivent au même endroit d’une forme.
-        var shapes = edgeShapes.BuildAll(links);
+        var obstacles = Enumerable.Range(0, model.Count).Select(model.PlacedNode).ToList();
+        var shapes = edgeShapes.Arrange(links, null, obstacles).Shapes;
         for (var index = 0; index < model.Links.Count; index++)
         {
             if (shapes[index] is not { } shape)

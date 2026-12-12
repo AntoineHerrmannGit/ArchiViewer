@@ -16,7 +16,7 @@ public static class ManhattanTrackSpreading
     public const double Spacing = 28;
 
     /// <summary>Distance gardée entre une piste et une forme.</summary>
-    private const double Clearance = 12;
+    private const double Clearance = ManhattanPaths.ExitLength;
 
     /// <summary>Au-delà, l’ordre n’est plus cherché parmi toutes les permutations.</summary>
     private const int MaximumSearched = 5;
@@ -50,6 +50,9 @@ public static class ManhattanTrackSpreading
     /// <summary>Piste d’un lien en Z (deux coins sur une même ligne), ou null pour un autre tracé.</summary>
     private static TrackLane? Lane(int index, EdgeLink link, EdgeEndOffsets offsets)
     {
+        // Seuls les Z ont une piste : un chemin choisi qui n’est pas un Z (U, L, détours) garde la sienne.
+        if (offsets.Path is { } path && !ManhattanPaths.AreOpposite(path))
+            return null;
         var route = ManhattanEdgeRouter.CreateRoute(link.Edge, link.Source, link.Target, offsets);
         if (route.Waypoints is not { Count: 2 } corners)
             return null;

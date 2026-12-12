@@ -82,7 +82,7 @@ public sealed class DiagramValidator : IDiagramValidator
         IsValidWaypoints(edge);
 
     /// <summary>
-    /// Au plus trois points, finis et positifs ; aucun pour un lien droit ; en Manhattan, deux points voisins sont
+    /// Au plus quatre points, finis et positifs ; aucun pour un lien droit ; en Manhattan, deux points voisins sont
     /// alignés (même abscisse ou même ordonnée).
     /// </summary>
     private static bool IsValidWaypoints(DiagramEdge edge) =>
