@@ -33,11 +33,25 @@ public sealed class DiagramEdge
     /// </summary>
     public List<DiagramPoint> Waypoints { get; set; } = [];
 
+    /// <summary>Point d’attache fixé à la source ; null : extrémité automatique (écartée des autres liens).</summary>
+    public EdgeAnchor? SourceAnchor { get; set; }
+
+    /// <summary>Point d’attache fixé à la cible ; null : extrémité automatique (écartée des autres liens).</summary>
+    public EdgeAnchor? TargetAnchor { get; set; }
+
     /// <summary>Vrai si le tracé suit des points de passage réglés.</summary>
     public bool HasWaypoints => Routing != EdgeRouting.Straight && Waypoints.Count > 0;
 
-    /// <summary>Revient au tracé automatique : efface les points de passage.</summary>
-    public void ResetRoute() => Waypoints = [];
+    /// <summary>Vrai si une extrémité au moins a un point d’attache fixé.</summary>
+    public bool HasAnchors => SourceAnchor is not null || TargetAnchor is not null;
+
+    /// <summary>Revient au tracé automatique : efface les points de passage et les points d’attache.</summary>
+    public void ResetRoute()
+    {
+        Waypoints = [];
+        SourceAnchor = null;
+        TargetAnchor = null;
+    }
 
     /// <summary>Copie du lien.</summary>
     public DiagramEdge Clone()

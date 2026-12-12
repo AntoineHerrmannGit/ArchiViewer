@@ -588,7 +588,9 @@
       "StrokeColor": "Teal500",
       "StrokeStyle": "Solid",
       "LayerOrder": 0,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000002",
@@ -602,7 +604,9 @@
       "StrokeColor": "Blue500",
       "StrokeStyle": "Solid",
       "LayerOrder": 1,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000003",
@@ -616,7 +620,9 @@
       "StrokeColor": "Indigo400",
       "StrokeStyle": "Dashed",
       "LayerOrder": 2,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000004",
@@ -630,7 +636,9 @@
       "StrokeColor": "Purple500",
       "StrokeStyle": "ShortDashed",
       "LayerOrder": 3,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000005",
@@ -644,7 +652,9 @@
       "StrokeColor": "Amber500",
       "StrokeStyle": "LongDashed",
       "LayerOrder": 4,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000006",
@@ -658,7 +668,9 @@
       "StrokeColor": "Graphite400",
       "StrokeStyle": "Dotted",
       "LayerOrder": 5,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000007",
@@ -672,7 +684,9 @@
       "StrokeColor": "Blue500",
       "StrokeStyle": "Solid",
       "LayerOrder": 6,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000008",
@@ -686,7 +700,9 @@
       "StrokeColor": "Teal500",
       "StrokeStyle": "Dashed",
       "LayerOrder": 7,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000009",
@@ -700,7 +716,9 @@
       "StrokeColor": "Cyan500",
       "StrokeStyle": "Dotted",
       "LayerOrder": 8,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000010",
@@ -714,7 +732,9 @@
       "StrokeColor": "Teal400",
       "StrokeStyle": "Solid",
       "LayerOrder": 9,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000011",
@@ -728,7 +748,9 @@
       "StrokeColor": "Terracotta500",
       "StrokeStyle": "Solid",
       "LayerOrder": 10,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "b8dc31c7-9ae5-3a55-3989-0132a03691ae",
@@ -742,7 +764,9 @@
       "StrokeColor": "Terracotta500",
       "StrokeStyle": "Solid",
       "LayerOrder": 10,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "f954e7ec-cf0a-5398-ae09-3cbc10c4ab0d",
@@ -756,7 +780,9 @@
       "StrokeColor": "Terracotta500",
       "StrokeStyle": "Solid",
       "LayerOrder": 10,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000012",
@@ -770,7 +796,9 @@
       "StrokeColor": "Terracotta400",
       "StrokeStyle": "LongDashed",
       "LayerOrder": 11,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000013",
@@ -784,7 +812,9 @@
       "StrokeColor": "Amber500",
       "StrokeStyle": "ShortDashed",
       "LayerOrder": 12,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000014",
@@ -798,7 +828,9 @@
       "StrokeColor": "Blue500",
       "StrokeStyle": "Solid",
       "LayerOrder": 13,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000015",
@@ -812,7 +844,9 @@
       "StrokeColor": "Red500",
       "StrokeStyle": "Dashed",
       "LayerOrder": 14,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000016",
@@ -826,7 +860,9 @@
       "StrokeColor": "Rose500",
       "StrokeStyle": "Solid",
       "LayerOrder": 15,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000017",
@@ -840,7 +876,9 @@
       "StrokeColor": "Amber500",
       "StrokeStyle": "Solid",
       "LayerOrder": 16,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000018",
@@ -854,7 +892,9 @@
       "StrokeColor": "Rose500",
       "StrokeStyle": "Dashed",
       "LayerOrder": 17,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000019",
@@ -868,7 +908,9 @@
       "StrokeColor": "Graphite500",
       "StrokeStyle": "ShortDashed",
       "LayerOrder": 18,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000020",
@@ -882,7 +924,9 @@
       "StrokeColor": "Indigo400",
       "StrokeStyle": "Dotted",
       "LayerOrder": 19,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000021",
@@ -896,7 +940,9 @@
       "StrokeColor": "Sage500",
       "StrokeStyle": "LongDashed",
       "LayerOrder": 20,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000022",
@@ -910,7 +956,9 @@
       "StrokeColor": "Amber500",
       "StrokeStyle": "ShortDashed",
       "LayerOrder": 21,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000023",
@@ -924,7 +972,9 @@
       "StrokeColor": "Indigo500",
       "StrokeStyle": "Dotted",
       "LayerOrder": 22,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000024",
@@ -938,7 +988,9 @@
       "StrokeColor": "Sage500",
       "StrokeStyle": "Solid",
       "LayerOrder": 23,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000025",
@@ -952,7 +1004,9 @@
       "StrokeColor": "Orange500",
       "StrokeStyle": "LongDashed",
       "LayerOrder": 24,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000026",
@@ -966,7 +1020,9 @@
       "StrokeColor": "Cyan500",
       "StrokeStyle": "Solid",
       "LayerOrder": 25,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000027",
@@ -980,7 +1036,9 @@
       "StrokeColor": "Teal500",
       "StrokeStyle": "Dashed",
       "LayerOrder": 26,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000028",
@@ -994,7 +1052,9 @@
       "StrokeColor": "Red500",
       "StrokeStyle": "Dotted",
       "LayerOrder": 27,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     },
     {
       "Id": "20000000-0000-4000-8000-000000000029",
@@ -1008,7 +1068,9 @@
       "StrokeColor": "Terracotta500",
       "StrokeStyle": "ShortDashed",
       "LayerOrder": 28,
-      "Waypoints": []
+      "Waypoints": [],
+      "SourceAnchor": null,
+      "TargetAnchor": null
     }
   ]
 }

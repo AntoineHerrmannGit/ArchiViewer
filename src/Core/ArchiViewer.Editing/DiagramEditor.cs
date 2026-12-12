@@ -530,7 +530,11 @@ public sealed class DiagramEditor
     /// Crée un lien entre deux formes distinctes ; renvoie null si c’est impossible, ou si le lien fermerait une
     /// dépendance circulaire dans un diagramme de dépendances.
     /// </summary>
-    public DiagramEdge? AddEdge(Guid sourceId, Guid targetId, EdgeDirection direction, EdgeRouting routing)
+    /// <param name="sourceAnchor">Point d’attache fixé à la source ; null : extrémité automatique.</param>
+    /// <param name="targetAnchor">Point d’attache fixé à la cible ; null : extrémité automatique.</param>
+    public DiagramEdge? AddEdge(
+        Guid sourceId, Guid targetId, EdgeDirection direction, EdgeRouting routing,
+        EdgeAnchor? sourceAnchor = null, EdgeAnchor? targetAnchor = null)
     {
         if (sourceId == targetId || !_index.ContainsNode(sourceId) || !_index.ContainsNode(targetId))
             return null;
@@ -541,6 +545,8 @@ public sealed class DiagramEditor
             TargetId = targetId,
             Direction = direction,
             Routing = routing,
+            SourceAnchor = sourceAnchor,
+            TargetAnchor = targetAnchor,
             LayerOrder = LayerOrdering.GetFrontLayerOrder(Document)
         };
         if (FindCycleWith(edge) is not null)
@@ -573,8 +579,50 @@ public sealed class DiagramEditor
         if (FindCycleWith(candidate) is not null)
             return false;
 
+        if (edge.SourceId != sourceId)
+            edge.SourceAnchor = null;
+        if (edge.TargetId != targetId)
+            edge.TargetAnchor = null;
         edge.SourceId = sourceId;
         edge.TargetId = targetId;
+        edge.Waypoints = [];
+        _index.Rebuild(Document);
+        _pending.Edges.Add(edge.Id);
+        Record();
+        return true;
+    }
+
+    /// <summary>
+    /// Rattache une extrémité d’un lien (la source si <paramref name="isSource"/>) à la forme <paramref name="nodeId"/>,
+    /// au point d’attache <paramref name="anchor"/> (null : extrémité automatique), en une entrée d’historique. Les
+    /// points de passage sont effacés. Refusé (faux) si les deux extrémités seraient sur la même forme, ou si le lien
+    /// fermerait une dépendance circulaire.
+    /// </summary>
+    public bool SetEdgeEnd(Guid edgeId, bool isSource, Guid nodeId, EdgeAnchor? anchor)
+    {
+        if (!_index.TryGetEdge(edgeId, out var edge) || !_index.TryGetNode(nodeId, out var node))
+            return false;
+
+        var (sourceId, targetId) = isSource ? (nodeId, edge.TargetId) : (edge.SourceId, nodeId);
+        if (sourceId == targetId)
+            return false;
+        var anchorNow = isSource ? edge.SourceAnchor : edge.TargetAnchor;
+        var clamped = anchor is { } fixedPoint ? EdgeAnchorGeometry.Clamp(node, fixedPoint) : (EdgeAnchor?)null;
+        if (edge.SourceId == sourceId && edge.TargetId == targetId && anchorNow == clamped)
+            return true;
+
+        var candidate = edge.Clone();
+        candidate.SourceId = sourceId;
+        candidate.TargetId = targetId;
+        if (FindCycleWith(candidate) is not null)
+            return false;
+
+        edge.SourceId = sourceId;
+        edge.TargetId = targetId;
+        if (isSource)
+            edge.SourceAnchor = clamped;
+        else
+            edge.TargetAnchor = clamped;
         edge.Waypoints = [];
         _index.Rebuild(Document);
         _pending.Edges.Add(edge.Id);
@@ -615,10 +663,10 @@ public sealed class DiagramEditor
     public void SetEdgeStrokeColor(Guid edgeId, ColorEnum color) =>
         UpdateEdge(edgeId, edge => edge.StrokeColor = color);
 
-    /// <summary>Revient au tracé automatique : les points de passage réglés sont effacés.</summary>
+    /// <summary>Revient au tracé automatique : les points de passage réglés et les points d’attache sont effacés.</summary>
     public void ResetEdgeRoute(Guid edgeId)
     {
-        if (!_index.TryGetEdge(edgeId, out var edge) || edge.Waypoints.Count == 0)
+        if (!_index.TryGetEdge(edgeId, out var edge) || edge.Waypoints.Count == 0 && !edge.HasAnchors)
             return;
 
         UpdateEdge(edgeId, target => target.ResetRoute());

@@ -161,8 +161,10 @@ public sealed class DiagramViewModelTests : IDisposable
         Diagram.NewEdgeRouting = EdgeRouting.Spline;
 
         Diagram.StartConnection();
-        Assert.Equal("Cliquez sur la forme source, puis sur la forme cible", _fixture.Status);
-        Diagram.PointerDownOnNode(a.Id, default, false, 1);
+        Assert.Equal("Cliquez sur la forme source, puis sur la forme cible, ou glissez de l’une à l’autre", _fixture.Status);
+        // Un clic (appui puis relâchement sans glisser) choisit la source.
+        Assert.True(Diagram.PointerDownOnNode(a.Id, default, false, 1));
+        Diagram.PointerUp(default);
         Assert.Equal("Source : A. Cliquez sur une forme cible.", _fixture.Status);
         Diagram.PointerDownOnNode(a.Id, default, false, 1);
         Assert.Empty(Diagram.Editor.Document.Edges);

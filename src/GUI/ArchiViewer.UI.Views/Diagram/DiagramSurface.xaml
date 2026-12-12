@@ -45,6 +45,9 @@
                         <Rectangle x:Name="Marquee" Visibility="Collapsed" IsHitTestVisible="False"
                                    Fill="{DynamicResource ThemeMarqueeFillBrush}" Stroke="{DynamicResource Accent}"
                                    StrokeThickness="1" StrokeDashArray="3 2"/>
+                        <Line x:Name="LinkPreview" Visibility="Collapsed" IsHitTestVisible="False"
+                              Stroke="{DynamicResource Accent}" StrokeThickness="2" StrokeDashArray="4 3"/>
+                        <Canvas x:Name="AnchorLayer" IsHitTestVisible="False"/>
                     </Canvas>
                 </Grid>
             </ScrollViewer>

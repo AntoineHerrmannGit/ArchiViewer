@@ -49,7 +49,7 @@ internal static class ManhattanPathChoice
                 (EdgeEndOffsets Offsets, EdgeShape Shape, List<Point2D> Line, Rect2D Box, (int, int) Faults, int Corners, double Length)? best = null;
                 foreach (var path in ManhattanPaths.All)
                 {
-                    if (path == currentPath)
+                    if (path == currentPath || !AnchoredRoutes.IsAllowed(link.Edge, path))
                         continue;
                     var trial = offsets[index] with
                     {

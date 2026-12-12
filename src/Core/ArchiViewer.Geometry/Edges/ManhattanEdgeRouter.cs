@@ -16,7 +16,8 @@ namespace ArchiViewer.Geometry.Edges;
 /// <item>côte à côte : de même, à l’horizontale ;</item>
 /// <item>formes chevauchées : un seul coin.</item>
 /// </list>
-/// Chaque segment a une poignée qui le déplace perpendiculairement ; un segment relié à une forme reste en face d’elle.
+/// Chaque segment a une poignée qui le déplace perpendiculairement ; un segment relié à une forme reste en face d’elle,
+/// sauf s’il part d’un point d’attache fixé (<see cref="AnchoredRoutes"/>) : il n’a alors pas de poignée.
 /// </summary>
 public sealed class ManhattanEdgeRouter : IEdgeRouter
 {
@@ -49,6 +50,7 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
     /// </summary>
     public static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
     {
+        offsets = AnchoredRoutes.Apply(edge, source, target, offsets);
         var start = NodeGeometry.GetCenter(source) + offsets.Source;
         var end = NodeGeometry.GetCenter(target) + offsets.Target;
         if (edge.HasWaypoints)
@@ -176,6 +178,9 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
             var (from, to) = (points[index], points[index + 1]);
             var length = (to - from).Length;
             if (length < MinimumHandleLength)
+                continue;
+            // Un segment relié à un point d’attache fixé n’a pas de poignée : on déplace l’extrémité elle-même.
+            if (index == 0 && route.Edge.SourceAnchor is not null || index + 2 == points.Count && route.Edge.TargetAnchor is not null)
                 continue;
 
             // Partie visible : hors de la source au départ, hors de la cible à l’arrivée.

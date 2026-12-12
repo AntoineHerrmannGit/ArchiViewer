@@ -21,10 +21,7 @@ public sealed partial class DiagramViewModel
         }
 
         if (IsConnectionMode)
-        {
-            ConnectTo(node);
-            return false;
-        }
+            return BeginConnection(node, position);
 
         if (clickCount >= 2 && !control)
         {
@@ -61,6 +58,9 @@ public sealed partial class DiagramViewModel
 
         if (IsConnectionMode)
         {
+            // Les points d’attache débordent un peu de la forme : un clic juste à côté la vise encore.
+            if (NodeAt(position) is { } near)
+                return BeginConnection(near, position);
             CancelConnection();
             Status.Message = "Création du lien annulée";
             return false;
@@ -137,6 +137,13 @@ public sealed partial class DiagramViewModel
                     _gesture = _gesture with { Moved = true };
                 Editor.PreviewEditHandleDrag(_gesture.EdgeId, _gesture.Handle, position);
                 break;
+
+            case GestureKind.Connect:
+            case GestureKind.MoveEdgeEnd:
+                if ((position - _gesture.Start).Length > DragThreshold)
+                    _gesture = _gesture with { Moved = true };
+                UpdateLinePreview(position);
+                break;
         }
     }
 
@@ -167,6 +174,14 @@ public sealed partial class DiagramViewModel
                     ? "Segment du tracé Manhattan déplacé"
                     : "Point de la spline déplacé");
                 RaiseSelectionChanged();
+                break;
+
+            case GestureKind.Connect:
+                FinishConnectionGesture(gesture, position);
+                break;
+
+            case GestureKind.MoveEdgeEnd:
+                FinishEdgeEndGesture(gesture, position);
                 break;
         }
     }
@@ -199,31 +214,5 @@ public sealed partial class DiagramViewModel
             1 => "1 forme sélectionnée",
             _ => "Aucune forme dans la sélection"
         };
-    }
-
-    private void ConnectTo(DiagramNode node)
-    {
-        if (_connectionSourceId is not { } sourceId)
-        {
-            _connectionSourceId = node.Id;
-            Status.Message = $"Source : {node.Title}. Cliquez sur une forme cible.";
-            return;
-        }
-
-        if (sourceId == node.Id)
-            return;
-
-        var candidate = new DiagramEdge { SourceId = sourceId, TargetId = node.Id, Direction = NewEdgeDirection };
-        if (Editor.FindCycleWith(candidate) is { } cycle)
-        {
-            CancelConnection();
-            Status.Message = CycleRefusedMessage(cycle);
-            return;
-        }
-
-        Editor.AddEdge(sourceId, node.Id, NewEdgeDirection, NewEdgeRouting);
-        AfterEdit();
-        CancelConnection();
-        Status.Message = "Lien créé";
     }
 }

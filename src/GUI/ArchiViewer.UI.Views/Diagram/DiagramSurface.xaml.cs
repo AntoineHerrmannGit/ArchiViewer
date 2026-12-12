@@ -23,6 +23,9 @@ public partial class DiagramSurface : UserControl
 {
     private const double ExportMargin = 32;
     private const double EditHandleSize = 12;
+    private const double EndHandleSize = 11;
+    private const double AnchorSize = 7;
+    private const double HighlightedAnchorSize = 13;
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DiagramViewModel, DiagramSurface> Surfaces = new();
 
@@ -35,6 +38,7 @@ public partial class DiagramSurface : UserControl
     private Point _panLastPosition;
     private Point _lastPointerPosition;
     private readonly List<Ellipse> _editHandles = [];
+    private readonly List<Rectangle> _endHandles = [];
 
     public DiagramSurface()
     {
@@ -132,7 +136,12 @@ public partial class DiagramSurface : UserControl
         var position = PointerPosition(e);
         _lastPointerPosition = e.GetPosition(Host);
         var capture = false;
-        if (e.OriginalSource is Ellipse { Tag: int handle } ellipse && _editHandles.Contains(ellipse) &&
+        if (e.OriginalSource is Rectangle { Tag: bool isSource } square && _endHandles.Contains(square) &&
+            diagram.Selection.EdgeId is { } endEdge)
+        {
+            capture = diagram.PointerDownOnEdgeEnd(endEdge, isSource, position);
+        }
+        else if (e.OriginalSource is Ellipse { Tag: int handle } ellipse && _editHandles.Contains(ellipse) &&
             diagram.Selection.EdgeId is { } handleEdge)
         {
             capture = diagram.PointerDownOnEditHandle(handleEdge, handle, position);
@@ -165,6 +174,11 @@ public partial class DiagramSurface : UserControl
 
     private void Host_MouseMove(object sender, MouseEventArgs e)
     {
+        if (Diagram is { IsGestureActive: false } hovered && e.LeftButton == MouseButtonState.Released)
+        {
+            hovered.PointerHover(PointerPosition(e));
+            return;
+        }
         if (Diagram is not { IsGestureActive: true } diagram || e.LeftButton != MouseButtonState.Pressed)
             return;
 
@@ -413,6 +427,12 @@ public partial class DiagramSurface : UserControl
             case nameof(DiagramViewModel.MarqueeBounds):
                 UpdateMarquee();
                 break;
+            case nameof(DiagramViewModel.LinePreview):
+                UpdateLinkPreview();
+                break;
+            case nameof(DiagramViewModel.AnchorHints):
+                UpdateAnchorHints();
+                break;
         }
     }
 
@@ -443,12 +463,54 @@ public partial class DiagramSurface : UserControl
         }
     }
 
+    /// <summary>Trait provisoire d’un lien en cours de création ou d’une extrémité déplacée.</summary>
+    private void UpdateLinkPreview()
+    {
+        if (Diagram is { LinePreview: { } line })
+        {
+            (LinkPreview.X1, LinkPreview.Y1, LinkPreview.X2, LinkPreview.Y2) = (line.From.X, line.From.Y, line.To.X, line.To.Y);
+            LinkPreview.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            LinkPreview.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>Points d’attache proposés sur la forme visée ; celui qui aimante la souris est plus gros et plein.</summary>
+    private void UpdateAnchorHints()
+    {
+        AnchorLayer.Children.Clear();
+        if (Diagram is not { AnchorHints: { } hints })
+            return;
+
+        foreach (var point in hints.Points)
+            AnchorLayer.Children.Add(AnchorDot(point, AnchorSize, filled: false));
+        if (hints.Highlight is { } highlight)
+            AnchorLayer.Children.Add(AnchorDot(highlight, HighlightedAnchorSize, filled: true));
+    }
+
+    private static Ellipse AnchorDot(Point2D center, double size, bool filled)
+    {
+        var dot = new Ellipse { Width = size, Height = size, StrokeThickness = 1.5 };
+        dot.SetResourceReference(Shape.StrokeProperty, "Accent");
+        if (filled)
+            dot.SetResourceReference(Shape.FillProperty, "Accent");
+        else
+            dot.Fill = Brushes.White;
+        Canvas.SetLeft(dot, center.X - size / 2);
+        Canvas.SetTop(dot, center.Y - size / 2);
+        return dot;
+    }
+
     /// <summary>
-    /// Poignées d’édition du lien sélectionné : une par point de spline ou par segment Manhattan. Chacune garde dans
-    /// <see cref="FrameworkElement.Tag"/> l’indice que le geste transmet.
+    /// Poignées d’édition du lien sélectionné : une par point de spline ou par segment Manhattan, et un carré à chaque
+    /// extrémité. Chacune garde dans <see cref="FrameworkElement.Tag"/> ce que le geste transmet : l’indice de la
+    /// poignée, ou vrai pour l’extrémité de la source.
     /// </summary>
     private void UpdateEditHandles()
     {
+        UpdateEndHandles();
         var handles = Diagram is { Selection.EdgeId: { } edgeId } diagram && diagram.TryGetEdgeItem(edgeId, out var edge)
             ? edge.EditHandles
             : [];
@@ -474,6 +536,37 @@ public partial class DiagramSurface : UserControl
             Canvas.SetLeft(ellipse, handles[index].Position.X - EditHandleSize / 2);
             Canvas.SetTop(ellipse, handles[index].Position.Y - EditHandleSize / 2);
             ellipse.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void UpdateEndHandles()
+    {
+        var handles = Diagram is { Selection.EdgeId: { } edgeId } diagram && diagram.TryGetEdgeItem(edgeId, out var edge)
+            ? edge.EndHandles
+            : [];
+        while (_endHandles.Count < handles.Count)
+        {
+            var square = new Rectangle
+            {
+                Width = EndHandleSize, Height = EndHandleSize, Fill = Brushes.White, StrokeThickness = 2, Cursor = Cursors.Cross,
+                ToolTip = "Glissez vers un point d’attache ou une autre forme"
+            };
+            square.SetResourceReference(Shape.StrokeProperty, "Accent");
+            Overlay.Children.Add(square);
+            _endHandles.Add(square);
+        }
+        for (var index = 0; index < _endHandles.Count; index++)
+        {
+            var square = _endHandles[index];
+            if (index >= handles.Count)
+            {
+                square.Visibility = Visibility.Collapsed;
+                continue;
+            }
+            square.Tag = handles[index].IsSource;
+            Canvas.SetLeft(square, handles[index].Position.X - EndHandleSize / 2);
+            Canvas.SetTop(square, handles[index].Position.Y - EndHandleSize / 2);
+            square.Visibility = Visibility.Visible;
         }
     }
 

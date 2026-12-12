@@ -30,6 +30,7 @@ public sealed partial class DiagramViewModel : ObservableObject
     private bool _isHandMode;
     private bool _isConnectionMode;
     private Guid? _connectionSourceId;
+    private EdgeAnchor? _connectionSourceAnchor;
     private EdgeDirection _newEdgeDirection = EdgeDirection.Forward;
     private EdgeRouting _newEdgeRouting = EdgeRouting.Straight;
     private double _zoom = 1;
@@ -240,6 +241,7 @@ public sealed partial class DiagramViewModel : ObservableObject
         _gesture = _gesture.Translate(shift);
         if (MarqueeBounds is { } marquee)
             MarqueeBounds = marquee with { X = marquee.X + shift.X, Y = marquee.Y + shift.Y };
+        ShiftLinePreview(shift);
         ViewportCenter += shift;
     }
 
@@ -473,13 +475,15 @@ public sealed partial class DiagramViewModel : ObservableObject
             Selection.Clear();
         _connectionSourceId = null;
         IsConnectionMode = true;
-        Status.Message = "Cliquez sur la forme source, puis sur la forme cible";
+        Status.Message = "Cliquez sur la forme source, puis sur la forme cible, ou glissez de l’une à l’autre";
     }
 
     public void CancelConnection()
     {
         _connectionSourceId = null;
+        _connectionSourceAnchor = null;
         IsConnectionMode = false;
+        ClearLinePreview();
     }
 
     // ----- Historique et documents -----

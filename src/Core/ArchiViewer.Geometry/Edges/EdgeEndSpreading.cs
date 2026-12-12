@@ -9,8 +9,8 @@ namespace ArchiViewer.Geometry.Edges;
 /// le centre autant que possible, mais deux extrémités à moins de <see cref="Attraction"/> l’une de l’autre sont
 /// réparties de part et d’autre, perpendiculairement à leur direction d’arrivée. L’ordre suit la position de l’autre
 /// extrémité, pour ne pas croiser les liens près de la forme ; s’il laisse des liens se croiser, il est dénoué
-/// (<see cref="EdgeEndUntangling"/>). Un lien Manhattan aux coins réglés ne bouge pas : ses extrémités sont fixes,
-/// et les autres liens s’en écartent.
+/// (<see cref="EdgeEndUntangling"/>). Un lien Manhattan aux coins réglés ne bouge pas, ni une extrémité au point
+/// d’attache fixé : elles sont fixes, et les autres liens s’en écartent.
 /// </summary>
 public static class EdgeEndSpreading
 {
@@ -128,13 +128,14 @@ public static class EdgeEndSpreading
             var (edge, source, target) = (links[index].Edge, links[index].Source, links[index].Target);
             if (shapes[index] is not { } shape || source.Id == target.Id)
                 continue;
+            // Extrémités fixes : coins réglés d’un lien Manhattan, ou point d’attache fixé.
             var isFixed = edge.Routing == EdgeRouting.Manhattan && edge.HasWaypoints;
             var figure = shape.Figure;
             var start = figure.Start;
             var end = figure.Segments.Count > 0 ? figure.Segments[^1].End : start;
             var (first, last) = EdgeShapeAssembler.GetArrowDirections(figure);
-            Add(source, new SpreadEnd(index, true, start, start - first, NodeGeometry.GetCenter(target), isFixed));
-            Add(target, new SpreadEnd(index, false, end, end - last, NodeGeometry.GetCenter(source), isFixed));
+            Add(source, new SpreadEnd(index, true, start, start - first, NodeGeometry.GetCenter(target), isFixed || edge.SourceAnchor is not null));
+            Add(target, new SpreadEnd(index, false, end, end - last, NodeGeometry.GetCenter(source), isFixed || edge.TargetAnchor is not null));
         }
 
         var clusters = new List<SpreadCluster>();

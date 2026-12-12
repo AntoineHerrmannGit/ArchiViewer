@@ -66,6 +66,8 @@ public sealed class DiagramValidatorTests
         { "point sur un lien droit", (_, _, _, _, e) => e.Waypoints = [new DiagramPoint(1, 1)] },
         { "point infini", (_, _, _, _, e) => { e.Routing = EdgeRouting.Spline; e.Waypoints = [new DiagramPoint(double.NaN, 0)]; } },
         { "point négatif", (_, _, _, _, e) => { e.Routing = EdgeRouting.Spline; e.Waypoints = [new DiagramPoint(-1, 0)]; } },
+        { "côté d’attache inconnu", (_, _, _, _, e) => e.SourceAnchor = new EdgeAnchor((NodeSide)7, 0) },
+        { "rang d’attache démesuré", (_, _, _, _, e) => e.TargetAnchor = new EdgeAnchor(NodeSide.Top, EdgeAnchor.MaximumSlot + 1) },
         { "cinq points", (_, _, _, _, e) => { e.Routing = EdgeRouting.Spline; e.Waypoints = [new(1, 1), new(2, 2), new(3, 3), new(4, 4), new(5, 5)]; } },
         { "Manhattan en biais", (_, _, _, _, e) => { e.Routing = EdgeRouting.Manhattan; e.Waypoints = [new(1, 1), new(2, 2)]; } },
         { "libellé trop loin", (_, _, _, _, e) => e.LabelOffsetAlong = 48.5 },

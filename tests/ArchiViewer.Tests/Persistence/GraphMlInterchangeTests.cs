@@ -32,7 +32,8 @@ public sealed class GraphMlInterchangeTests
         var other = new DiagramNode { X = 300, Y = 40 };
         var edge = new DiagramEdge
         {
-            SourceId = node.Id, TargetId = other.Id, Routing = EdgeRouting.Manhattan, Waypoints = [new(10, 20.25), new(30, 20.25)]
+            SourceId = node.Id, TargetId = other.Id, Routing = EdgeRouting.Manhattan, Waypoints = [new(10, 20.25), new(30, 20.25)],
+            SourceAnchor = new EdgeAnchor(NodeSide.Right, -1)
         };
         var document = new DiagramDocument { Title = "Essai", Nodes = [node, other], Edges = [edge] };
 

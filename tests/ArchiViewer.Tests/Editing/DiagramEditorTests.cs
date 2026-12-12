@@ -228,6 +228,60 @@ public sealed class DiagramEditorTests
     // ----- Liens -----
 
     [Fact]
+    public void ExtremiteRattachee_AutreFormeEtPointDAttache_UneEntreeDHistorique()
+    {
+        var (a, b, c) = (_fixture.Node(100, 100), _fixture.Node(500, 100), _fixture.Node(500, 400));
+        var edge = _fixture.Edge(a, b);
+        edge.Routing = EdgeRouting.Spline;
+        edge.Waypoints = [new DiagramPoint(400, 300)];
+        _fixture.Load([a, b, c], [edge]);
+
+        Assert.True(Editor.SetEdgeEnd(edge.Id, isSource: false, c.Id, new EdgeAnchor(NodeSide.Top, 9)));
+        Assert.Equal(c.Id, edge.TargetId);
+        // Rang ramené sur le côté (180 px de large : 2 rangs), points de passage effacés.
+        Assert.Equal(new EdgeAnchor(NodeSide.Top, 2), edge.TargetAnchor);
+        Assert.Empty(edge.Waypoints);
+        Assert.Contains(edge, Editor.Index.GetAdjacentEdges(c.Id));
+
+        Assert.True(Editor.Undo());
+        var restored = Editor.Document.Edges[0];
+        Assert.Equal((b.Id, (EdgeAnchor?)null, 1), (restored.TargetId, restored.TargetAnchor, restored.Waypoints.Count));
+    }
+
+    [Fact]
+    public void ExtremiteRattachee_SurLaFormeDeLAutreBout_Refusee()
+    {
+        var (a, b) = (_fixture.Node(100, 100), _fixture.Node(500, 100));
+        var edge = _fixture.Edge(a, b);
+        _fixture.Load([a, b], [edge]);
+        Assert.False(Editor.SetEdgeEnd(edge.Id, isSource: true, b.Id, null));
+        Assert.Equal(a.Id, edge.SourceId);
+    }
+
+    [Fact]
+    public void PointsDAttache_EffacesParReinitialiserEtParLaMiseEnPage_GardesAilleurs()
+    {
+        var (a, b, c) = (_fixture.Node(100, 100), _fixture.Node(500, 100), _fixture.Node(500, 400));
+        var edge = _fixture.Edge(a, b);
+        edge.SourceAnchor = new EdgeAnchor(NodeSide.Right, 0);
+        edge.TargetAnchor = new EdgeAnchor(NodeSide.Left, 1);
+        _fixture.Load([a, b, c], [edge]);
+
+        // Changer la cible n’efface que le point d’attache de la cible.
+        Assert.True(Editor.SetEdgeEndpoints(edge.Id, a.Id, c.Id));
+        Assert.Equal((new EdgeAnchor(NodeSide.Right, 0), (EdgeAnchor?)null), (edge.SourceAnchor, edge.TargetAnchor));
+
+        Editor.ResetEdgeRoute(edge.Id);
+        Assert.False(edge.HasAnchors);
+        Editor.Undo();
+        Assert.True(Editor.Document.Edges[0].HasAnchors);
+
+        Editor.ApplyLayout(new Dictionary<Guid, Point2D> { [a.Id] = new(0, 0) }, null);
+        Assert.False(Editor.Document.Edges[0].HasAnchors);
+    }
+
+
+    [Fact]
     public void AddEdge_RefuseUneFormeVersElleMeme()
     {
         var (a, b) = (_fixture.Node(), _fixture.Node());

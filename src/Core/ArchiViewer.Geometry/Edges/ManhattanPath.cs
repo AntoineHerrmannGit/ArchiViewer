@@ -1,3 +1,5 @@
+using ArchiViewer.Domain.Diagrams;
+
 namespace ArchiViewer.Geometry.Edges;
 
 /// <summary>

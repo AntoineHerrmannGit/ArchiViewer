@@ -42,12 +42,13 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
 
     private static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
     {
-        // Un tracé Manhattan part à angle droit vers ses coins ; les autres visent le centre des formes.
+        // Un tracé Manhattan part à angle droit vers ses coins ; les autres visent le centre des formes, ou partent
+        // exactement de leur point d’attache fixé (déjà sur le contour : la découpe ne le touche pas).
         if (edge.Routing == EdgeRouting.Manhattan)
             return ManhattanEdgeRouter.CreateRoute(edge, source, target, offsets);
 
         return new(edge, source, target,
-            NodeGeometry.GetCenter(source) + offsets.Source,
-            NodeGeometry.GetCenter(target) + offsets.Target);
+            edge.SourceAnchor is { } sourceAnchor ? EdgeAnchorGeometry.Point(source, sourceAnchor) : NodeGeometry.GetCenter(source) + offsets.Source,
+            edge.TargetAnchor is { } targetAnchor ? EdgeAnchorGeometry.Point(target, targetAnchor) : NodeGeometry.GetCenter(target) + offsets.Target);
     }
 }

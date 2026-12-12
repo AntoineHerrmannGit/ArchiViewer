@@ -5,7 +5,7 @@ namespace ArchiViewer.Persistence.Interchange;
 
 /// <summary>
 /// Valeurs des propriétés en texte, sans perte : nombres en culture invariante (aller-retour exact), énumérations par
-/// leur nom, images en base64, points de passage « x,y x,y ». Une valeur nulle s’écrit comme un texte vide.
+/// leur nom, images en base64, points de passage « x,y x,y », points d’attache « côté:rang ». Une valeur nulle s’écrit comme un texte vide.
 /// </summary>
 public static class InterchangeText
 {
@@ -19,6 +19,7 @@ public static class InterchangeText
         Guid id => id.ToString(),
         Enum named => named.ToString(),
         byte[] data => Convert.ToBase64String(data),
+        EdgeAnchor anchor => $"{anchor.Side}:{Format(anchor.Slot)}",
         IEnumerable<DiagramPoint> points => string.Join(' ', points.Select(point =>
             $"{Format(point.X)},{Format(point.Y)}")),
         _ => throw new NotSupportedException($"Type non échangé : {value.GetType().Name}.")
@@ -53,6 +54,13 @@ public static class InterchangeText
                 char.IsAsciiDigit(text[0]) || text[0] == '-')
                 throw new FormatException($"« {text} » n’est pas une valeur de {target.Name}");
             return value;
+        }
+        if (target == typeof(EdgeAnchor))
+        {
+            var parts = text.Split(':');
+            if (parts.Length != 2)
+                throw new FormatException($"point d’attache « {text} » invalide");
+            return new EdgeAnchor((NodeSide)Parse(parts[0], typeof(NodeSide))!, (int)Parse(parts[1], typeof(int))!);
         }
         if (target == typeof(byte[]))
             return Convert.FromBase64String(text);

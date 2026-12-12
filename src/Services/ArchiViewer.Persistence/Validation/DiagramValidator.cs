@@ -79,7 +79,13 @@ public sealed class DiagramValidator : IDiagramValidator
         Math.Abs(edge.LabelOffsetAlong) <= DiagramEdge.MaximumLabelAlongOffset &&
         double.IsFinite(edge.LabelOffsetPerpendicular) &&
         Math.Abs(edge.LabelOffsetPerpendicular) <= DiagramEdge.MaximumLabelPerpendicularOffset &&
-        IsValidWaypoints(edge);
+        IsValidWaypoints(edge) &&
+        IsValidAnchor(edge.SourceAnchor) && IsValidAnchor(edge.TargetAnchor);
+
+    /// <summary>Point d’attache absent, ou côté défini et rang raisonnable.</summary>
+    private static bool IsValidAnchor(EdgeAnchor? anchor) =>
+        anchor is not { } fixedPoint ||
+        Enum.IsDefined(fixedPoint.Side) && Math.Abs(fixedPoint.Slot) <= EdgeAnchor.MaximumSlot;
 
     /// <summary>
     /// Au plus quatre points, finis et positifs ; aucun pour un lien droit ; en Manhattan, deux points voisins sont

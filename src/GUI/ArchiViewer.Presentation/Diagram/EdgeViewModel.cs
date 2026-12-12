@@ -30,6 +30,12 @@ public sealed class EdgeViewModel(DiagramEdge edge) : CanvasItemViewModel
             ? shape.EditHandles
             : [];
 
+    /// <summary>Poignées des deux extrémités du lien sélectionné, quel que soit son tracé.</summary>
+    public IReadOnlyList<EdgeEndHandle> EndHandles =>
+        IsSelected && Shape is { } shape
+            ? [new EdgeEndHandle(true, shape.Figure.Start), new EdgeEndHandle(false, shape.Figure.Segments is [.., var last] ? last.End : shape.Figure.Start)]
+            : [];
+
     public void Update(EdgeShape? shape)
     {
         Shape = shape;
@@ -42,5 +48,6 @@ public sealed class EdgeViewModel(DiagramEdge edge) : CanvasItemViewModel
     {
         OnPropertyChanged(nameof(StrokeThickness));
         OnPropertyChanged(nameof(EditHandles));
+        OnPropertyChanged(nameof(EndHandles));
     }
 }
