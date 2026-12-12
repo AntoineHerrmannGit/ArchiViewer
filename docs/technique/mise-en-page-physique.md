@@ -35,8 +35,9 @@ Le résultat garde la « forme » du diagramme d’origine.
 ```
 Compute(document)
  ├─ LayoutModel.Build            corps, satellites (textes collés), groupes, familles (matrice d’adjacence)
- ├─ note de départ (LayoutEvaluator, tracé dessiné)
- ├─ Parallel.For sur 7 « départs », tracé de recherche ── pour chacun, GlobalStarts.Apply puis Search() :
+ ├─ LayoutBaseline.Measure       note, liens trop près, croisements visibles de départ (tracé dessiné)
+ ├─ SearchStarts : Parallel.For sur 7 « départs », tracé de recherche ── pour chacun, GlobalStarts.Apply puis
+ │     StartSearch.Run :
  │     répéter au plus Rounds fois :
  │        1. ForceSimulation.Run       relaxation, température décroissante
  │        2. OverlapRemover.Apply      supprime les chevauchements restants
@@ -47,10 +48,12 @@ Compute(document)
  │        garder le meilleur état ; arrêter si un tour n’apporte rien
  │     AnnealingSearch.Run             recuit depuis le meilleur état, puis étapes 3 à 6 s’il trouve mieux
  ├─ choisir le meilleur départ (à égalité : le premier → déterministe)
- ├─ affinage : Parallel.For sur 4 départs locaux repris depuis lui, tracé dessiné ── Search()
+ ├─ Refine : Parallel.For sur 4 départs locaux repris depuis lui, tracé dessiné ── StartSearch.Run
  ├─ garder le meilleur parmi la disposition trouvée et les 4 affinages, notés avec le tracé dessiné
- ├─ IsWorthApplying ?  sinon : résultat vide, IsImproved = false
- └─ ToPositions        coins supérieurs gauches, décalage d’ensemble si coordonnée < 0
+ ├─ AnchorPruning      points d’attache fixés gardés s’ils ne nuisent pas
+ ├─ IsWorthApplying ?  sinon : dégagement seul de la disposition de départ (résultat vide s’il n’apporte rien)
+ └─ Clear              ClearanceSearch, puis LayoutModel.ToPositions (décalage d’ensemble si coordonnée < 0)
+                       et bilan
 ```
 
 ## Le modèle (`Model/LayoutModel.cs`)

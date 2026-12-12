@@ -10,6 +10,7 @@ Cette documentation s’adresse à trois lecteurs. Chacun peut lire sa partie sa
 |---|---|---|
 | **Utilisateur** | [Guide d’utilisation](utilisateur/guide.md) | Ce que fait l’application, comment s’en servir, raccourcis, optimisation |
 | **Développeur** | [Architecture technique](technique/architecture.md) | Projets, dépendances, injection, MVVM, conventions |
+| | [Flux principaux](technique/flux.md) | Modifier, optimiser, ouvrir et enregistrer, analyser : le parcours de bout en bout |
 | | [Édition et historique](technique/edition-historique.md) | `DiagramEditor`, annuler/rétablir, sélection, onglets |
 | | [Géométrie et rendu](technique/geometrie-rendu.md) | Tracés des liens, formes, rendu WPF, export PNG |
 | | [Fichiers et paramètres](technique/fichiers-parametres.md) | Format JSON, validation, exports, paramètres utilisateur |

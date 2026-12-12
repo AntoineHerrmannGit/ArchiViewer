@@ -294,4 +294,25 @@ internal sealed class LayoutModel
         }
         return (owner, offsetX, offsetY);
     }
+
+    /// <summary>
+    /// Coins supérieurs gauches des formes. L’éditeur garde des coordonnées positives : si une forme est passée
+    /// en négatif, tout le diagramme est décalé du même vecteur, ce qui ne change pas la disposition.
+    /// </summary>
+    public Dictionary<Guid, Point2D> ToPositions()
+    {
+        var left = Enumerable.Range(0, Count).Min(index => CenterX[index] - Width[index] / 2);
+        var top = Enumerable.Range(0, Count).Min(index => CenterY[index] - Height[index] / 2);
+        var shiftX = Math.Max(0, -left);
+        var shiftY = Math.Max(0, -top);
+
+        var positions = new Dictionary<Guid, Point2D>(Count);
+        for (var index = 0; index < Count; index++)
+        {
+            positions[Nodes[index].Id] = new Point2D(
+                CenterX[index] - Width[index] / 2 + shiftX,
+                CenterY[index] - Height[index] / 2 + shiftY);
+        }
+        return positions;
+    }
 }
