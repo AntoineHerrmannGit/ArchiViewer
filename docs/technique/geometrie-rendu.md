@@ -40,7 +40,7 @@ le catalogue `IEdgeRouterCatalog` :
 | Routeur | Tracé automatique | Poignées |
 |---|---|---|
 | `StraightEdgeRouter` | segment droit entre les deux centres | — |
-| `ManhattanEdgeRouter` | formes l’une au-dessus de l’autre (ou côte à côte) : deux coins, segment du milieu au milieu de l’espace qui les sépare ; en biais : un coin, dans la direction dominante | une par segment visible ; elle le déplace perpendiculairement ; un segment relié à une forme reste en face d’elle, à 8 px de ses coins |
+| `ManhattanEdgeRouter` | relie les centres des deux formes et varie continûment avec leur position : s’il y a au moins 24 px d’espace en hauteur, départ vertical à l’aplomb du centre de la source, piste horizontale au milieu de l’espace, arrivée verticale à l’aplomb du centre de la cible ; sinon de même à l’horizontale ; un coin si les formes se chevauchent. Une piste de moins de 12 px rend le lien droit, à mi-chemin des deux centres (`ManhattanEdgeRouter.Legs`) | une par segment visible ; elle le déplace perpendiculairement ; un segment relié à une forme reste en face d’elle, à 8 px de ses coins, attiré par le milieu de son côté (sur lui, ou à 32 px au moins) |
 | `SplineEdgeRouter` | un point, au milieu des extrémités (courbe droite) ; la courbe passe par ses points (une Bézier pour un point, Catmull-Rom au-delà) | une par point |
 
 **Points de passage** (`DiagramEdge.Waypoints`, 0 à 3). Vide : le tracé est automatique (`IEdgeRouter.GetWaypoints`
@@ -48,6 +48,29 @@ le calcule). Sinon le routeur suit les points du lien : coins d’un tracé Manh
 poignée (`IEdgeRouter.DragEditHandle`) renvoie les points du tracé, en même nombre : l’utilisateur ne peut ni en
 ajouter ni en retirer. « Réinitialiser » les efface. Les poignées (`EdgeEditHandle` : indice et position) sont
 dans `EdgeShape.EditHandles`.
+
+**Manhattan toujours orthogonal** (`ManhattanEdgeRouter.CreateRoute`). Le départ et l’arrivée rejoignent à angle
+droit le premier et le dernier coin : à leur verticale si le coin est au-dessus ou en dessous de la forme, à leur
+horizontale s’il est à côté. Des coins réglés qu’on ne peut plus rejoindre ainsi cèdent la place au tracé
+automatique ; en dernier recours, un seul coin relie les centres. Une poignée ne déplace un segment que tant que les
+coins restent hors des formes et que les segments reliés aux formes gardent 12 px au moins ; au-delà, le segment
+s’arrête à cette limite. `ManhattanOrthogonalityTests` le vérifie sur plus d’un millier de positions.
+
+**Déplacement des formes** (`Editing/Routes/WaypointMove`). Au début du geste, les coins d’un lien Manhattan
+automatique sont figés (`WaypointMove.Automatic`, identiques au tracé affiché : rien ne saute au premier mouvement).
+Quand une seule extrémité bouge :
+
+- la piste (segment du milieu) reste en place ; elle n’est repoussée que si la forme vient à moins de 12 px d’elle,
+  sans jamais traverser l’autre forme ;
+- le coin voisin de la forme déplacée la suit le long de la piste : le lien vise toujours le même point d’elle ;
+- un segment droit ou un Z (`MoveLegs`) : chaque jambe suit sa forme (celles d’un segment droit partent de lui,
+  pour garder l’écart avec les autres liens) ; dès que la piste ferait moins de 12 px, le lien devient droit, à mi-chemin des deux jambes, puis
+  redevient un Z quand elles s’écartent (les jambes se recalent alors de 6 px au plus) ;
+- si le tracé n’est plus possible, le lien revient au tracé automatique (un changement de sens, quand les formes
+  passent côte à côte, est le seul saut).
+
+Quand les deux extrémités bougent, tout le tracé suit. En spline, un point suit en proportion de sa place le long du
+lien. `ManhattanContinuityTests` fait glisser une forme par pas de 2 px et vérifie qu’aucune image ne saute.
 
 **Extrémités sur le contour réel.** Le routeur trace le lien d’un centre à l’autre. Avec des points de passage, le
 départ et l’arrivée sont, à l’intérieur de la forme, à l’aplomb du premier et du dernier point (`NodeGeometry
@@ -57,10 +80,29 @@ Casteljau pour garder des segments de Bézier). Si les deux formes se chevauchen
 s’inversent, le tracé reste entier. Les flèches et le libellé se calculent sur le tracé coupé ; la poignée
 d’ajustement reste sur le tracé complet.
 
-**Liens écartés** (`EdgeEndSpreading`). Comme un dessinateur, chaque lien vise le centre autant que possible, mais
-deux extrémités à moins de 16 px l’une de l’autre sur une même forme (liens parallèles, liens Manhattan qui arrivent
-au milieu du même côté) sont réparties de part et d’autre, perpendiculairement à leur direction d’arrivée. Le point
-visé est décalé (`EdgeEndOffsets`), puis le tracé recalculé : un lien Manhattan arrive toujours à angle droit.
+**Liens écartés, point attracteur** (`EdgeEndSpreading`). Le centre visé (pour un lien Manhattan, le milieu du côté)
+attire les extrémités : une extrémité est exactement sur lui, ou à 32 px au moins de lui et des autres
+(`EdgeEndSpreading.Attraction`). Deux extrémités à moins de 32 px l’une de l’autre sur une même forme sont
+réparties, perpendiculairement à leur direction d’arrivée, sur les places prises dans l’ordre 0, +32, −32, +64, −64…,
+tant qu’elles restent sur la forme (à 16 px de ses coins) ; elles y sont rangées dans l’ordre de leur autre forme,
+pour ne pas se croiser. S’il n’y a pas assez de places (côté court), les dernières se confondent exactement sur la
+place la plus proche du point attracteur, plutôt que d’arriver presque au même endroit. Le point visé est décalé
+(`EdgeEndOffsets`), puis le tracé recalculé. Un lien Manhattan automatique est écarté comme les autres ; au début d’un déplacement, ses coins sont
+figés tels qu’ils sont dessinés, écart compris (`WaypointMove.Automatic` avec les décalages de `GetEdgeShape`). Un lien
+Manhattan aux coins réglés ne bouge pas : ses extrémités sont fixes, et les autres liens du groupe prennent, dans le
+même ordre, les places à 32 px au moins d’elles. Comme la règle est la même avec ou sans extrémité fixe, quand on
+déplace une forme, les autres liens restent où ils étaient. Une jambe déplacée par sa poignée est attirée de même :
+le milieu du côté à moins de 16 px de lui, 32 px entre 16 et 32.
+
+**Pistes séparées** (`ManhattanTrackSpreading`, après l’écartement des extrémités). Des liens Manhattan en Z qui
+partagent une forme, dont les pistes sont dans le même sens, à moins de 28 px l’une de l’autre et sur une partie
+commune, se superposeraient. Comme dans l’arbre de dépendances, chacun reçoit sa propre piste, à 28 px de ses
+voisines (moins si l’espace entre les formes est court, la piste restant à 12 px des formes). L’ordre est celui qui
+donne le moins de croisements dans le groupe (toutes les permutations jusqu’à 5 liens), puis le plus près du milieu.
+Une piste réglée est fixe : les autres prennent des places libres, deux de plus que nécessaire étant proposées pour
+qu’elles puissent la contourner plutôt que la croiser. Le décalage est `EdgeEndOffsets.Track` ; `GetEdgeShape`
+calcule tous les liens du document, pour que les coins gelés au début d’un déplacement soient ceux du dessin. Un lien
+qui commence ou cesse de partager une piste fait se décaler ses voisines d’un demi-écart.
 L’ordre suit la position de l’autre forme, pour ne pas croiser les liens près de la forme, et le même sens est pris
 aux deux bouts : deux liens entre les mêmes formes restent parallèles. L’écart se resserre si le côté est court, sans
 approcher le coin arrondi à moins de 16 px. Les extrémités raccordées à un point de passage ne bougent pas.

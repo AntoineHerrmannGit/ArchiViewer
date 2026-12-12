@@ -19,7 +19,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 550 tests, ~18 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 570 tests, ~18 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -50,7 +50,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
 | `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (décalages de tracé nullables, `Waypoints`, `ClearRouteOffsets`), `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
@@ -126,11 +126,13 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 - **Diagrammes de dépendances** : aucun cycle (validateur, éditeur, analyse, moteur « arbre »). Un lien fléché ou
   sans flèche : la source dépend de la cible ; double flèche = cycle. Seul l’arbre refuse un dessin avec cycle.
-- **Points de passage** (`DiagramEdge.Waypoints`, **0 à 3**, absolus) : vide = tracé automatique (Manhattan : 1 ou
-  2 coins ; spline : 1 point). Créés par une poignée déplacée (même nombre que le tracé automatique) ou par une mise
-  en page ; l’utilisateur ne peut ni en ajouter ni en retirer. Au déplacement des formes (`WaypointMove`, depuis le
-  début du geste) : intacts sans décalage, suivis si les deux extrémités bougent, ajustés sans ajout si une seule
-  bouge, effacés si le tracé devient impossible. Changer de tracé, d’extrémités, « Réinitialiser » ou l’optimiseur
+- **Points de passage** (`DiagramEdge.Waypoints`, **0 à 3**, absolus) : vide = tracé automatique (Manhattan : d’un
+  centre à l’autre, Z, ou segment droit si la piste ferait moins de 12 px, 1 ou 2 coins ; spline : 1 point). Créés par une
+  poignée déplacée (même nombre que le tracé automatique) ou par une mise en page ; l’utilisateur ne peut ni en
+  ajouter ni en retirer. Au déplacement des formes (`WaypointMove`, depuis le début du geste ; Manhattan automatique
+  figé au début du geste) : intacts sans décalage, suivis si les deux extrémités bougent ; si une seule bouge, piste
+  Manhattan en place (repoussée à 12 px), coin voisin qui suit la forme, droit si la piste fait moins de 12 px
+  (`MoveLegs`, `ManhattanEdgeRouter.Legs`), spline en proportion ; effacés si le tracé devient impossible. Aucun saut : `ManhattanContinuityTests`. Changer de tracé, d’extrémités, « Réinitialiser » ou l’optimiseur
   physique les efface. L’arbre n’en pose que 2 au plus (`ColumnPlacement`).
 
 - **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur. Ne pas
@@ -160,7 +162,14 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 - **Points des liens uniformes (2026-12-11)** : `DiagramEdge` n’a plus que `Waypoints` (0 à 3) ; décalages de
   spline, `ManhattanBendCount` et point Manhattan retirés (**format modifié** : démo et analyses de l’utilisateur
-  converties). Manhattan automatique en Z entre formes face à face. Une poignée par segment Manhattan et par point de
+  converties). Manhattan automatique vers le centre de la cible, continu (départ vertical s’il y a 24 px
+  d’espace en hauteur, d’un centre à l’autre ; droit si la piste ferait moins de 12 px ; plus de L en biais) ;
+  ses pistes restent en place quand une seule forme bouge (figées au début du geste), sans saut ; liens Manhattan
+  écartés (coins gelés écart compris ; ceux aux coins réglés sont fixes, les autres s’en écartent), pistes séparées
+  sans croisement (`ManhattanTrackSpreading`, `EdgeEndOffsets.Track`) ; pistes écartées de 28 px ; point attracteur
+  au milieu des côtés : une extrémité y est exactement, ou à 32 px au moins (`EdgeEndSpreading.Attraction`, places 0,
+  +32, −32… ; fusion exacte si le côté est court ; poignée d’une jambe attirée de même). Segments toujours horizontaux ou verticaux
+  (`ManhattanEdgeRouter.CreateRoute`, `ManhattanOrthogonalityTests`) ; une poignée s’arrête à 12 px d’une forme. Une poignée par segment Manhattan et par point de
   spline (`EdgeEditHandle`, `IEdgeRouter.GetEditHandles` / `DragEditHandle`), « Réinitialiser le tracé » unique ;
   « Nombre d’angles » retiré. Arbre : `ColumnPlacement`, un seul décalage par lien (solution ArchiViewer : 29 → 36
   croisements, plus large, moins haut). Démo physique : 5 croisements sur 24 variantes (6 avant).

@@ -102,8 +102,9 @@ avant) ; 25 à 40 % de croisements en plus ; diagramme plus large (+ 30 % à + 1
   nombre :
   - un clic sans déplacement (sélection) les laisse intacts ;
   - déplacer **les deux** extrémités d’un lien déplace tous ses points ;
-  - n’en déplacer qu’**une** fait suivre l’angle voisin le long de son segment ; si le tracé devient impossible
-    (angle sous la forme), le lien revient au tracé automatique.
+  - n’en déplacer qu’**une** laisse la piste (segment du milieu) en place, repoussée seulement à 12 px de la forme ;
+    l’angle voisin suit la forme le long de la piste. Si le tracé devient impossible (angle sous la forme), le lien
+    revient au tracé automatique.
 - Changer le tracé, les extrémités du lien, ou « Réinitialiser le tracé » efface les points.
 - Une optimisation par le moteur physique les efface aussi.
 

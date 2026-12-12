@@ -127,16 +127,22 @@ Ajustements possibles :
 - **Libellé** : faites-le glisser pour le déplacer autour du lien.
 - **Spline** : déplacez le point du lien sélectionné ; la courbe passe toujours par lui.
 - **Manhattan** : chaque segment du lien sélectionné a une poignée qui le déplace. Un segment relié à une forme
-  reste en face d’elle. Entre deux formes l’une au-dessus de l’autre (ou côte à côte), le lien a deux angles ; en
-  biais, un seul.
+  reste en face d’elle. Un lien part du centre de la source et arrive au centre de la cible (écarté s’il partage ce point avec d’autres
+  liens), avec deux angles ; si
+  le segment du milieu ferait moins de 12 px, le lien devient droit.
 - **Points d’un lien** : un lien a au plus trois points (angles ou points de courbe), créés automatiquement quand il
-  relie deux formes. On peut les déplacer, mais pas en ajouter ni en retirer. Quand une forme bouge, les points
-  réglés suivent ; si le tracé n’est plus possible, le lien revient à son tracé automatique. Le bouton
-  **Réinitialiser le tracé** y revient aussi.
+  relie deux formes. On peut les déplacer, mais pas en ajouter ni en retirer. Quand on déplace la source ou la
+  cible d’un lien Manhattan, son segment du milieu reste en place et l’angle voisin suit la forme : le lien vise
+  toujours le même point d’elle. Quand le segment du milieu devient trop court (moins de 12 px), le lien devient droit. Il ne change
+  de sens (départ par le bas ou par le côté) que lorsque les formes passent côte à côte. Déplacer les deux formes
+  ensemble déplace tout le lien. Le bouton **Réinitialiser le tracé** reprend le tracé automatique.
 - **Extrémités** : un lien vise le centre de ses formes et s’arrête sur leur contour réel (bord de l’ellipse, du
   losange, coin arrondi…), à 3 px du trait. Il s’arrête un peu avant un texte, et sous une icône, au cadre du logo
-  et de son titre. Plusieurs liens qui arriveraient au même endroit d’une forme sont écartés de part et d’autre du
-  centre, pour rester distincts.
+  et de son titre. Le milieu de chaque côté attire les liens : un lien y arrive exactement, ou à 32 px au moins.
+  Plusieurs liens qui arriveraient au même endroit sont donc soit nettement séparés, soit exactement confondus (si
+  le côté est trop court) ; un lien Manhattan dont on a réglé les angles garde sa place, et les autres s’en
+  écartent. Une poignée qui déplace le segment relié à une forme est attirée de même par le milieu du côté. Les segments du milieu de liens Manhattan qui partagent une forme sont eux aussi séparés, dans l’ordre
+  qui évite de les croiser.
 - **Une cible par lien** : un lien relie toujours une source à une seule cible.
   - Les liens multi-cibles (un tronc qui se divise en branches) ont été retirés.
   - Un ancien fichier qui en contient est converti à l’ouverture : chaque ancien lien multi-cibles devient un lien
@@ -250,7 +256,7 @@ projet, change de colonne entre deux étages, puis descend tout droit jusqu’à
 Ces angles sont des points du lien, comme ailleurs :
 
 - déplacer les deux formes d’un lien les déplace ;
-- déplacer une seule des deux garde le tracé : l’angle voisin suit la forme déplacée ;
+- déplacer une seule des deux laisse les angles en place ; l’angle voisin ne glisse que pour rester en face d’elle ;
 - changer le tracé du lien les efface aussi.
 
 Un diagramme qui contient une dépendance circulaire est refusé par ce moteur, avec la boucle citée.
