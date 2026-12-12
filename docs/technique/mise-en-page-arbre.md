@@ -32,7 +32,8 @@ cible. Un lien à double flèche est une dépendance mutuelle, donc un cycle.
    - **échanges** de voisins tant qu’ils retirent des croisements ;
    - **tamisage** : chaque sommet essaie toutes les places de son étage.
 4. **Choix sur le tracé final** : chaque ordre candidat est placé, tracé, puis mesuré exactement
-   (`Evaluation/LayoutQuality`) ; le moins croisé l’emporte, le premier à égalité.
+   (`Evaluation/LayoutQuality`, avec les règles communes `LinkFaults` : les mêmes croisements que le dessin et le
+   moteur physique) ; le moins croisé l’emporte, le premier à égalité.
    - **Avancement** (`IProgress<LayoutProgress>`) : la recherche des ordres (étape 3) compte pour la première
      moitié, départ par départ ; le tracé des candidats pour la seconde, avec les défauts du meilleur tracé.
 5. **Placement horizontal** (`Placement/HorizontalPlacement`, puis `Placement/ColumnPlacement`, voir plus bas) : l’ordre et les écarts (`NodeSpacing` entre formes,

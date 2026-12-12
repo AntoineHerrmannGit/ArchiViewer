@@ -61,12 +61,19 @@ une forme : rien de cela n’est écrit dans le JSON. D’où le principe 4.
 | Traitements longs **en arrière-plan**, diagramme verrouillé, application libre | interface bloquée ; ou diagramme modifiable pendant le calcul | l’utilisateur garde toujours la main ; verrouiller seulement le diagramme concerné évite toute fusion entre le résultat et des modifications concurrentes |
 | Évaluation avec le **vrai** tracé des liens | segments de centre à centre | un lien courbe ou Manhattan peut passer sous une forme qu’une droite éviterait |
 | Plusieurs départs déterministes en parallèle | un seul départ, ou départs aléatoires | le système est chaotique ; plusieurs départs rendent le résultat robuste, sans perdre la reproductibilité |
+| Essais évalués en parallèle, relus dans l’ordre (`TrialWorkers`) | essais l’un après l’autre ; ou parallélisme « au premier qui finit » | 2 à 4 fois plus rapide sur plusieurs cœurs, avec un résultat identique quel que soit le nombre de cœurs |
+| Ramasse-miettes serveur dans l’application | ramasse-miettes « poste de travail » (défaut) | les fils de calcul allouent beaucoup ; le défaut les arrêtait tous à chaque collecte (deux fois plus lent) ; coût : ≈ 20 Mo |
+| Une seule mesure des défauts des liens (`LinkFaults`) | une mesure par composant | le dessin, l’arbre et le physique comptent les mêmes croisements : ce que l’optimiseur corrige est ce que l’utilisateur voit |
+| Tracé des liens calculé ensemble (arrangement), avec un cache par arrangement | chaque lien tracé seul | écarter, dénouer et choisir un chemin demandent de voir tous les liens ; le cache rend ces essais abordables sans état durable à invalider |
+| Format unique, sans version ni migration (2026-12-09) | numéro de version et conversions | une seule chose à valider ; les fichiers de l’utilisateur sont convertis une fois lors d’un changement de format |
+| Grands types en classes partielles par thème | grandes classes d’un seul tenant ; ou découpage en nombreuses petites classes | un fichier par thème se lit d’un bloc, sans multiplier les dépendances entre objets |
 
 ## Dette et risques connus
 
 | Sujet | État | Piste |
 |---|---|---|
 | Complexité de la mise en page | O(n²) par itération | grille spatiale ou Barnes-Hut au-delà de ~300 formes |
+| Graphes denses au départ désordonné | ≈ 70 s pour 30 formes très reliées (24 cœurs) : presque tous les liens sont en faute et chaque arrangement essaie beaucoup de chemins | réduire le nombre d’arrangements dessinés pendant l’affinage, ou les chemins essayés par lien ; ces pistes changent les résultats et demandent une mesure de qualité |
 | Ajustements manuels des liens | effacés par l’optimisation | les conserver quand les extrémités bougent peu, ou les recalculer relativement |
 | Interface non testée automatiquement | vérification manuelle | tests d’interface (FlaUI) sur quelques parcours critiques |
 | Groupes dans l’arbre de dépendances | ignorés : les membres d’un groupe peuvent être à des étages différents | rapprocher les membres d’un groupe dans chaque étage |
@@ -79,10 +86,11 @@ Elles sont classées par rapport effort/valeur estimé.
 1. **Optimisation partielle.** Le calcul se fait déjà en tâche de fond ; il reste à optimiser la **sélection
    seulement**, les autres formes restant fixes. C’est simple dans le modèle actuel : il suffit de marquer des
    corps comme immobiles.
-2. **Liens ancrés.** Points de connexion choisis par l’utilisateur (côtés, ports), utiles aux diagrammes
-   techniques. Cela demande une extension du format et des routeurs.
-3. **Routage évitant les obstacles.** Aujourd’hui, l’optimiseur déplace les formes pour dégager les liens. Un
-   routeur Manhattan capable de contourner les formes complèterait l’approche.
+2. **Liens ancrés.** Fait (2026-12-12) : points d’attache choisis par l’utilisateur (côté et rang), enregistrés dans
+   le format ; le moteur physique les garde s’ils ne nuisent pas.
+3. **Routage évitant les obstacles.** En partie fait : un lien Manhattan qui passe sous une forme ou croise d’autres
+   liens choisit un autre chemin parmi 16 (L, U, détours). Un vrai routeur de contournement (chemin le plus court
+   dans une grille d’obstacles) reste possible.
 4. **Bibliothèques de formes.** Fait : trois bibliothèques fournies (`ArchiViewer.ShapeLibrary`), qui créent des
    formes « Icône » (logo vectoriel sans cadre, titre dessous). Suite possible : bibliothèques personnelles
    (« Enregistrer comme modèle », fichiers dans `%AppData%`) ; le contrat `IShapeLibrary` le permet sans reprise.
@@ -96,12 +104,5 @@ Elles sont classées par rapport effort/valeur estimé.
 
 ## Glossaire
 
-| Terme | Sens |
-|---|---|
-| Forme (node) | Rectangle, ellipse, losange, texte ou note (titre et zone de texte) du canevas |
-| Lien (edge) | Relation dessinée entre une source et une ou plusieurs cibles |
-| Groupe | Formes partageant un `GroupId` ; déplacées et stylées ensemble |
-| Plan (layer order) | Ordre de superposition commun aux formes et aux liens |
-| Satellite / porteuse | Dans la mise en page : texte relié à une forme, qui la suit exactement |
-| Famille (bloc) | Ensemble de formes très reliées entre elles, déduit de la matrice d’adjacence |
-| Départ | Une exécution complète de la recherche avec un jeu de réglages |
+Le vocabulaire du projet (forme, lien, arrangement, départ, essai, satellite…) est défini dans le
+[glossaire](../technique/glossaire.md).

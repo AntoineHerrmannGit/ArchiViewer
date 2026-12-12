@@ -2,7 +2,8 @@
 
 Ce fichier est un résumé dense, chargé à chaque session pour éviter de relire toute la solution. Il faut **le
 tenir à jour** à chaque changement structurant. Les détails sont dans `docs/` : consulter la page utile plutôt que
-de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout).
+de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; `prise-en-main.md` et
+`glossaire.md` : pour un nouveau développeur).
 
 ## En bref
 
