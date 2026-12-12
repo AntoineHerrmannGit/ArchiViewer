@@ -45,12 +45,7 @@ internal static class ClearanceSearch
 
                     var snapshot = model.Snapshot();
                     foreach (var (body, shift) in move)
-                    {
-                        model.CenterX[body] += shift.X;
-                        model.CenterY[body] += shift.Y;
-                        model.AnchorX[body] += shift.X;
-                        model.AnchorY[body] += shift.Y;
-                    }
+                        model.MoveBody(body, shift.X, shift.Y);
                     model.SyncSatellites();
                     evaluations++;
 
@@ -117,20 +112,10 @@ internal static class ClearanceSearch
     private static Point2D? Push(LayoutModel model, PhysicsLayoutOptions options, (int Link, int Body, Point2D From, Point2D To) pair)
     {
         var (_, body, from, to) = pair;
-        var dx = to.X - from.X;
-        var dy = to.Y - from.Y;
-        var length = Math.Sqrt(dx * dx + dy * dy);
-        if (length < 1e-6)
+        if (SegmentSide.Of(model, body, from, to) is not { } position)
             return null;
-        var normalX = -dy / length;
-        var normalY = dx / length;
-        var signedDistance = (model.CenterX[body] - from.X) * normalX + (model.CenterY[body] - from.Y) * normalY;
-        var halfExtent = Math.Abs(normalX) * model.Width[body] / 2 + Math.Abs(normalY) * model.Height[body] / 2;
-        var distance = halfExtent + options.EdgeShapeClearance + Slack - Math.Abs(signedDistance);
-        if (distance <= 0)
-            return null;
-        var side = signedDistance >= 0 ? 1 : -1;
-        return new Point2D(side * normalX * distance, side * normalY * distance);
+        var distance = position.HalfExtent + options.EdgeShapeClearance + Slack - Math.Abs(position.SignedDistance);
+        return distance <= 0 ? null : position.Shift(position.Side, distance);
     }
 
     /// <summary>Même direction, allongé de <paramref name="extra"/> pixels.</summary>

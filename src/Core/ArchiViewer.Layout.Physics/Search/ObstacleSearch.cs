@@ -27,22 +27,15 @@ internal sealed class ObstacleSearch(
             foreach (var (_, body, from, to) in evaluator.FindEdgesThroughShapes())
             {
                 var owner = model.Owner[body];
-                var dx = to.X - from.X;
-                var dy = to.Y - from.Y;
-                var length = Math.Sqrt(dx * dx + dy * dy);
-                if (length < 1e-6)
+                if (SegmentSide.Of(model, body, from, to) is not { } position)
                     continue;
-                var normalX = -dy / length;
-                var normalY = dx / length;
-                var signedDistance = (model.CenterX[body] - from.X) * normalX + (model.CenterY[body] - from.Y) * normalY;
-                var halfExtent = Math.Abs(normalX) * model.Width[body] / 2 + Math.Abs(normalY) * model.Height[body] / 2;
-                var side = signedDistance >= 0 ? 1 : -1;
+                var (side, distanceToSegment) = (position.Side, Math.Abs(position.SignedDistance));
 
                 // Côté actuel : il manque (demi-épaisseur + dégagement − distance) ; autre côté : on traverse le segment.
                 foreach (var (direction, distance) in new[]
                          {
-                             (side, halfExtent + options.Margin / 2 - Math.Abs(signedDistance)),
-                             (-side, halfExtent + options.Margin / 2 + Math.Abs(signedDistance))
+                             (side, position.HalfExtent + options.Margin / 2 - distanceToSegment),
+                             (-side, position.HalfExtent + options.Margin / 2 + distanceToSegment)
                          })
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -50,10 +43,8 @@ internal sealed class ObstacleSearch(
                         return current;
 
                     var snapshot = model.Snapshot();
-                    model.CenterX[owner] += direction * normalX * distance;
-                    model.CenterY[owner] += direction * normalY * distance;
-                    model.AnchorX[owner] += direction * normalX * distance;
-                    model.AnchorY[owner] += direction * normalY * distance;
+                    var shift = position.Shift(direction, distance);
+                    model.MoveBody(owner, shift.X, shift.Y);
                     model.SyncSatellites();
                     simulation.Run(options.SwapRelaxationIterations, options.RefinementTemperature / 3, options.FinalTemperature, cancellationToken);
                     OverlapRemover.Apply(model, options, simulation.Routes);
