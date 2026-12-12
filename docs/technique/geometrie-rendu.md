@@ -60,6 +60,18 @@ s’arrête à cette limite. `ManhattanOrthogonalityTests` le vérifie sur plus 
 les poignées, les pistes écartées et les pistes repoussées pendant un glissement ; segment du milieu 12 px (en dessous,
 le lien devient droit) ; extrémité à 3 px du contour ; 32 px entre deux points d’attache d’un côté.
 
+**Points d’attache fixés** (`DiagramEdge.SourceAnchor` / `TargetAnchor`, `EdgeAnchorGeometry`, `AnchoredRoutes`).
+Un point d’attache est un côté et un rang (0 au milieu, ± 1 tous les 32 px, à 16 px au moins des coins ; rang ramené
+sur le côté si la forme rétrécit). Sa position est là où l’aplomb du rang, parti de l’intérieur, franchit le contour
+réel (écart de 3 px compris). Un lien droit ou spline part exactement de ce point (pas de découpe). Un lien Manhattan
+vise l’aplomb du rang et sort par le côté du point : sans coins réglés, son chemin est pris parmi ceux qui partent de ces
+côtés (le moins de coins, puis le plus court ; `ManhattanPathChoice` ne propose que ceux-là), et le segment relié au
+point n’a pas de poignée. Une extrémité fixée est fixe pour l’écartement : les autres s’en écartent de 32 px. À la
+souris (`DiagramViewModel.Connections`) : points proposés au survol en mode liaison, aimantés à 12 px, lien créé par
+clics ou par glissement, extrémités du lien sélectionné déplaçables (`DiagramEditor.SetEdgeEnd`, une entrée
+d’historique, cycle refusé). « Réinitialiser le tracé », changer d’extrémité et les optimiseurs (`ApplyLayout`) les
+effacent.
+
 **Chemins des liens Manhattan automatiques** (`ManhattanPaths`, `ManhattanPathChoice`), à la manière des flèches
 coudées d’Excalidraw. Un chemin est défini par son côté de départ et son côté d’arrivée (`ManhattanPath`, 16
 possibilités) ; chaque chemin sort tout droit de sa forme sur 24 px au moins (`ManhattanPaths.ExitLength`), garde ses

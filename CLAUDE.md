@@ -19,7 +19,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 589 tests, ~20 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 611 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -49,8 +49,8 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
-| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (décalages de tracé nullables, `Waypoints`, `ClearRouteOffsets`), `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/EdgeEndUntangling.cs` (dénouage), `Edges/ManhattanPaths.cs` et `ManhattanPathChoice.cs` (chemins I, Z, L, U, détours, sortie de 24 px ; choix au dessin), `Arrange` / `EdgeLayoutMemory` (ordre et chemins figés pendant un glissement), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
+| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (`Waypoints`, `SourceAnchor` / `TargetAnchor` : `EdgeAnchor` côté + rang, `ResetRoute`), `NodeSide.cs`, `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/EdgeEndUntangling.cs` (dénouage), `Edges/EdgeAnchorGeometry.cs` et `AnchoredRoutes.cs` (points d’attache fixés), `Edges/ManhattanPaths.cs` et `ManhattanPathChoice.cs` (chemins I, Z, L, U, détours, sortie de 24 px ; choix au dessin), `Arrange` / `EdgeLayoutMemory` (ordre et chemins figés pendant un glissement), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Routing/PortUntangling` (échange de points d’attache), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
@@ -159,6 +159,13 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Points d’attache à la Excalidraw (2026-12-12, étape 2/3)** : `DiagramEdge.SourceAnchor` / `TargetAnchor`
+  (`EdgeAnchor` : côté et rang, milieu puis tous les 32 px ; **format modifié** : démo et analyses de l’utilisateur
+  converties). Points proposés au survol en mode liaison, aimantés à 12 px ; lien créé par clics ou glissement ;
+  poignées carrées aux extrémités du lien sélectionné (rattachement à une autre forme, `DiagramEditor.SetEdgeEnd`).
+  Tous les tracés ; Manhattan sort par le côté fixé. Optimiseurs et « Réinitialiser » les effacent.
+  `DiagramViewModel.Connections.cs`. Étape suivante : intégration aux optimiseurs.
 
 - **Chemins Manhattan à la Excalidraw (2026-12-12, étape 1/3)** : un lien Manhattan automatique en faute (sous une
   forme, croisements) prend un autre chemin parmi 16 (côtés de départ et d’arrivée : I, Z, L, U, 3 ou 4 coins), sortie

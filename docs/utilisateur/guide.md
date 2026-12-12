@@ -119,7 +119,10 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 1. Dans la boîte à outils, choisissez :
    - le **sens** : trait, flèche ou double flèche ;
    - le **tracé** : droit, Manhattan (à angles droits) ou spline (courbe).
-2. Cliquez sur **Relier**, puis sur la forme source, puis sur la forme cible.
+2. Cliquez sur **Relier**, puis sur la forme source, puis sur la forme cible ; ou glissez de la source à la cible.
+   Au survol, les **points d’attache** de la forme apparaissent : le milieu de chaque côté, puis un point tous les
+   32 px. Près d’un point (12 px), la souris s’y aimante et l’extrémité du lien y est fixée ; ailleurs dans la
+   forme, l’extrémité reste automatique (elle vise le centre et s’écarte des autres liens).
 3. Sélectionnez le lien. Le panneau des propriétés permet alors de régler le libellé, les extrémités, la couleur et le style du trait.
 
 Ajustements possibles :
@@ -139,7 +142,13 @@ Ajustements possibles :
   cible d’un lien Manhattan, son segment du milieu reste en place et l’angle voisin suit la forme : le lien vise
   toujours le même point d’elle. Quand le segment du milieu devient trop court (moins de 12 px), le lien devient droit. Il ne change
   de sens (départ par le bas ou par le côté) que lorsque les formes passent côte à côte. Déplacer les deux formes
-  ensemble déplace tout le lien. Le bouton **Réinitialiser le tracé** reprend le tracé automatique.
+  ensemble déplace tout le lien. Le bouton **Réinitialiser le tracé** reprend le tracé automatique (points d’attache
+  compris).
+- **Extrémités du lien sélectionné** : un carré à chaque bout. Glissez-le vers un point d’attache de la même forme ou
+  d’une autre forme (le lien change alors de source ou de cible), ou au milieu d’une forme pour une extrémité
+  automatique. Relâché sur le fond, il ne change rien. Un lien fixé part et arrive exactement à ses points, quel que
+  soit son tracé ; en Manhattan, il sort par leur côté, et le segment relié à un point fixé n’a pas de poignée.
+  L’optimiseur efface les points d’attache, comme les points de passage.
 - **Extrémités** : un lien vise le centre de ses formes et s’arrête sur leur contour réel (bord de l’ellipse, du
   losange, coin arrondi…), à 3 px du trait. Il s’arrête un peu avant un texte, et sous une icône, au cadre du logo
   et de son titre. Le milieu de chaque côté attire les liens : un lien y arrive exactement, ou à 32 px au moins.
