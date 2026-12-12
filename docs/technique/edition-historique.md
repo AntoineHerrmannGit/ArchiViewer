@@ -26,7 +26,7 @@ Ce sont de simples classes mutables, clonables (`Clone()`) et sérialisées tell
 |---|---|
 | Extrémités | `SourceId`, `TargetId` (une source et une cible par lien) |
 | Apparence | `Label`, `Direction` (trait, flèche, double flèche), `Routing` (`Straight`, `Manhattan`, `Spline`), `StrokeColor`, `StrokeStyle`, `LayerOrder` |
-| Ajustements manuels du tracé | points de passage `Waypoints` (0 à 3, coordonnées absolues), et position du libellé `LabelOffsetAlong/Perpendicular` |
+| Ajustements manuels du tracé | points de passage `Waypoints` (0 à 4, coordonnées absolues), et position du libellé `LabelOffsetAlong/Perpendicular` |
 
 Sans point de passage, le tracé est **automatique** : il est recalculé à chaque déplacement des formes. Déplacer
 une poignée fixe les points du tracé (même nombre) ; `ResetRoute()` les efface et revient au tracé automatique.

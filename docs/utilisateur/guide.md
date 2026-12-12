@@ -130,7 +130,11 @@ Ajustements possibles :
   reste en face d’elle. Un lien part du centre de la source et arrive au centre de la cible (écarté s’il partage ce point avec d’autres
   liens), avec deux angles ; si
   le segment du milieu ferait moins de 12 px, le lien devient droit.
-- **Points d’un lien** : un lien a au plus trois points (angles ou points de courbe), créés automatiquement quand il
+- **Chemin d’un lien Manhattan** : un lien sort toujours tout droit de sa forme sur 24 px au moins ; une poignée
+  s’arrête à cette distance. S’il croise
+  d’autres liens ou passe sous une forme, il prend un autre chemin (en L, en U, ou par un couloir), en préférant le
+  moins d’angles ; pendant un déplacement, il garde son chemin et en change, si besoin, au relâchement.
+- **Points d’un lien** : un lien a au plus quatre points (angles ou points de courbe), créés automatiquement quand il
   relie deux formes. On peut les déplacer, mais pas en ajouter ni en retirer. Quand on déplace la source ou la
   cible d’un lien Manhattan, son segment du milieu reste en place et l’angle voisin suit la forme : le lien vise
   toujours le même point d’elle. Quand le segment du milieu devient trop court (moins de 12 px), le lien devient droit. Il ne change

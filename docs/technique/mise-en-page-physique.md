@@ -281,6 +281,16 @@ Le moteur procède donc en deux temps :
 
 Le bilan affiché et la décision d’appliquer utilisent le tracé dessiné.
 
+Le tracé dessiné comprend le **dénouage** des extrémités (`EdgeEndUntangling`, voir `geometrie-rendu.md`) : deux liens
+qui se croisent « en X » près d’une forme commune échangent leurs places sur elle. L’affinage et le bilan en profitent
+sans autre changement du moteur ; la recherche, sur le tracé de recherche, ne l’utilise pas. Mesure sur les 24
+variantes de la démo (2026-12-12) : **12 → 9** croisements en tout, pour un calcul environ 25 % plus long (253 s au
+lieu d’environ 200 s pour les 24 variantes).
+
+Le tracé dessiné comprend aussi le **choix du chemin** des liens Manhattan (`ManhattanPathChoice`) : un lien qui croise
+ou passe sous une forme prend un autre chemin (L, U, détour). Mesure sur les mêmes 24 variantes (2026-12-12) :
+**9 → 0** croisement, aucun lien sous une forme, en 189 s (les dispositions sans défaut s’atteignent plus vite).
+
 ## Appliquer ou non
 
 `IsWorthApplying` décide si le résultat vaut d’être appliqué :

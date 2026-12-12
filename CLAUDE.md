@@ -19,7 +19,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 570 tests, ~18 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 589 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -50,10 +50,10 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
 | `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (décalages de tracé nullables, `Waypoints`, `ClearRouteOffsets`), `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/EdgeEndUntangling.cs` (dénouage), `Edges/ManhattanPaths.cs` et `ManhattanPathChoice.cs` (chemins I, Z, L, U, détours, sortie de 24 px ; choix au dessin), `Arrange` / `EdgeLayoutMemory` (ordre et chemins figés pendant un glissement), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
-| `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
+| `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Routing/PortUntangling` (échange de points d’attache), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
 | `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (icône : tracé SVG 24 × 24, `CreateNode`, `Matches` sans accents), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Infrastructure, Clients, Sécurité et suivi : 21 modèles), `Icons/ShapeIcons.cs` |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
@@ -126,12 +126,12 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 - **Diagrammes de dépendances** : aucun cycle (validateur, éditeur, analyse, moteur « arbre »). Un lien fléché ou
   sans flèche : la source dépend de la cible ; double flèche = cycle. Seul l’arbre refuse un dessin avec cycle.
-- **Points de passage** (`DiagramEdge.Waypoints`, **0 à 3**, absolus) : vide = tracé automatique (Manhattan : d’un
+- **Points de passage** (`DiagramEdge.Waypoints`, **0 à 4**, absolus) : vide = tracé automatique (Manhattan : d’un
   centre à l’autre, Z, ou segment droit si la piste ferait moins de 12 px, 1 ou 2 coins ; spline : 1 point). Créés par une
   poignée déplacée (même nombre que le tracé automatique) ou par une mise en page ; l’utilisateur ne peut ni en
   ajouter ni en retirer. Au déplacement des formes (`WaypointMove`, depuis le début du geste ; Manhattan automatique
   figé au début du geste) : intacts sans décalage, suivis si les deux extrémités bougent ; si une seule bouge, piste
-  Manhattan en place (repoussée à 12 px), coin voisin qui suit la forme, droit si la piste fait moins de 12 px
+  Manhattan en place (repoussée à 24 px), coin voisin qui suit la forme, droit si la piste fait moins de 12 px
   (`MoveLegs`, `ManhattanEdgeRouter.Legs`), spline en proportion ; effacés si le tracé devient impossible. Aucun saut : `ManhattanContinuityTests`. Changer de tracé, d’extrémités, « Réinitialiser » ou l’optimiseur
   physique les efface. L’arbre n’en pose que 2 au plus (`ColumnPlacement`).
 
@@ -159,6 +159,19 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Chemins Manhattan à la Excalidraw (2026-12-12, étape 1/3)** : un lien Manhattan automatique en faute (sous une
+  forme, croisements) prend un autre chemin parmi 16 (côtés de départ et d’arrivée : I, Z, L, U, 3 ou 4 coins), sortie
+  droite de 24 px, le moins de coins à défauts égaux ; tracé par défaut inchangé sinon (seuil 24 → 48 px). Chemins
+  figés pendant un glissement (`EdgeLayoutMemory`). 4 points de passage au plus. Démo physique : 9 → 0 croisement sur
+  24 variantes (125 s). Sortie droite de 24 px partout : poignées, pistes repoussées, formes très proches (chemin
+  choisi). Étapes suivantes : points d’attache proposés et enregistrés (format), puis intégration à l’arbre.
+
+- **Dénouage des liens (2026-12-12)** : deux liens écartés sur un même côté qui se croisent échangent leurs places
+  (`EdgeEndUntangling`, au dessin : édition et optimiseur physique) ; ordre figé pendant un glissement, dénoué au
+  relâchement (`EdgeEndOrders`, `DiagramEditor` : calcul des liens gardé en cache, tous les liens signalés hors
+  glissement). Arbre : `PortUntangling` (sans gain mesuré). Démo physique : 12 → 9 croisements sur 24 variantes,
+  calcul ≈ 25 % plus long.
 
 - **Points des liens uniformes (2026-12-11)** : `DiagramEdge` n’a plus que `Waypoints` (0 à 3) ; décalages de
   spline, `ManhattanBendCount` et point Manhattan retirés (**format modifié** : démo et analyses de l’utilisateur

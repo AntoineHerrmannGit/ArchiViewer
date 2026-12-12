@@ -46,7 +46,14 @@ cible. Un lien à double flèche est une dépendance mutuelle, donc un cycle.
      sont à des hauteurs différentes. Vers la droite, le lien qui part le plus à droite passe au-dessus ; vers la
      gauche, celui qui part le plus à gauche. Leurs tronçons verticaux ne coupent ainsi pas la piste de l’autre ;
    - l’espace entre deux étages grandit avec le nombre de pistes (`TrackSpacing`, au moins `MinFloorGap`).
-7. **Résultat** : positions des formes et `LayoutResult.EdgeRoutes`, les points de passage de chaque lien
+7. **Dénouage des points d’attache** (`Routing/PortUntangling`), sur le tracé retenu : sur chaque bord, deux liens
+   échangent leurs points d’attache si le tracé exact en est meilleur (toutes les paires jusqu’à 6 liens, les voisins
+   au-delà ; trois tours au plus). Seul le morceau qui porte le décalage du lien peut changer de point d’attache :
+   une colonne à l’aplomb de sa forme garde le sien, et un lien n’a toujours qu’un décalage. Mesure (2026-12-12) :
+   aucun croisement retiré sur la solution ArchiViewer ni sur 10 graphes construits, car l’ordre des voisins évite
+   déjà ces nœuds ; les croisements restants entre liens d’une même forme sont des pistes qui coupent la colonne
+   d’un autre lien, loin de la forme. Coût : environ 0,1 s sur la solution ArchiViewer.
+8. **Résultat** : positions des formes et `LayoutResult.EdgeRoutes`, les points de passage de chaque lien
    (extrémités exclues). L’éditeur les applique en une seule entrée d’historique (`DiagramEditor.ApplyLayout`) :
    chaque lien passe en Manhattan et suit ses points (`DiagramEdge.Waypoints`).
 
@@ -78,8 +85,8 @@ sous une forme 17 → 0.
 
 ## Placement en colonnes (`Placement/ColumnPlacement`)
 
-Un lien a au plus trois points de passage (`DiagramEdge.MaximumWaypoints`) ; un lien de l’arbre, qui part du bas et
-arrive en haut, en a donc au plus deux : un seul décalage. Après le placement libre (`HorizontalPlacement`, qui
+Un lien a au plus quatre points de passage (`DiagramEdge.MaximumWaypoints`) ; un lien de l’arbre, qui part du bas et
+arrive en haut avec un seul décalage, en a au plus deux. Après le placement libre (`HorizontalPlacement`, qui
 guide les choix) :
 
 1. **Coupure** : les points de passage d’un lien long au-dessus de la coupure sont rattachés à la source, ceux du
@@ -102,7 +109,7 @@ avant) ; 25 à 40 % de croisements en plus ; diagramme plus large (+ 30 % à + 1
   nombre :
   - un clic sans déplacement (sélection) les laisse intacts ;
   - déplacer **les deux** extrémités d’un lien déplace tous ses points ;
-  - n’en déplacer qu’**une** laisse la piste (segment du milieu) en place, repoussée seulement à 12 px de la forme ;
+  - n’en déplacer qu’**une** laisse la piste (segment du milieu) en place, repoussée seulement à 24 px de la forme ;
     l’angle voisin suit la forme le long de la piste. Si le tracé devient impossible (angle sous la forme), le lien
     revient au tracé automatique.
 - Changer le tracé, les extrémités du lien, ou « Réinitialiser le tracé » efface les points.
