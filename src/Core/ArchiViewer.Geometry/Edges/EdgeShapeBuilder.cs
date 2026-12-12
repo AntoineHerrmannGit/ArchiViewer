@@ -39,15 +39,9 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
 
     private static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
     {
-        // Un tracé Manhattan réglé part à angle droit vers ses coins ; les autres visent le centre des formes.
-        if (edge.HasWaypoints && edge.Routing == EdgeRouting.Manhattan)
-        {
-            var first = edge.Waypoints[0];
-            var last = edge.Waypoints[^1];
-            return new(edge, source, target,
-                NodeGeometry.GetInnerAttachment(source, new Point2D(first.X, first.Y)) + offsets.Source,
-                NodeGeometry.GetInnerAttachment(target, new Point2D(last.X, last.Y)) + offsets.Target);
-        }
+        // Un tracé Manhattan part à angle droit vers ses coins ; les autres visent le centre des formes.
+        if (edge.Routing == EdgeRouting.Manhattan)
+            return ManhattanEdgeRouter.CreateRoute(edge, source, target, offsets);
 
         return new(edge, source, target,
             NodeGeometry.GetCenter(source) + offsets.Source,

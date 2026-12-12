@@ -125,13 +125,14 @@ public sealed class EdgeOutlineTests
     [Fact]
     public void Manhattan_DernierSegmentPerpendiculaireAuCote()
     {
-        // Cible en bas à droite : départ horizontal depuis le côté droit, arrivée verticale par le haut.
+        // Cible en bas à droite : départ vertical du milieu du bas de la source, arrivée verticale au milieu du haut
+        // de la cible.
         var (a, b) = (Node(0, 0), Node(400, 300));
         var shape = Builder.Build(new DiagramEdge { SourceId = a.Id, TargetId = b.Id, Routing = EdgeRouting.Manhattan }, a, b);
         var points = PathFlattening.Flatten(shape.Figure);
 
-        AssertNear(new Point2D(100 + Gap, 25), points[0]);
-        AssertNear(new Point2D(450, 300 - Gap), points[^1]);
+        AssertNear(new Point2D(a.Width / 2, a.Height + Gap), points[0]);
+        AssertNear(new Point2D(400 + b.Width / 2, 300 - Gap), points[^1]);
         Assert.Equal(points[^2].X, points[^1].X, 9);
     }
 

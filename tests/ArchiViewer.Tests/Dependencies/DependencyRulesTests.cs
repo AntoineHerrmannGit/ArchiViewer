@@ -188,20 +188,22 @@ public sealed class DependencyRulesTests
     }
 
     [Fact]
-    public void Deplacement_UneSeuleExtremite_TraceGardeSansAjouterDePoint()
+    public void Deplacement_UneSeuleExtremite_CoinVoisinSuitLaForme()
     {
         var (source, target, edge) = LoadRoutedLink();
         var editor = _fixture.Editor;
 
-        // La cible glisse : le dernier coin la suit le long de la piste horizontale, (450, 220) → (455, 220).
+        // La cible glisse : le dernier coin la suit le long de la piste (qui reste en y = 220), sans saut.
         var targetOnly = new Dictionary<Guid, Point2D> { [target.Id] = new(400, 300) };
         editor.PreviewMoveNodes(targetOnly, new Vector2D(5, 5));
         Assert.Equal([new DiagramPoint(150, 220), new DiagramPoint(455, 220)], edge.Waypoints);
+        editor.PreviewMoveNodes(targetOnly, new Vector2D(200, 0));
+        Assert.Equal([new DiagramPoint(150, 220), new DiagramPoint(650, 220)], edge.Waypoints);
 
         // La source glisse : le premier coin la suit, le reste du tracé est gardé.
         var sourceOnly = new Dictionary<Guid, Point2D> { [source.Id] = new(100, 100) };
         editor.PreviewMoveNodes(sourceOnly, new Vector2D(-30, 0));
-        Assert.Equal([new DiagramPoint(120, 220), new DiagramPoint(455, 220)], edge.Waypoints);
+        Assert.Equal([new DiagramPoint(120, 220), new DiagramPoint(650, 220)], edge.Waypoints);
 
         var builder = new EdgeShapeBuilder(EdgeRouterCatalog.CreateDefault());
         var start = builder.Build(edge, source, target).Figure.Start;
@@ -215,9 +217,13 @@ public sealed class DependencyRulesTests
     {
         var (_, target, edge) = LoadRoutedLink();
 
-        // La cible remonte jusqu’à couvrir la piste (y = 220) : le coin serait sous elle.
+        // La cible remonte près de la piste (y = 220) : la piste reste à 12 px au-dessus d’elle.
         var targetOnly = new Dictionary<Guid, Point2D> { [target.Id] = new(400, 300) };
         _fixture.Editor.PreviewMoveNodes(targetOnly, new Vector2D(0, -100));
+        Assert.Equal([new DiagramPoint(150, 188), new DiagramPoint(450, 188)], edge.Waypoints);
+
+        // Plus haut, la piste passerait sous la source : retour au tracé automatique.
+        _fixture.Editor.PreviewMoveNodes(targetOnly, new Vector2D(0, -150));
         Assert.Empty(edge.Waypoints);
 
         // De retour plus bas, dans le même geste, le tracé d’origine revient (calcul depuis le début du geste).

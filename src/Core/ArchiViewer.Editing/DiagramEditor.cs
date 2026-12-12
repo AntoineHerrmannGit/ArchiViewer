@@ -29,6 +29,7 @@ public sealed class DiagramEditor
     // Déplacement en cours : points de passage des liens au début du geste (voir PreviewMoveNodes).
     private IReadOnlyDictionary<Guid, Point2D>? _moveStarts;
     private Dictionary<Guid, List<DiagramPoint>> _moveWaypoints = [];
+    private HashSet<Guid> _moveAutomatic = [];
 
     public DiagramEditor(IEdgeShapeBuilder edgeShapes, INodeTextMeasurer textMeasurer)
     {
@@ -183,7 +184,8 @@ public sealed class DiagramEditor
     /// Les points de passage réglés sont recalculés depuis ceux du début du geste (<see cref="WaypointMove"/>), sans
     /// jamais en changer le nombre : intacts sans décalage (un simple clic de sélection), décalés si les deux
     /// extrémités bougent, ajustés si une seule bouge ; le lien revient au tracé automatique si le sien n’est plus
-    /// possible.
+    /// possible. Un lien Manhattan au tracé automatique voit ses coins figés au début du geste : ils restent ensuite
+    /// en place comme des points réglés.
     /// </para>
     public void PreviewMoveNodes(IReadOnlyDictionary<Guid, Point2D> startPositions, Vector2D delta)
     {
@@ -193,6 +195,16 @@ public sealed class DiagramEditor
             _moveWaypoints = Document.Edges
                 .Where(edge => edge.Waypoints.Count > 0)
                 .ToDictionary(edge => edge.Id, edge => edge.Waypoints.ToList());
+            _moveAutomatic = [];
+            foreach (var edge in Document.Edges)
+            {
+                if (edge.Routing != EdgeRouting.Manhattan || edge.Waypoints.Count > 0
+                    || !(startPositions.ContainsKey(edge.SourceId) || startPositions.ContainsKey(edge.TargetId))
+                    || _index.GetSource(edge) is not { } source || _index.GetTarget(edge) is not { } target)
+                    continue;
+                _moveWaypoints[edge.Id] = WaypointMove.Automatic(edge, source, target, GetEdgeShape(edge.Id)?.EndOffsets ?? EdgeEndOffsets.None);
+                _moveAutomatic.Add(edge.Id);
+            }
         }
 
         foreach (var (nodeId, start) in startPositions)
@@ -215,7 +227,10 @@ public sealed class DiagramEditor
             if ((!sourceMoves && !targetMoves) || _index.GetSource(edge) is not { } source || _index.GetTarget(edge) is not { } target)
                 continue;
 
-            edge.Waypoints = WaypointMove.Apply(edge.Routing, waypoints, source, target, sourceMoves, targetMoves, delta);
+            // Sans décalage (simple clic), un tracé automatique le reste.
+            edge.Waypoints = delta.X == 0 && delta.Y == 0 && _moveAutomatic.Contains(edge.Id)
+                ? []
+                : WaypointMove.Apply(edge.Routing, waypoints, source, target, sourceMoves, targetMoves, delta);
             _pending.Edges.Add(edge.Id);
         }
         Flush();
@@ -603,16 +618,16 @@ public sealed class DiagramEditor
 
     /// <summary>
     /// Forme actuelle d’un lien, telle qu’elle est dessinée, ou null si sa source ou sa cible manque (ou si le tracé est
-    /// impossible). Elle dépend des autres liens de ses deux formes, qui peuvent l’écarter du centre.
+    /// impossible). Elle dépend des autres liens, qui peuvent l’écarter du centre ou décaler sa piste : tous sont
+    /// calculés, comme au dessin.
     /// </summary>
     public EdgeShape? GetEdgeShape(Guid edgeId)
     {
-        if (!_index.TryGetEdge(edgeId, out var edge) || _index.GetSource(edge) is not { } source ||
-            _index.GetTarget(edge) is not { } target)
+        if (!_index.TryGetEdge(edgeId, out var edge) || _index.GetSource(edge) is null || _index.GetTarget(edge) is null)
             return null;
 
         var links = new List<EdgeLink>();
-        foreach (var neighbor in _index.GetAdjacentEdges(source.Id).Concat(_index.GetAdjacentEdges(target.Id)).Append(edge).Distinct())
+        foreach (var neighbor in Document.Edges)
         {
             if (_index.GetSource(neighbor) is { } from && _index.GetTarget(neighbor) is { } to)
                 links.Add(new EdgeLink(neighbor, from, to));
