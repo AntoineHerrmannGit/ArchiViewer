@@ -21,6 +21,13 @@ public sealed record PhysicsLayoutOptions
     /// </summary>
     public double LabelClearance { get; init; } = 4;
 
+    /// <summary>
+    /// Écart souhaité entre un lien et une forme qui n’est pas l’une de ses extrémités : un lien plus proche frôle le
+    /// contour. Ce défaut est corrigé à la fin (<see cref="MaximumClearanceEvaluations"/>), sans jamais ajouter de
+    /// chevauchement, de lien sous une forme ni de croisement.
+    /// </summary>
+    public double EdgeShapeClearance { get; init; } = 12;
+
     /// <summary>Longueur « au repos » d’un lien, de bord à bord : distance d’équilibre de deux formes reliées.</summary>
     public double LinkRestLength { get; init; } = 160;
 
@@ -84,6 +91,9 @@ public sealed record PhysicsLayoutOptions
 
     /// <summary>Nombre maximal de déplacements ciblés (forme poussée hors d’un lien) évalués sur l’ensemble du calcul.</summary>
     public int MaximumObstacleEvaluations { get; init; } = 120;
+
+    /// <summary>Nombre maximal de formes écartées d’un lien trop proche évaluées à la fin du calcul.</summary>
+    public int MaximumClearanceEvaluations { get; init; } = 80;
 
     /// <summary>Nombre maximal d’échanges évalués sur l’ensemble du calcul.</summary>
     public int MaximumSwapEvaluations { get; init; } = 150;

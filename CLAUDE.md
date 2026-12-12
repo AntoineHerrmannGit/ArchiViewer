@@ -19,7 +19,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 616 tests, ~20 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 626 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -113,7 +113,9 @@ Tests (`tests/ArchiViewer.Tests`) :
   - longs déplacements : relocalisations, blocs, recuit, départs globaux (7 départs en tout) ;
   - recherche avec le tracé de recherche (`SearchShapes`), puis affinage et bilan avec le tracé dessiné ;
   - priorités : chevauchements (formes entre elles, et libellé de lien sur une forme), puis liens sous une forme,
-    puis coût pondéré (croisements ×100, groupes, familles, déplacement) ;
+    puis coût pondéré (croisements ×100, groupes, familles, déplacement) ; enfin dégagement des liens à moins de 12 px
+    d’une forme (`ClearanceSearch`), sans jamais ajouter de croisement visible ;
+  - bilan : croisements **visibles** (liens prolongés jusqu’au contour, `CountVisibleCrossings`) ;
   - taille des libellés : `IEdgeLabelMeasurer` (estimation par défaut, `WpfEdgeLabelMeasurer` dans l’application,
     appelé depuis plusieurs fils : pas de `TextBlock`) ;
   - un texte relié à une forme garde exactement son décalage par rapport à elle.
@@ -159,6 +161,12 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Liens trop près d’une forme (2026-12-12)** : marge de 12 px entre un lien et une forme qui n’est pas l’une de ses
+  extrémités (`PhysicsLayoutOptions.EdgeShapeClearance`, `Geometry2D.SegmentNearShape`), corrigée par une dernière
+  passe de l’optimiseur physique (`Search/ClearanceSearch`), **après les croisements** (choix de l’utilisateur) ;
+  croisements visibles (`CountVisibleCrossings`) pour cette passe et le bilan ; bilan « liens trop près d’une forme ».
+  Analyse d’ArchiViewer dans l’application : 5 → 0 lien trop près, 10 → 9 croisements visibles.
 
 - **Recette dans l’interface (2026-12-12)** : menus (barre et contextuels) redessinés aux couleurs du thème,
   info-bulles lisibles, bouton « Relier deux formes » actif lisible en sombre, boîte à outils à 215 px, zoom − / +

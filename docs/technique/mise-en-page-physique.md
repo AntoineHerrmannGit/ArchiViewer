@@ -291,6 +291,32 @@ Le tracé dessiné comprend aussi le **choix du chemin** des liens Manhattan (`M
 ou passe sous une forme prend un autre chemin (L, U, détour). Mesure sur les mêmes 24 variantes (2026-12-12) :
 **9 → 0** croisement, aucun lien sous une forme, en 189 s (les dispositions sans défaut s’atteignent plus vite).
 
+## Dégagement final : liens trop près d’une forme
+
+Un lien peut longer le contour d’une forme qui n’est pas l’une de ses extrémités sans entrer dedans : il ne compte pas
+comme un lien sous une forme (forme réduite de 2 px), mais le diagramme devient ambigu. Exemple réel sur l’analyse
+d’ArchiViewer : le lien `Geometry → Domain` passait à 0,2 px du bas de `Layout`.
+
+- **Mesure** : `LayoutEvaluator.FindEdgesNearShapes`, paires (lien, forme) à moins de
+  `PhysicsLayoutOptions.EdgeShapeClearance` (**12 px**) du contour, liens sous une forme exclus.
+  `Geometry2D.SegmentNearShape` agrandit la forme de la marge (coins vifs : un peu plus que la marge près d’un coin,
+  jamais moins).
+- **Priorité** (choix de l’utilisateur, 2026-12-12) : **après les croisements**. La marge n’entre pas dans la note de
+  la recherche ; une dernière passe (`Search/ClearanceSearch`) écarte la forme du segment (juste assez, puis une
+  demi-marge de plus ; ou d’après tous les liens qui la frôlent), ou déplace les extrémités du lien dans l’autre sens.
+  Un mouvement n’est gardé que s’il réduit le nombre de liens trop près sans ajouter de chevauchement, de lien sous une
+  forme ni de **croisement visible**. Budget : `MaximumClearanceEvaluations` (80). La passe s’applique aussi quand
+  aucune meilleure disposition n’est trouvée : le diagramme de départ est alors seulement dégagé.
+- **Croisements visibles** (`LayoutEvaluator.CountVisibleCrossings`) : chaque lien est prolongé jusqu’au contour de
+  ses formes. Un lien s’arrête à 3 px du contour (`NodeOutline.ArrowGap`) ; un autre lien qui passe dans cet intervalle,
+  entre la pointe de la flèche et la forme, la croise à l’écran, sans que la recherche le compte. Ces croisements
+  cachés accompagnent souvent un lien qui frôle une forme : sans eux, la passe refusait tous ses mouvements. La
+  recherche garde le comptage sans prolongement (l’utiliser partout faisait passer la démo de 4,7 à 18 s) ; le
+  dégagement et le **bilan** comptent les croisements visibles.
+
+Mesures (2026-12-12) : démo, 2 → 0 lien trop près, 0 croisement, 3 s ; analyse d’ArchiViewer, 3 → 1 lien trop près et
+7 → 5 croisements visibles (dans l’application, textes mesurés par WPF : 5 → 0 et 10 → 9).
+
 ## Appliquer ou non
 
 `IsWorthApplying` décide si le résultat vaut d’être appliqué :
@@ -310,7 +336,8 @@ Sinon, `Compute` renvoie des positions vides avec `LayoutReport.IsImproved = fal
 
 - les positions : les coins supérieurs gauches de **toutes** les formes, avec X et Y ≥ 0 grâce au décalage
   d’ensemble ;
-- le rapport : `IsImproved`, croisements avant et après, chevauchements et liens sous une forme avant et après.
+- le rapport : `IsImproved`, croisements visibles avant et après, chevauchements, liens sous une forme et liens trop
+  près d’une forme (`EdgesNearShapesBefore` / `After`) avant et après.
 
 Points d’attache fixés par l’utilisateur (`Evaluation/AnchorPruning`) : le modèle les garde pendant la recherche (les
 points de passage sont effacés). Dans la disposition retenue, chaque extrémité fixée est essayée en automatique (puis

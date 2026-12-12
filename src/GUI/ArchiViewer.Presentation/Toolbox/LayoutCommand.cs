@@ -164,6 +164,8 @@ public sealed class LayoutCommand
             changes.Add($"chevauchements : {report.OverlapsBefore} → {report.OverlapsAfter}");
         if (report.EdgesThroughShapesBefore > 0)
             changes.Add($"liens passant sous une forme : {report.EdgesThroughShapesBefore} → {report.EdgesThroughShapesAfter}");
+        if (report.EdgesNearShapesBefore > 0)
+            changes.Add($"liens trop près d’une forme : {report.EdgesNearShapesBefore} → {report.EdgesNearShapesAfter}");
 
         var message = $"Diagramme optimisé ({string.Join(" ; ", changes)})";
         if (report.OverlapsBefore == 0 && report.OverlapsAfter > 0)

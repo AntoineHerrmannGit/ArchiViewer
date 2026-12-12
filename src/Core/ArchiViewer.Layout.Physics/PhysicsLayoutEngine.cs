@@ -59,7 +59,10 @@ public sealed class PhysicsLayoutEngine(
         if (reference.Count < 2)
             return new LayoutResult(new Dictionary<Guid, Point2D>(), new LayoutReport(false, 0, 0, 0, 0));
 
-        var initialScore = new LayoutEvaluator(reference, edgeShapes, _options).Evaluate();
+        var initialEvaluator = new LayoutEvaluator(reference, edgeShapes, _options);
+        var initialScore = initialEvaluator.Evaluate();
+        var initialNear = initialEvaluator.FindEdgesNearShapes().Count;
+        var initialVisible = initialEvaluator.CountVisibleCrossings();
         var initialFaults = SearchProgress.Faults(initialScore);
 
         // 1. Recherche : plusieurs départs indépendants, calculés en parallèle avec le tracé de recherche, proche de la
@@ -102,18 +105,34 @@ public sealed class PhysicsLayoutEngine(
             () => new LayoutEvaluator(reference, edgeShapes, _options).Evaluate());
         if (!IsWorthApplying(bestScore, initialScore))
         {
-            progress?.Report(new LayoutProgress(1, initialFaults, initialFaults));
+            // Pas de meilleure disposition : la disposition de départ est seulement dégagée des liens qui frôlent une forme.
+            var initial = LayoutModel.Build(document, labels);
+            var (clearedInitial, nearInitial, visibleInitial) = ClearanceSearch.Apply(initial, initialScore,
+                () => new LayoutEvaluator(initial, edgeShapes, _options), _options, cancellationToken);
+            progress?.Report(new LayoutProgress(1, initialFaults, SearchProgress.Faults(clearedInitial)));
+            if (nearInitial < initialNear)
+            {
+                return new LayoutResult(
+                    ToPositions(initial),
+                    new LayoutReport(true, initialVisible, visibleInitial, clearedInitial.Overlaps,
+                        clearedInitial.EdgesThroughShapes, initialScore.Overlaps, initialScore.EdgesThroughShapes, initialNear, nearInitial),
+                    EdgeAnchors: AnchorPruning.Kept(initial));
+            }
             return new LayoutResult(
                 new Dictionary<Guid, Point2D>(),
-                new LayoutReport(false, initialScore.Crossings, initialScore.Crossings, initialScore.Overlaps, initialScore.EdgesThroughShapes,
-                    initialScore.Overlaps, initialScore.EdgesThroughShapes));
+                new LayoutReport(false, initialVisible, initialVisible, initialScore.Overlaps, initialScore.EdgesThroughShapes,
+                    initialScore.Overlaps, initialScore.EdgesThroughShapes, initialNear, initialNear));
         }
 
-        progress?.Report(new LayoutProgress(1, initialFaults, SearchProgress.Faults(bestScore)));
+        // 3. Dégagement : les formes frôlées par un lien en sont écartées, sans ajouter d’autre défaut.
+        var (clearedScore, near, visible) = ClearanceSearch.Apply(reference, bestScore,
+            () => new LayoutEvaluator(reference, edgeShapes, _options), _options, cancellationToken);
+
+        progress?.Report(new LayoutProgress(1, initialFaults, SearchProgress.Faults(clearedScore)));
         return new LayoutResult(
             ToPositions(reference),
-            new LayoutReport(true, initialScore.Crossings, bestScore.Crossings, bestScore.Overlaps, bestScore.EdgesThroughShapes,
-                initialScore.Overlaps, initialScore.EdgesThroughShapes),
+            new LayoutReport(true, initialVisible, visible, clearedScore.Overlaps, clearedScore.EdgesThroughShapes,
+                initialScore.Overlaps, initialScore.EdgesThroughShapes, initialNear, near),
             EdgeAnchors: AnchorPruning.Kept(reference));
     }
 
