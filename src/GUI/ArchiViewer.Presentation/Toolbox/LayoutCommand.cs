@@ -123,7 +123,7 @@ public sealed class LayoutCommand
             return;
         }
 
-        _diagram.Editor.ApplyLayout(result.NodePositions, result.EdgeRoutes);
+        _diagram.Editor.ApplyLayout(result.NodePositions, result.EdgeRoutes, result.EdgeAnchors);
         _diagram.AfterEdit();
         _diagram.RequestRecenter();
         _diagram.Status.Message = Describe(result.Report);

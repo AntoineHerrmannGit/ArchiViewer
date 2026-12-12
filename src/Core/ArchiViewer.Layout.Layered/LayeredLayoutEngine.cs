@@ -70,7 +70,13 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
         reduction.Use(best!.Value.Order);
         var (untangled, _) = PortUntangling.Apply(graph, best.Value.Placement, best.Value.Quality,
             placement => Route(document, graph, placement).Quality, IsBetter);
-        var (bestPositions, bestRoutes, bestArranged, after) = Route(document, graph, untangled);
+        var (bestPositions, treeRoutes, _, treeQuality) = Route(document, graph, untangled);
+
+        // Tracé automatique du dessin, lien par lien, s’il n’augmente pas le coût (les formes restent en place).
+        var edgeIds = document.Edges.Select(edge => edge.Id).ToList();
+        var (bestRoutes, after) = AutomaticRouteChoice.Apply(edgeIds, treeRoutes, treeQuality,
+            routes => LayoutQuality.Measure(Arrange(document, bestPositions, routes), edgeShapes));
+        var bestArranged = Arrange(document, bestPositions, bestRoutes);
         var report = new LayoutReport(
             !SameLayout(document, bestArranged),
             before.Crossings, after.Crossings, after.Overlaps, after.EdgesThroughShapes,
@@ -120,7 +126,7 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
         foreach (var edge in copy.Edges)
         {
             edge.ResetRoute();
-            if (routes.TryGetValue(edge.Id, out var route) && route.Count > 0)
+            if (routes.TryGetValue(edge.Id, out var route))
             {
                 edge.Routing = EdgeRouting.Manhattan;
                 edge.Waypoints = route.Select(point => new DiagramPoint(point.X, point.Y)).ToList();

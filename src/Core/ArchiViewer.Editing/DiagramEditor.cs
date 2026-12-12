@@ -445,10 +445,13 @@ public sealed class DiagramEditor
 
     /// <summary>
     /// Applique une mise en page en une seule entrée d’historique : positions des formes, puis tracés. Un lien qui a
-    /// un tracé calculé passe en Manhattan et suit ses points de passage ; les autres reviennent au tracé
-    /// automatique.
+    /// un tracé calculé passe en Manhattan et suit ses points de passage (aucun : Manhattan automatique) ; les autres
+    /// reviennent au tracé automatique. Points de passage et points d’attache sont effacés, sauf les points d’attache
+    /// que la mise en page garde (<paramref name="edgeAnchors"/>).
     /// </summary>
-    public bool ApplyLayout(IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes)
+    public bool ApplyLayout(
+        IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes,
+        IReadOnlyDictionary<Guid, EdgeAnchorPair>? edgeAnchors = null)
     {
         ArgumentNullException.ThrowIfNull(positions);
         foreach (var node in Document.Nodes)
@@ -464,11 +467,13 @@ public sealed class DiagramEditor
         foreach (var edge in Document.Edges)
         {
             edge.ResetRoute();
-            if (edgeRoutes is not null && edgeRoutes.TryGetValue(edge.Id, out var route) && route.Count > 0)
+            if (edgeRoutes is not null && edgeRoutes.TryGetValue(edge.Id, out var route))
             {
                 edge.Routing = EdgeRouting.Manhattan;
                 edge.Waypoints = route.Select(point => new DiagramPoint(Math.Max(0, point.X), Math.Max(0, point.Y))).ToList();
             }
+            if (edgeAnchors is not null && edgeAnchors.TryGetValue(edge.Id, out var anchors))
+                (edge.SourceAnchor, edge.TargetAnchor) = (anchors.Source, anchors.Target);
             _pending.Edges.Add(edge.Id);
         }
         return Record();

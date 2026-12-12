@@ -176,6 +176,41 @@ public sealed class PhysicsLayoutEngineTests
     }
 
     [Fact]
+    public void Optimiser_GardeLesPointsDAttacheQuiNeNuisentPas()
+    {
+        var nodes = new[] { Node(100, 100), Node(150, 120), Node(130, 90) };
+        var edge = Edge(nodes[0], nodes[1]);
+        edge.Routing = EdgeRouting.Manhattan;
+        edge.SourceAnchor = new EdgeAnchor(NodeSide.Right, 0);
+        var document = Document(nodes, [edge]);
+
+        var result = Engine().Compute(document);
+
+        Assert.True(result.Report!.IsImproved);
+        Assert.Equal(new EdgeAnchorPair(new EdgeAnchor(NodeSide.Right, 0), null), Assert.Single(result.EdgeAnchors!).Value);
+    }
+
+    [Fact]
+    public void PointsDAttache_EffacesSIlsFontPasserLeLienSousUneForme()
+    {
+        // A et B alignés : le lien automatique est droit. Fixé en haut des deux formes, il fait un U qui passe sous C.
+        var (a, b, c) = (Node(0, 300), Node(800, 300), Node(400, 240, height: 60));
+        var edge = Edge(a, b);
+        edge.Routing = EdgeRouting.Manhattan;
+        (edge.SourceAnchor, edge.TargetAnchor) = (new EdgeAnchor(NodeSide.Top, 0), new EdgeAnchor(NodeSide.Top, 0));
+        var model = LayoutModel.Build(Document([a, b, c], [edge]));
+        var evaluate = () => new LayoutEvaluator(model, EdgeShapes, new PhysicsLayoutOptions()).Evaluate();
+        var initial = evaluate();
+        Assert.Equal(1, initial.EdgesThroughShapes);
+
+        var score = AnchorPruning.Apply(model, initial, evaluate);
+
+        Assert.Equal(0, score.EdgesThroughShapes);
+        Assert.NotEqual((new EdgeAnchor(NodeSide.Top, 0), new EdgeAnchor(NodeSide.Top, 0)),
+            (model.Links.Single().Edge.SourceAnchor, model.Links.Single().Edge.TargetAnchor));
+    }
+
+    [Fact]
     public void Optimiser_DegageLaFormeSousUnLien()
     {
         var a = Node(0, 300);

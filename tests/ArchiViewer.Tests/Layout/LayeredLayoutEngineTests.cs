@@ -45,12 +45,12 @@ public sealed class LayeredLayoutEngineTests(ITestOutputHelper output)
             Assert.Equal(expected, floorTops.IndexOf(node.Y));
         }
 
-        // Tracés orthogonaux, raccords compris.
+        // Tracés Manhattan orthogonaux, raccords compris : celui de l’arbre (1 ou 2 points), ou l’automatique (aucun).
         foreach (var edge in arranged.Edges)
         {
             var points = EdgeShapes.Build(edge, nodes[edge.SourceId], nodes[edge.TargetId]).Figure.GetControlPolygon().ToArray();
-            Assert.True(edge.HasWaypoints);
-            Assert.InRange(edge.Waypoints.Count, 1, 2);
+            Assert.Equal(EdgeRouting.Manhattan, edge.Routing);
+            Assert.InRange(edge.Waypoints.Count, 0, 2);
             for (var index = 1; index < points.Length; index++)
                 Assert.True(Math.Abs(points[index].X - points[index - 1].X) < 0.01 || Math.Abs(points[index].Y - points[index - 1].Y) < 0.01);
         }

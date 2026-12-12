@@ -95,8 +95,11 @@ public sealed class PhysicsLayoutEngine(
             candidates[index + 1] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
         });
 
+        // Points d’attache fixés : gardés, sauf ceux qui nuisent dans la disposition retenue.
         var best = Best(candidates);
-        var bestScore = candidates[best].Score;
+        reference.Restore(candidates[best].Snapshot);
+        var bestScore = AnchorPruning.Apply(reference, candidates[best].Score,
+            () => new LayoutEvaluator(reference, edgeShapes, _options).Evaluate());
         if (!IsWorthApplying(bestScore, initialScore))
         {
             progress?.Report(new LayoutProgress(1, initialFaults, initialFaults));
@@ -106,12 +109,12 @@ public sealed class PhysicsLayoutEngine(
                     initialScore.Overlaps, initialScore.EdgesThroughShapes));
         }
 
-        reference.Restore(candidates[best].Snapshot);
         progress?.Report(new LayoutProgress(1, initialFaults, SearchProgress.Faults(bestScore)));
         return new LayoutResult(
             ToPositions(reference),
             new LayoutReport(true, initialScore.Crossings, bestScore.Crossings, bestScore.Overlaps, bestScore.EdgesThroughShapes,
-                initialScore.Overlaps, initialScore.EdgesThroughShapes));
+                initialScore.Overlaps, initialScore.EdgesThroughShapes),
+            EdgeAnchors: AnchorPruning.Kept(reference));
     }
 
     /// <summary>

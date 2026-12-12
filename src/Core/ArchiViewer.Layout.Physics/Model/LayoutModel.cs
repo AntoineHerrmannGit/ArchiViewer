@@ -43,8 +43,9 @@ internal sealed class LayoutModel
         AnchorX = (double[])CenterX.Clone();
         AnchorY = (double[])CenterY.Clone();
 
-        // Liens : copies dont les réglages manuels de tracé sont effacés, comme le fera l’éditeur
-        // en appliquant la mise en page. Les liens vers des formes inconnues sont ignorés.
+        // Liens : copies dont les points de passage sont effacés, comme le fera l’éditeur en appliquant la mise en
+        // page ; les points d’attache fixés restent (voir AnchorPruning). Les liens vers des formes inconnues sont
+        // ignorés.
         var links = new List<LayoutLink>();
         foreach (var edge in document.Edges)
         {
@@ -53,7 +54,7 @@ internal sealed class LayoutModel
             if (!Index.TryGetValue(edge.TargetId, out var target))
                 continue;
             var copy = edge.Clone();
-            copy.ResetRoute();
+            copy.Waypoints = [];
             links.Add(new LayoutLink(copy, source, target, labels.Measure(copy.Label)));
         }
         Links = links;
