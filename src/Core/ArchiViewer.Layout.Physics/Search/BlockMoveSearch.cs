@@ -1,6 +1,5 @@
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
-using ArchiViewer.Layout.Physics.Simulation;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -12,7 +11,7 @@ namespace ArchiViewer.Layout.Physics.Search;
 /// </summary>
 internal sealed class BlockMoveSearch(
     LayoutModel model,
-    ForceSimulation simulation,
+    TrialWorkers workers,
     LayoutEvaluator evaluator,
     PhysicsLayoutOptions options)
 {
@@ -26,52 +25,47 @@ internal sealed class BlockMoveSearch(
 
     public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken)
     {
-        var improved = true;
-        while (improved && _evaluations < options.MaximumBlockEvaluations)
+        while (_evaluations < options.MaximumBlockEvaluations)
         {
-            improved = false;
+            // Mouvements à essayer depuis cette disposition (sans ceux déjà essayés depuis elle), dans la limite du
+            // budget ; le premier qui améliore est gardé.
             var penalties = Trial.Penalties(model, evaluator);
             var faulty = Enumerable.Range(0, Blocks.Count).Where(block => Blocks[block].Any(body => penalties[body] > 0)).ToArray();
+            var fingerprint = model.Fingerprint();
+            var moves = Moves(faulty)
+                .Where(move => !_tried.Contains((move.Block, move.Move, fingerprint)))
+                .Take(options.MaximumBlockEvaluations - _evaluations)
+                .ToArray();
+            if (moves.Length == 0)
+                return current;
+            cancellationToken.ThrowIfCancellationRequested();
 
-            foreach (var (block, move, apply) in Moves(faulty))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (_evaluations >= options.MaximumBlockEvaluations)
-                    return current;
-                if (!_tried.Add((block, move, model.Fingerprint())))
-                    continue;
-
-                var snapshot = model.Snapshot();
-                apply();
-                Trial.Settle(model, simulation, options, cancellationToken);
-                _evaluations++;
-                var score = evaluator.Evaluate();
-                if (score.IsBetterThan(current))
-                {
-                    current = score;
-                    improved = true;
-                    break;
-                }
-                model.Restore(snapshot);
-            }
+            var found = workers.FirstBetter(model.Snapshot(), moves.Select(move => move.Apply).ToArray(), current, cancellationToken);
+            var tries = found is { } better ? better.Index + 1 : moves.Length;
+            for (var index = 0; index < tries; index++)
+                _tried.Add((moves[index].Block, moves[index].Move, fingerprint));
+            _evaluations += tries;
+            if (found is not { } kept)
+                return current;
+            model.Restore(kept.Snapshot);
+            current = kept.Score;
         }
         return current;
     }
 
-    /// <summary>Mouvements à essayer, dans un ordre fixe : transformations des blocs en faute, puis échanges de blocs.</summary>
-    private IEnumerable<(int Block, int Move, Action Apply)> Moves(int[] faulty)
+    private IEnumerable<(int Block, int Move, Action<LayoutModel> Apply)> Moves(int[] faulty)
     {
         foreach (var block in faulty)
         {
             foreach (var transform in Transforms)
-                yield return (block, (int)transform, () => Apply(model, Blocks[block], transform));
+                yield return (block, (int)transform, trial => Apply(trial, Blocks[block], transform));
         }
         foreach (var block in faulty)
         {
             for (var other = 0; other < Blocks.Count; other++)
             {
                 if (other != block && !Blocks[block].Intersect(Blocks[other]).Any())
-                    yield return (block, 100 + other, () => Exchange(model, Blocks[block], Blocks[other]));
+                    yield return (block, 100 + other, trial => Exchange(trial, Blocks[block], Blocks[other]));
             }
         }
     }
@@ -110,7 +104,7 @@ internal sealed class BlockMoveSearch(
         model.SyncSatellites();
     }
 
-    private static IReadOnlyList<int[]> FindBlocks(LayoutModel model)
+    public static IReadOnlyList<int[]> FindBlocks(LayoutModel model)
     {
         var blocks = new List<int[]>();
         void Add(IEnumerable<int> members)

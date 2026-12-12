@@ -98,6 +98,37 @@ internal sealed class LayoutModel
         BlockIndex = AdjacencyOrdering.FindBlocks(Neighbors);
     }
 
+    /// <summary>Copie : positions et formes copiées, structure (liens, groupes, satellites) partagée en lecture.</summary>
+    private LayoutModel(LayoutModel source)
+    {
+        Nodes = source.Nodes.Select(node => node.Clone()).ToArray();
+        Count = source.Count;
+        Index = source.Index;
+        Width = source.Width;
+        Height = source.Height;
+        CenterX = (double[])source.CenterX.Clone();
+        CenterY = (double[])source.CenterY.Clone();
+        InitialX = source.InitialX;
+        InitialY = source.InitialY;
+        AnchorX = (double[])source.AnchorX.Clone();
+        AnchorY = (double[])source.AnchorY.Clone();
+        Links = source.Links.Select(link => link with { Edge = link.Edge.Clone() }).ToArray();
+        _linked = source._linked;
+        Neighbors = source.Neighbors;
+        GroupIndex = source.GroupIndex;
+        GroupCount = source.GroupCount;
+        (Owner, OffsetX, OffsetY) = (source.Owner, source.OffsetX, source.OffsetY);
+        IsFreeText = source.IsFreeText;
+        Movers = source.Movers;
+        BlockIndex = source.BlockIndex;
+    }
+
+    /// <summary>
+    /// Copie indépendante pour un autre fil : ses positions et ses formes placées lui sont propres (les points
+    /// d’attache des liens aussi), le reste ne change pas pendant la recherche.
+    /// </summary>
+    public LayoutModel Clone() => new(this);
+
     /// <summary>
     /// Construit le modèle d’un document. Sans <paramref name="labels"/>, l’encombrement des libellés des liens
     /// est estimé (<see cref="EstimatedEdgeLabelMeasurer"/>).

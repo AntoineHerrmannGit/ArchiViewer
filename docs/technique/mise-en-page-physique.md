@@ -230,6 +230,23 @@ Sur des cas construits, chacun résout seul au moins un cas où les autres écho
   - Si le recuit trouve mieux, les recherches locales affinent son résultat.
 - **Départs globaux (`Starts/GlobalStarts.cs`)** : voir la section suivante.
 
+**Essais en parallèle** (`TrialWorkers`, `TrialWorker`, 2026-12-12). Un essai part d’un instantané, applique un
+déplacement, laisse la disposition se stabiliser (`Trial.Settle`, qui repart de tracés frais : `ForgetRoutes`) et la
+note : son résultat ne dépend que de l’instantané et du déplacement. Chaque fil d’essai a donc sa copie du modèle
+(`LayoutModel.Clone`), sa simulation et son évaluateur, et les recherches évaluent leurs essais par lots de
+`TrialWorkers.BatchSize` (6), **dans l’ordre**, avec un résultat identique à une évaluation l’un après l’autre :
+
+- relocalisations : tous les essais d’une forme, et ceux des formes suivantes tant que le lot n’est pas plein (une
+  forme qui échoue ne change rien) ; la première forme qui améliore prend le meilleur de ses essais ;
+- échanges et blocs : le premier essai qui améliore, dans l’ordre (`FirstBetter`) ; les suivants du lot sont oubliés ;
+- recuit : tant que les pas sont refusés, la disposition et les pénalités ne changent pas, et les propositions
+  suivantes ne dépendent que des tirages. Un lot prépare plusieurs pas comme s’ils devaient tous être refusés, les
+  évalue, puis les parcourt : au premier pas accepté, la suite est oubliée et le générateur revient à l’état qui
+  suivait ce pas (`DeterministicRandom.State`).
+
+Ces fils allouent beaucoup (tracés) : l’application utilise le **ramasse-miettes serveur**
+(`ServerGarbageCollection`), sans lequel chaque collecte arrêtait tous les fils (calcul deux fois plus long).
+
 ## Plusieurs départs
 
 Le système de forces est **chaotique** : un réglage légèrement différent mène à un autre équilibre, parfois bien
@@ -434,7 +451,8 @@ liens.
   automatique, qui n’aurait plus de sens après déplacement.
 - **Pas d’optimum global garanti.** Les longs déplacements et le recuit explorent beaucoup plus loin, mais
   minimiser les croisements est un problème NP-difficile : le résultat reste le meilleur trouvé dans le budget.
-- **Durée.** Les longs déplacements doublent à peu près le temps de calcul. Chaque mécanisme se désactive par
+- **Durée.** Les longs déplacements doublent à peu près le temps de calcul ; les essais en parallèle le divisent
+  par 2 à 4 sur une machine à plusieurs cœurs (24 cœurs : graphe de 30 formes 276 → 97 s, analyse d’ArchiViewer 12 → 4,7 s). Chaque mécanisme se désactive par
   son budget (0) ou par `UseGlobalStarts = false`.
 
 ## Tester et régler

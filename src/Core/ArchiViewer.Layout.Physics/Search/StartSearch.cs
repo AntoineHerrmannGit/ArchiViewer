@@ -25,10 +25,11 @@ internal static class StartSearch
     {
         var evaluator = new LayoutEvaluator(model, shapes, options);
         var simulation = new ForceSimulation(model, options, evaluator.BuildRoutes);
-        var swaps = new CrossingSwapSearch(model, simulation, evaluator, options);
+        var workers = new TrialWorkers(model, shapes, options);
+        var swaps = new CrossingSwapSearch(model, workers, evaluator, options);
         var obstacles = new ObstacleSearch(model, simulation, evaluator, options);
-        var relocations = new RelocationSearch(model, simulation, evaluator, options);
-        var blocks = new BlockMoveSearch(model, simulation, evaluator, options);
+        var relocations = new RelocationSearch(model, workers, evaluator, options);
+        var blocks = new BlockMoveSearch(model, workers, evaluator, options);
 
         LayoutScore Local(LayoutScore score)
         {
@@ -43,6 +44,7 @@ internal static class StartSearch
         for (var round = 0; round < options.Rounds; round++)
         {
             var temperature = round == 0 ? options.InitialTemperature : options.RefinementTemperature;
+            simulation.ForgetRoutes();
             simulation.Run(options.RelaxationIterations, temperature, options.FinalTemperature, cancellationToken);
             OverlapRemover.Apply(model, options, simulation.Routes);
             var score = Local(evaluator.Evaluate());
@@ -71,7 +73,7 @@ internal static class StartSearch
         {
             if (options.AnnealingSteps <= 0 || bestScore is { Overlaps: 0, EdgesThroughShapes: 0, Crossings: 0 })
                 return bestScore;
-            var annealed = new AnnealingSearch(model, simulation, evaluator, options).Run(bestScore, cancellationToken);
+            var annealed = new AnnealingSearch(model, workers, evaluator, options).Run(bestScore, cancellationToken);
             if (!annealed.IsBetterThan(bestScore))
             {
                 model.Restore(best);

@@ -46,6 +46,7 @@ internal sealed class ObstacleSearch(
                     var shift = position.Shift(direction, distance);
                     model.MoveBody(owner, shift.X, shift.Y);
                     model.SyncSatellites();
+                    simulation.ForgetRoutes();
                     simulation.Run(options.SwapRelaxationIterations, options.RefinementTemperature / 3, options.FinalTemperature, cancellationToken);
                     OverlapRemover.Apply(model, options, simulation.Routes);
                     _evaluations++;
