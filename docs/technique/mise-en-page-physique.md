@@ -312,8 +312,13 @@ Sinon, `Compute` renvoie des positions vides avec `LayoutReport.IsImproved = fal
   d’ensemble ;
 - le rapport : `IsImproved`, croisements avant et après, chevauchements et liens sous une forme avant et après.
 
-`DiagramEditor.ApplyNodePositions` applique les positions et efface les réglages manuels des tracés, en **une**
-entrée d’historique.
+Points d’attache fixés par l’utilisateur (`Evaluation/AnchorPruning`) : le modèle les garde pendant la recherche (les
+points de passage sont effacés). Dans la disposition retenue, chaque extrémité fixée est essayée en automatique (puis
+les deux ensemble) ; le point est effacé si cela retire un recouvrement, un lien sous une forme ou un croisement.
+Les points restants sont rendus dans `LayoutResult.EdgeAnchors`.
+
+`DiagramEditor.ApplyLayout` applique les positions, efface les points de passage et les points d’attache non gardés,
+en **une** entrée d’historique.
 
 ## Réglages (`PhysicsLayoutOptions`)
 

@@ -69,8 +69,9 @@ côtés (le moins de coins, puis le plus court ; `ManhattanPathChoice` ne propos
 point n’a pas de poignée. Une extrémité fixée est fixe pour l’écartement : les autres s’en écartent de 32 px. À la
 souris (`DiagramViewModel.Connections`) : points proposés au survol en mode liaison, aimantés à 12 px, lien créé par
 clics ou par glissement, extrémités du lien sélectionné déplaçables (`DiagramEditor.SetEdgeEnd`, une entrée
-d’historique, cycle refusé). « Réinitialiser le tracé », changer d’extrémité et les optimiseurs (`ApplyLayout`) les
-effacent.
+d’historique, cycle refusé). « Réinitialiser le tracé » et changer d’extrémité les effacent. Les optimiseurs
+(`ApplyLayout`, `LayoutResult.EdgeAnchors`) : le physique garde ceux qui ne nuisent pas (`AnchorPruning`), l’arbre les
+efface.
 
 **Chemins des liens Manhattan automatiques** (`ManhattanPaths`, `ManhattanPathChoice`), à la manière des flèches
 coudées d’Excalidraw. Un chemin est défini par son côté de départ et son côté d’arrivée (`ManhattanPath`, 16

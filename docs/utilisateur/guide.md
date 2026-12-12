@@ -148,7 +148,9 @@ Ajustements possibles :
   d’une autre forme (le lien change alors de source ou de cible), ou au milieu d’une forme pour une extrémité
   automatique. Relâché sur le fond, il ne change rien. Un lien fixé part et arrive exactement à ses points, quel que
   soit son tracé ; en Manhattan, il sort par leur côté, et le segment relié à un point fixé n’a pas de poignée.
-  L’optimiseur efface les points d’attache, comme les points de passage.
+  L’optimiseur physique garde les points d’attache, sauf ceux qui font passer un lien sous une forme ou ajoutent un
+  croisement ; l’arbre de dépendances les efface, comme les points de passage, et trace chaque lien
+  automatiquement quand cela ne croise pas davantage.
 - **Extrémités** : un lien vise le centre de ses formes et s’arrête sur leur contour réel (bord de l’ellipse, du
   losange, coin arrondi…), à 3 px du trait. Il s’arrête un peu avant un texte, et sous une icône, au cadre du logo
   et de son titre. Le milieu de chaque côté attire les liens : un lien y arrive exactement, ou à 32 px au moins.

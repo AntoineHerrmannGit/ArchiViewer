@@ -53,9 +53,16 @@ cible. Un lien à double flèche est une dépendance mutuelle, donc un cycle.
    aucun croisement retiré sur la solution ArchiViewer ni sur 10 graphes construits, car l’ordre des voisins évite
    déjà ces nœuds ; les croisements restants entre liens d’une même forme sont des pistes qui coupent la colonne
    d’un autre lien, loin de la forme. Coût : environ 0,1 s sur la solution ArchiViewer.
-8. **Résultat** : positions des formes et `LayoutResult.EdgeRoutes`, les points de passage de chaque lien
-   (extrémités exclues). L’éditeur les applique en une seule entrée d’historique (`DiagramEditor.ApplyLayout`) :
-   chaque lien passe en Manhattan et suit ses points (`DiagramEdge.Waypoints`).
+8. **Tracé automatique, lien par lien** (`Routing/AutomaticRouteChoice`) : les formes restent en place ; chaque lien,
+   dans l’ordre du document, essaie le tracé Manhattan automatique du dessin (chemin choisi parmi I, Z, L, U,
+   détours ; voir `geometrie-rendu.md`). Il le garde s’il n’ajoute ni recouvrement ni lien sous une forme, puis pas
+   de croisement ; sinon il garde le tracé de l’arbre. Mesure (2026-12-12) : 29 liens sur 43 passent en automatique
+   sur la solution ArchiViewer, croisements 36 → 29 (lignes croisées, hors formes partagées) ; sur 10 graphes
+   construits, 402 liens sur 595, croisements 736 → 575. Coût : ≈ 1 s sur la solution ArchiViewer.
+9. **Résultat** : positions des formes et `LayoutResult.EdgeRoutes`, les points de passage de chaque lien
+   (extrémités exclues ; aucun pour un lien en automatique). L’éditeur les applique en une seule entrée d’historique
+   (`DiagramEditor.ApplyLayout`) : chaque lien passe en Manhattan et suit ses points (`DiagramEdge.Waypoints`) ; les
+   points d’attache sont effacés.
 
 Les formes sont alignées par le haut dans leur étage. Les **groupes** ne sont pas pris en compte : leurs membres
 peuvent être à des étages différents (aucun cadre n’est dessiné autour d’un groupe).
