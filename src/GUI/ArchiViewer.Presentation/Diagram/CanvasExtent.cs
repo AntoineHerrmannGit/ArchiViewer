@@ -55,6 +55,29 @@ public static class CanvasExtent
     }
 
     /// <summary>
+    /// Extension pour que le canevas couvre toute la vue quand le point <paramref name="anchor"/> du canevas est
+    /// affiché à <paramref name="viewportPosition"/> (dézoom, fenêtre agrandie) : par blocs entiers de 1800 × 1104,
+    /// du côté qui manque. Sans cela, la vue ne peut pas garder ce point en place et une bande hors du canevas reste
+    /// vide.
+    /// </summary>
+    public static CanvasGrowth ForView(Point2D anchor, Point2D viewportPosition, Size2D viewport, double zoom, Size2D canvas)
+    {
+        var left = anchor.X - viewportPosition.X / zoom;
+        var top = anchor.Y - viewportPosition.Y / zoom;
+        var right = anchor.X + (viewport.Width - viewportPosition.X) / zoom;
+        var bottom = anchor.Y + (viewport.Height - viewportPosition.Y) / zoom;
+        return new CanvasGrowth(
+            Blocks(-left, GrowthWidth),
+            Blocks(-top, GrowthHeight),
+            Blocks(right - canvas.Width, GrowthWidth),
+            Blocks(bottom - canvas.Height, GrowthHeight));
+    }
+
+    /// <summary>Blocs entiers qui couvrent un manque (aucun si le manque est négligeable).</summary>
+    private static double Blocks(double missing, double block) =>
+        missing > 0.5 ? Math.Ceiling(missing / block) * block : 0;
+
+    /// <summary>
     /// Taille du canevas après « zoom à 100 % » : la vue courante (centrée au même endroit)
     /// et les formes plus 180 de marge à droite et en bas, sans descendre sous la taille de la vue.
     /// </summary>

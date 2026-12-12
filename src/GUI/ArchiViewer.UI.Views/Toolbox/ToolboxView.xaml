@@ -92,6 +92,7 @@
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Diagram.IsConnectionMode}" Value="True">
                                     <Setter Property="Background" Value="{DynamicResource ThemeSidebarButtonActiveBrush}"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>

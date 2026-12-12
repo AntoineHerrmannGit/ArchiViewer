@@ -19,7 +19,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 613 tests, ~20 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 616 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -159,6 +159,11 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Recette dans l’interface (2026-12-12)** : menus (barre et contextuels) redessinés aux couleurs du thème,
+  info-bulles lisibles, bouton « Relier deux formes » actif lisible en sombre, boîte à outils à 215 px, zoom − / +
+  autour du centre de la vue, liens cliquables à 6 px de leur trait (`EdgeElement.HitThickness`), canevas étendu
+  pour couvrir toute la vue (`CanvasExtent.ForView` : dézoom, recentrage, fenêtre agrandie).
 
 - **Optimiseurs et tracé à la Excalidraw (2026-12-12, étape 3/3)** : l’arbre essaie, lien par lien, le tracé
   Manhattan automatique (`AutomaticRouteChoice`, gardé s’il n’augmente pas le coût ; solution ArchiViewer :

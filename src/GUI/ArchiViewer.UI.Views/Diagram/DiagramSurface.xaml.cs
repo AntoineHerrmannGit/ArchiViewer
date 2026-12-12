@@ -45,6 +45,7 @@ public partial class DiagramSurface : UserControl
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
+        Scroller.SizeChanged += Scroller_SizeChanged;
         IsVisibleChanged += OnIsVisibleChanged;
 
         Host.MouseLeftButtonDown += Host_MouseLeftButtonDown;
@@ -286,6 +287,17 @@ public partial class DiagramSurface : UserControl
         }
     }
 
+    private void ZoomIn_Click(object sender, RoutedEventArgs e) => ZoomAtViewportCenter(DiagramViewModel.ZoomStep);
+
+    private void ZoomOut_Click(object sender, RoutedEventArgs e) => ZoomAtViewportCenter(-DiagramViewModel.ZoomStep);
+
+    /// <summary>Zoom des boutons − et + : le centre de la vue reste en place.</summary>
+    private void ZoomAtViewportCenter(double step)
+    {
+        if (Diagram is { } diagram)
+            ZoomAt(diagram.Zoom + step, new Point(Scroller.ViewportWidth / 2, Scroller.ViewportHeight / 2));
+    }
+
     /// <summary>Zoom autour d’un point de la vue : ce point reste sous le pointeur.</summary>
     private void ZoomAt(double zoom, Point viewportPosition)
     {
@@ -298,10 +310,25 @@ public partial class DiagramSurface : UserControl
         RunExpanding(() =>
         {
             var applied = diagram.SetZoom(zoom);
+            // Le canevas doit couvrir la vue pour que le point visé reste en place (dézoom).
+            var growth = CanvasExtent.ForView(
+                canvasPosition.ToPoint2D(), viewportPosition.ToPoint2D(),
+                new Size2D(Scroller.ViewportWidth, Scroller.ViewportHeight), applied, diagram.CanvasSize);
+            diagram.ExpandCanvas(growth);
             Scroller.UpdateLayout();
-            Scroller.ScrollToHorizontalOffset(canvasPosition.X * applied - viewportPosition.X);
-            Scroller.ScrollToVerticalOffset(canvasPosition.Y * applied - viewportPosition.Y);
+            Scroller.ScrollToHorizontalOffset((canvasPosition.X + growth.PrependX) * applied - viewportPosition.X);
+            Scroller.ScrollToVerticalOffset((canvasPosition.Y + growth.PrependY) * applied - viewportPosition.Y);
         });
+    }
+
+    /// <summary>Vue agrandie (fenêtre, panneaux) : le canevas s’étend pour la couvrir, le centre restant en place.</summary>
+    private void Scroller_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (Diagram is not { } diagram || !_navigationReady || _isExpanding)
+            return;
+
+        var center = new Point(Scroller.ViewportWidth / 2, Scroller.ViewportHeight / 2);
+        ZoomAt(diagram.Zoom, center);
     }
 
     // ----- Défilement et extension du canevas -----
@@ -371,7 +398,19 @@ public partial class DiagramSurface : UserControl
             });
         }
 
+        // Le canevas couvre aussi toute la vue centrée (canevas vide ou plus petit que la fenêtre).
         var center = diagram.GetRecenterPoint();
+        var cover = CanvasExtent.ForView(
+            center, new Point2D(viewport.Width / 2, viewport.Height / 2), viewport, diagram.Zoom, diagram.CanvasSize);
+        if (!cover.IsEmpty)
+        {
+            RunExpanding(() =>
+            {
+                diagram.ExpandCanvas(cover);
+                Scroller.UpdateLayout();
+            });
+            center = diagram.GetRecenterPoint();
+        }
         Scroller.ScrollToHorizontalOffset(Math.Max(0, center.X * diagram.Zoom - Scroller.ViewportWidth / 2));
         Scroller.ScrollToVerticalOffset(Math.Max(0, center.Y * diagram.Zoom - Scroller.ViewportHeight / 2));
     }

@@ -19,11 +19,22 @@ public sealed class EdgeElement : Canvas
     public const double LabelFontSize = EdgeLabelStyle.FontSize;
     public const string LabelToolTip = "Glisser pour déplacer légèrement le libellé autour du milieu du lien";
 
+    /// <summary>Largeur de la zone de clic autour du trait : un trait fin se sélectionne sans viser au pixel près.</summary>
+    public const double HitThickness = 12;
+
     private readonly WpfPath _path = new()
     {
         StrokeDashCap = PenLineCap.Round,
         StrokeStartLineCap = PenLineCap.Round,
         StrokeEndLineCap = PenLineCap.Round,
+        StrokeLineJoin = PenLineJoin.Round,
+        Cursor = Cursors.Hand
+    };
+    /// <summary>Zone de clic : le tracé du trait, transparent et plus large.</summary>
+    private readonly WpfPath _hitArea = new()
+    {
+        Stroke = Brushes.Transparent,
+        StrokeThickness = HitThickness,
         StrokeLineJoin = PenLineJoin.Round,
         Cursor = Cursors.Hand
     };
@@ -47,6 +58,7 @@ public sealed class EdgeElement : Canvas
     {
         _label.SetResourceReference(TextBlock.ForegroundProperty, ThemePalette.EdgeLabelBrush);
         _label.SetResourceReference(TextBlock.BackgroundProperty, ThemePalette.SurfaceBrush);
+        Children.Add(_hitArea);
         Children.Add(_path);
         Children.Add(_startArrow);
         Children.Add(_endArrow);
@@ -57,7 +69,7 @@ public sealed class EdgeElement : Canvas
     public EdgeViewModel? Edge => _edge;
 
     /// <summary>Vrai si l’élément visé est le trait du lien.</summary>
-    public bool IsStroke(object element) => ReferenceEquals(element, _path);
+    public bool IsStroke(object element) => ReferenceEquals(element, _path) || ReferenceEquals(element, _hitArea);
 
     /// <summary>Vrai si l’élément visé est le libellé du lien.</summary>
     public bool IsLabel(object element) => ReferenceEquals(element, _label);
@@ -112,6 +124,7 @@ public sealed class EdgeElement : Canvas
         Visibility = Visibility.Visible;
         var stroke = DiagramBrushes.Line(edge.StrokeColor, edge.StrokeStyle);
         _path.Data = WpfGeometry.CreateStroke(shape.Figure);
+        _hitArea.Data = _path.Data;
         _path.Stroke = stroke;
         _path.StrokeDashArray = DiagramBrushes.DashArray(edge.StrokeStyle);
         _path.StrokeThickness = edge.StrokeThickness;

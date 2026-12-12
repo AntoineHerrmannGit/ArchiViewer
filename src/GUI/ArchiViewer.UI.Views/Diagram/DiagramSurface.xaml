@@ -73,11 +73,11 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Button Grid.Row="0" Grid.Column="0" Content="−" Width="34" Padding="4,3" Margin="1"
-                            ToolTip="Dézoomer" Command="{Binding ZoomOutCommand}"/>
+                            ToolTip="Dézoomer" Click="ZoomOut_Click"/>
                     <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ZoomText}" Width="48"
                                TextAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold"/>
                     <Button Grid.Row="0" Grid.Column="2" Content="+" Width="34" Padding="4,3" Margin="1"
-                            ToolTip="Zoomer" Command="{Binding ZoomInCommand}"/>
+                            ToolTip="Zoomer" Click="ZoomIn_Click"/>
                     <Button Grid.Row="1" Grid.Column="0" Content="⌖" Width="34" Padding="4,3" Margin="1"
                             ToolTip="Recentrer sur le diagramme" Command="{Binding RecenterCommand}"/>
                     <Button Grid.Row="1" Grid.Column="2" Content="⛶" Width="34" Padding="4,3" Margin="1"
