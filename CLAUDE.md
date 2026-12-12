@@ -163,6 +163,10 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Croisements mémorisés (2026-12-12)** : `TraceCache` retient le croisement de deux tracés (par paire de lignes)
+  et les formes traversées ; points de contrôle en tableau, moins de LINQ sur le tracé. Résultats identiques sur
+  11 diagrammes ; physique 15 à 45 % plus rapide (analyse d’ArchiViewer 4,7 → 3,8 s ; graphe de 30 formes 97 → 69 s ;
+  splines 22 → 12 s).
 - **Essais en parallèle (2026-12-12)** : les recherches de l’optimiseur physique (relocalisations, échanges, blocs,
   recuit par lots spéculatifs) évaluent leurs essais par lots de 6 sur plusieurs fils (`TrialWorkers` : copie du
   modèle, simulation et évaluateur par fil), parcourus dans l’ordre : résultats identiques sur 11 diagrammes.

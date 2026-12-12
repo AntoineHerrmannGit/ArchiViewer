@@ -156,17 +156,26 @@ public sealed class ManhattanEdgeRouter : IEdgeRouter
     /// <summary>Points du tracé, extrémités comprises, sans doublons consécutifs.</summary>
     public Point2D[] GetRoutePoints(SingleTargetRoute route)
     {
-        var points = new List<Point2D> { route.Start };
-        foreach (var point in GetWaypoints(route).Append(route.End))
+        var waypoints = GetWaypoints(route);
+        var points = new List<Point2D>(waypoints.Count + 2) { route.Start };
+        foreach (var point in waypoints)
         {
             if (points[^1] != point)
                 points.Add(point);
         }
+        if (points[^1] != route.End)
+            points.Add(route.End);
         return points.ToArray();
     }
 
-    public IReadOnlyList<PathSegment2D> BuildSegments(SingleTargetRoute route) =>
-        GetRoutePoints(route).Skip(1).Select(point => (PathSegment2D)new LineSegment2D(point)).ToArray();
+    public IReadOnlyList<PathSegment2D> BuildSegments(SingleTargetRoute route)
+    {
+        var points = GetRoutePoints(route);
+        var segments = new PathSegment2D[points.Length - 1];
+        for (var index = 1; index < points.Length; index++)
+            segments[index - 1] = new LineSegment2D(points[index]);
+        return segments;
+    }
 
     public IReadOnlyList<EdgeEditHandle> GetEditHandles(SingleTargetRoute route)
     {

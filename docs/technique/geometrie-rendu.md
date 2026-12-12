@@ -174,7 +174,11 @@ tracés sont donc calculés une fois par arrangement, avec leur ligne brisée et
 poignées d’édition** (la moitié du coût d’un tracé Manhattan) ; seuls les tracés retenus sont recalculés en entier à
 la fin. Le dénouage compte une seule fois les croisements d’un tracé de membre avec les liens hors du groupe ; le
 choix du chemin arrête de compter les défauts d’un essai dès qu’il ne peut plus battre le meilleur ni être gardé ;
-un lien ou un groupe déjà essayé depuis le dernier changement n’est pas réessayé. Le résultat est identique (vérifié
+un lien ou un groupe déjà essayé depuis le dernier changement n’est pas réessayé. Le cache mémorise aussi, par
+paire de lignes (comparées par identité), le croisement de deux tracés dès qu’ils ont plus de quatre paires de segments,
+et le nombre de formes traversées par un tracé (`TraceCache.Cross`, `ShapesCrossed`) : le dénouage et le choix du
+chemin comparent souvent les mêmes tracés (deux fois plus rapide sur les splines). Les ordres du dénouage sont des
+tableaux d’indices, les permutations sont calculées une fois. Le résultat est identique (vérifié
 sur 11 diagrammes, positions et tracés des deux optimiseurs) ; l’optimiseur physique est 3 à 4 fois plus rapide sur
 les diagrammes de dépendances.
 

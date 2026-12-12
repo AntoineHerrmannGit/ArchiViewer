@@ -19,6 +19,10 @@ internal static class EdgeEndUntangling
     /// <summary>Tours au plus sur l’ensemble des groupes : un échange peut en permettre un autre.</summary>
     private const int Passes = 3;
 
+    /// <summary>Permutations de 0 à n − 1 (identité exceptée), par nombre d’extrémités, calculées une fois.</summary>
+    private static readonly int[][][] PermutationTable =
+        Enumerable.Range(0, MaximumPermuted + 1).Select(count => Permutations(count).Skip(1).ToArray()).ToArray();
+
     public static void Apply(
         TraceCache traces, IReadOnlyList<EdgeLink> links, EdgeShape?[] shapes, EdgeEndOffsets[] offsets,
         IReadOnlyList<SpreadCluster> clusters)
@@ -26,7 +30,7 @@ internal static class EdgeEndUntangling
         var lines = new List<Point2D>?[links.Count];
         var boxes = new Rect2D?[links.Count];
         for (var index = 0; index < links.Count; index++)
-            (lines[index], boxes[index]) = LinkTraces.Trace(shapes[index]);
+            (lines[index], boxes[index]) = traces.Trace(shapes[index]);
 
         // Nombre de réordonnancements, et sa valeur au dernier essai de chaque groupe : un groupe essayé depuis le dernier
         // changement prendrait la même décision, il n’est pas réessayé.
@@ -43,7 +47,7 @@ internal static class EdgeEndUntangling
                     continue;
                 triedAt[cluster] = changes;
                 var members = cluster.Order.Select(end => end.Link).Distinct().ToArray();
-                var best = Crossings(members, links, lines, boxes);
+                var best = Crossings(traces, members, links, lines, boxes);
                 if (best == 0)
                     continue;
 
@@ -91,7 +95,7 @@ internal static class EdgeEndUntangling
                 for (var other = 0; other < links.Count; other++)
                 {
                     if (Array.IndexOf(members, other) < 0 && lines[other] is { } line && boxes[other] is { } box &&
-                        LinkTraces.Cross(links[link], trace.Line, trace.Box, links[other], line, box))
+                        traces.Cross(link, trace.Line, trace.Box, other, line, box))
                         outside[end, place]++;
                 }
             }
@@ -99,29 +103,39 @@ internal static class EdgeEndUntangling
 
         // Croisements de deux extrémités à deux places, mesurés depuis le lien d’indice le plus petit (comme le compte
         // initial) ; calculés à la demande.
-        var pairs = new Dictionary<(int, int, int, int), bool>();
+        // (0 : pas encore mesuré, 1 : ne se croisent pas, 2 : se croisent.) Tableau pour les petits groupes, dictionnaire
+        // au-delà (seuls les échanges de voisines y sont essayés).
+        var small = count <= MaximumPermuted;
+        var pairs = small ? new sbyte[count * count * count * count] : null;
+        var large = small ? null : new Dictionary<int, sbyte>();
         bool Cross(int first, int firstPlace, int second, int secondPlace)
         {
             if (original[first].Link > original[second].Link)
                 (first, firstPlace, second, secondPlace) = (second, secondPlace, first, firstPlace);
-            var key = (first, firstPlace, second, secondPlace);
-            if (!pairs.TryGetValue(key, out var crosses))
+            var key = ((first * count + firstPlace) * count + second) * count + secondPlace;
+            var known = pairs is not null ? pairs[key] : large!.GetValueOrDefault(key);
+            if (known == 0)
             {
                 var (a, b) = (at[first, firstPlace]!, at[second, secondPlace]!);
-                pairs[key] = crosses = LinkTraces.Cross(links[original[first].Link], a.Line, a.Box, links[original[second].Link], b.Line, b.Box);
+                known = traces.Cross(original[first].Link, a.Line, a.Box, original[second].Link, b.Line, b.Box) ? (sbyte)2 : (sbyte)1;
+                if (pairs is not null)
+                    pairs[key] = known;
+                else
+                    large![key] = known;
             }
-            return crosses;
+            return known == 2;
         }
 
-        (List<SpreadEnd> Order, int[] Places)? found = null;
+        int[]? found = null;
         var places = new int[count];
-        foreach (var candidate in Candidates(original))
+        foreach (var candidate in Candidates(count))
         {
-            // Place de chaque extrémité dans cet ordre ; un tracé impossible écarte l’ordre.
+            // Place de chaque extrémité dans cet ordre (candidate[place] : rang d’origine de l’extrémité) ; un tracé
+            // impossible écarte l’ordre.
             var possible = true;
             for (var place = 0; place < count && possible; place++)
             {
-                var end = original.IndexOf(candidate[place]);
+                var end = candidate[place];
                 places[end] = place;
                 possible = at[end, place] is not null;
             }
@@ -140,38 +154,49 @@ internal static class EdgeEndUntangling
             if (crossings < best)
             {
                 best = crossings;
-                found = (candidate, (int[])places.Clone());
+                found = candidate;
             }
         }
-        if (found is not { } kept)
+        if (found is null)
             return null;
+        var order = new List<SpreadEnd>(count);
         var keptTraces = new CachedTrace[count];
-        for (var end = 0; end < count; end++)
-            keptTraces[kept.Places[end]] = at[end, kept.Places[end]]!;
-        return (kept.Order, keptTraces);
+        for (var place = 0; place < count; place++)
+        {
+            order.Add(original[found[place]]);
+            keptTraces[place] = at[found[place], place]!;
+        }
+        return (order, keptTraces);
     }
 
     private static EdgeEndOffsets WithOffset(EdgeEndOffsets offsets, SpreadEnd end, Vector2D offset) =>
         end.IsSource ? offsets with { Source = offset } : offsets with { Target = offset };
 
     /// <summary>Ordres essayés : toutes les permutations (sauf l’ordre actuel) jusqu’à <see cref="MaximumPermuted"/> extrémités, sinon les échanges de voisines.</summary>
-    private static IEnumerable<List<SpreadEnd>> Candidates(List<SpreadEnd> order)
+    /// <summary>
+    /// Ordres essayés, l’ordre actuel excepté (chacun donne, pour chaque place, le rang d’origine de l’extrémité qui
+    /// l’occupe) : toutes les permutations jusqu’à <see cref="MaximumPermuted"/> extrémités, dans l’ordre
+    /// lexicographique ; au-delà, l’échange de deux voisines.
+    /// </summary>
+    private static IEnumerable<int[]> Candidates(int count)
     {
-        if (order.Count > MaximumPermuted)
-        {
-            for (var index = 0; index + 1 < order.Count; index++)
-            {
-                var swapped = order.ToList();
-                (swapped[index], swapped[index + 1]) = (swapped[index + 1], swapped[index]);
-                yield return swapped;
-            }
-            yield break;
-        }
-        foreach (var permutation in Permutations(order.Count).Skip(1))
-            yield return permutation.Select(index => order[index]).ToList();
+        if (count <= MaximumPermuted)
+            return PermutationTable[count];
+        return Swaps(count);
     }
 
-    /// <summary>Permutations de 0..count−1 dans l’ordre lexicographique, l’identité en premier.</summary>
+    private static IEnumerable<int[]> Swaps(int count)
+    {
+        for (var index = 0; index + 1 < count; index++)
+        {
+            var swapped = new int[count];
+            for (var place = 0; place < count; place++)
+                swapped[place] = place;
+            (swapped[index], swapped[index + 1]) = (swapped[index + 1], swapped[index]);
+            yield return swapped;
+        }
+    }
+
     private static IEnumerable<int[]> Permutations(int count)
     {
         var current = Enumerable.Range(0, count).ToArray();
@@ -191,11 +216,7 @@ internal static class EdgeEndUntangling
         }
     }
 
-    /// <summary>
-    /// Paires de liens qui se croisent, dont l’un au moins est dans <paramref name="members"/> (une paire compte une
-    /// fois, mesurée depuis le lien d’indice le plus petit quand les deux sont membres).
-    /// </summary>
-    private static int Crossings(int[] members, IReadOnlyList<EdgeLink> links, List<Point2D>?[] lines, Rect2D?[] boxes)
+    private static int Crossings(TraceCache traces, int[] members, IReadOnlyList<EdgeLink> links, List<Point2D>?[] lines, Rect2D?[] boxes)
     {
         var count = 0;
         foreach (var first in members)
@@ -205,7 +226,7 @@ internal static class EdgeEndUntangling
             for (var second = 0; second < links.Count; second++)
             {
                 var member = Array.IndexOf(members, second) >= 0;
-                if ((!member || second > first) && Cross(links, lines, boxes, first, a, firstBox, second))
+                if ((!member || second > first) && Cross(traces, lines, boxes, first, a, firstBox, second))
                     count++;
             }
         }
@@ -213,7 +234,7 @@ internal static class EdgeEndUntangling
     }
 
     private static bool Cross(
-        IReadOnlyList<EdgeLink> links, List<Point2D>?[] lines, Rect2D?[] boxes, int first, List<Point2D> a, Rect2D firstBox, int second) =>
+        TraceCache traces, List<Point2D>?[] lines, Rect2D?[] boxes, int first, List<Point2D> a, Rect2D firstBox, int second) =>
         lines[second] is { } b && boxes[second] is { } secondBox &&
-        LinkTraces.Cross(links[first], a, firstBox, links[second], b, secondBox);
+        traces.Cross(first, a, firstBox, second, b, secondBox);
 }

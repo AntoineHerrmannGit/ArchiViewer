@@ -29,7 +29,7 @@ internal static class ManhattanPathChoice
         var lines = new List<Point2D>?[links.Count];
         var boxes = new Rect2D?[links.Count];
         for (var index = 0; index < links.Count; index++)
-            (lines[index], boxes[index]) = LinkTraces.Trace(shapes[index]);
+            (lines[index], boxes[index]) = traces.Trace(shapes[index]);
 
         // Nombre de changements de chemin, et sa valeur au dernier essai de chaque lien : un lien essayé depuis le dernier
         // changement prendrait la même décision (rien n’a bougé autour de lui), il n’est pas réessayé.
@@ -49,7 +49,7 @@ internal static class ManhattanPathChoice
                     || triedAt[index] == changes)
                     continue;
                 triedAt[index] = changes;
-                var current = Faults(index, link, line, box, links, lines, boxes, obstacles, null)!.Value;
+                var current = Faults(traces, index, link, line, box, links, lines, boxes, obstacles, null)!.Value;
                 var shortExit = HasShortExit(link, line);
                 if (current == (0, 0) && !shortExit)
                     continue;
@@ -80,7 +80,7 @@ internal static class ManhattanPathChoice
                         limit = limit is { } value && bound is { } other ? (value.CompareTo(other) <= 0 ? value : other) : null;
                     }
                     if (limit is null ||
-                        Faults(index, link, candidate.Line, candidate.Box, links, lines, boxes, obstacles, limit) is not { } faults)
+                        Faults(traces, index, link, candidate.Line, candidate.Box, links, lines, boxes, obstacles, limit) is not { } faults)
                         continue;
                     if (best is null || (faults, corners, length).CompareTo((best.Value.Faults, best.Value.Corners, best.Value.Length)) < 0)
                         best = (trial, candidate.Shape, candidate.Line, candidate.Box, faults, corners, length);
@@ -129,10 +129,10 @@ internal static class ManhattanPathChoice
     /// compte s’arrête et renvoie null dès que les défauts la dépassent (ordre : formes, puis croisements).
     /// </summary>
     private static (int Shapes, int Crossings)? Faults(
-        int index, EdgeLink link, List<Point2D> line, Rect2D box, IReadOnlyList<EdgeLink> links,
+        TraceCache traces, int index, EdgeLink link, List<Point2D> line, Rect2D box, IReadOnlyList<EdgeLink> links,
         List<Point2D>?[] lines, Rect2D?[] boxes, IReadOnlyList<DiagramNode> obstacles, (int Shapes, int Crossings)? limit)
     {
-        var shapes = LinkTraces.ShapesCrossed(link, line, box, obstacles);
+        var shapes = traces.ShapesCrossed(link, line, box, obstacles);
         var maximum = int.MaxValue;
         if (limit is { } bound)
         {
@@ -145,7 +145,7 @@ internal static class ManhattanPathChoice
         for (var other = 0; other < links.Count; other++)
         {
             if (other != index && lines[other] is { } otherLine && boxes[other] is { } otherBox &&
-                LinkTraces.Cross(link, line, box, links[other], otherLine, otherBox) && ++crossings > maximum)
+                traces.Cross(index, line, box, other, otherLine, otherBox) && ++crossings > maximum)
                 return null;
         }
         return (shapes, crossings);

@@ -15,8 +15,9 @@ internal static class EdgeShapeAssembler
         SingleTargetRoute route, PathFigure2D figure, IReadOnlyList<EdgeEditHandle> handles, EdgeEndOffsets offsets)
     {
         var edge = route.Edge;
-        var (anchor, tangent) = GetMidpoint(figure);
-        var (first, last) = GetArrowDirections(figure);
+        var polygon = figure.GetControlPolygon();
+        var (anchor, tangent) = GetMidpoint(figure, polygon);
+        var (first, last) = GetArrowDirections(polygon);
         var end = figure.Segments.Count > 0 ? figure.Segments[^1].End : figure.Start;
         var isStroked = edge.StrokeStyle != LineStyle.Transparent;
         return new EdgeShape(
@@ -36,10 +37,10 @@ internal static class EdgeShapeAssembler
     /// Milieu de la figure, où s’ancre le libellé : à mi-longueur d’une ligne brisée, au paramètre ½ d’une courbe
     /// seule, sinon à mi-longueur de son approximation.
     /// </summary>
-    private static (Point2D Position, Vector2D Tangent) GetMidpoint(PathFigure2D figure)
+    private static (Point2D Position, Vector2D Tangent) GetMidpoint(PathFigure2D figure, Point2D[] polygon)
     {
-        if (figure.Segments.All(segment => segment is LineSegment2D))
-            return PolylineMath.GetMidpoint(figure.GetControlPolygon().ToArray());
+        if (polygon.Length == figure.Segments.Count + 1)
+            return PolylineMath.GetMidpoint(polygon);
         if (figure.Segments is [CubicBezierSegment2D cubic])
             return BezierMath.GetCubicPointAndTangent(figure.Start, cubic.Control1, cubic.Control2, cubic.End, 0.5);
         return PolylineMath.GetMidpoint(PathFlattening.Flatten(figure));
@@ -49,9 +50,11 @@ internal static class EdgeShapeAssembler
     /// Points qui orientent les flèches : la direction de la figure à son départ (First) et à son arrivée (Last), prise
     /// sur le premier et le dernier segment (point de contrôle d’une courbe, autre extrémité d’une droite).
     /// </summary>
-    public static (Point2D First, Point2D Last) GetArrowDirections(PathFigure2D figure)
+    public static (Point2D First, Point2D Last) GetArrowDirections(PathFigure2D figure) =>
+        GetArrowDirections(figure.GetControlPolygon());
+
+    private static (Point2D First, Point2D Last) GetArrowDirections(Point2D[] points)
     {
-        var points = figure.GetControlPolygon().ToArray();
         var (start, end) = (points[0], points[^1]);
         var first = end;
         for (var index = 1; index < points.Length; index++)
