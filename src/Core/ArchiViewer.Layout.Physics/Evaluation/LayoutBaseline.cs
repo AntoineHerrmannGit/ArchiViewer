@@ -11,8 +11,11 @@ internal sealed record LayoutBaseline(LayoutScore Score, int Near, int VisibleCr
     /// <summary>Fautes de départ, pour l’avancement.</summary>
     public LayoutFaults Faults => SearchProgress.Faults(Score);
 
-    public static LayoutBaseline Measure(LayoutEvaluator evaluator) =>
-        new(evaluator.Evaluate(), evaluator.FindEdgesNearShapes().Count, evaluator.CountVisibleCrossings());
+    public static LayoutBaseline Measure(LayoutEvaluator evaluator)
+    {
+        var routes = evaluator.BuildRoutes();
+        return new(evaluator.Evaluate(routes), evaluator.FindEdgesNearShapes(routes).Count, evaluator.CountVisibleCrossings(routes));
+    }
 
     /// <summary>Bilan d’une optimisation qui ne change rien.</summary>
     public LayoutReport Unchanged() => new(

@@ -167,6 +167,17 @@ tous les liens du document, et garde ce calcul tant qu’aucune modification n�
 il signale à la vue tous les liens : le dénouage d’une forme dépend des liens qui croisent les siens. Pendant un
 glissement, l’ordre étant figé, il ne signale que les autres liens des deux formes du lien.
 
+**Coût d’un arrangement** (`TraceCache`, 2026-12-12). Pendant un arrangement, les formes ne bougent pas : le tracé
+d’un lien ne dépend que de ses décalages, qui ne prennent que quelques valeurs, alors que l’écartement, le dénouage
+(jusqu’à 120 ordres par groupe) et le choix du chemin (15 chemins par lien) les essaient des milliers de fois. Les
+tracés sont donc calculés une fois par arrangement, avec leur ligne brisée et leur rectangle englobant, et **sans
+poignées d’édition** (la moitié du coût d’un tracé Manhattan) ; seuls les tracés retenus sont recalculés en entier à
+la fin. Le dénouage compte une seule fois les croisements d’un tracé de membre avec les liens hors du groupe ; le
+choix du chemin arrête de compter les défauts d’un essai dès qu’il ne peut plus battre le meilleur ni être gardé ;
+un lien ou un groupe déjà essayé depuis le dernier changement n’est pas réessayé. Le résultat est identique (vérifié
+sur 11 diagrammes, positions et tracés des deux optimiseurs) ; l’optimiseur physique est 3 à 4 fois plus rapide sur
+les diagrammes de dépendances.
+
 **Tracé de recherche** (`SearchShapes`, `SearchEdgeShapeBuilder`). L’optimiseur physique cherche d’abord avec
 l’ancien calcul (extrémités sur le rectangle englobant, `BoundingBoxAttachment`), plus proche de la droite entre
 les centres sur laquelle raisonnent ses heuristiques, puis affine avec le tracé dessiné

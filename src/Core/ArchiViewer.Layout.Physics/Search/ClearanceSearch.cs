@@ -28,8 +28,9 @@ internal static class ClearanceSearch
         CancellationToken cancellationToken)
     {
         var start = evaluator();
-        var near = start.FindEdgesNearShapes();
-        var visible = start.CountVisibleCrossings();
+        var startRoutes = start.BuildRoutes();
+        var near = start.FindEdgesNearShapes(startRoutes);
+        var visible = start.CountVisibleCrossings(startRoutes);
         var evaluations = 0;
         var improved = true;
         while (improved && near.Count > 0 && evaluations < options.MaximumClearanceEvaluations)
@@ -49,11 +50,13 @@ internal static class ClearanceSearch
                     model.SyncSatellites();
                     evaluations++;
 
+                    // Un seul calcul des tracés pour les trois mesures de la disposition essayée.
                     var trial = evaluator();
-                    var score = trial.Evaluate();
-                    var trialNear = trial.FindEdgesNearShapes();
+                    var routes = trial.BuildRoutes();
+                    var score = trial.Evaluate(routes);
+                    var trialNear = trial.FindEdgesNearShapes(routes);
                     if (score.Overlaps <= current.Overlaps && score.EdgesThroughShapes <= current.EdgesThroughShapes &&
-                        trialNear.Count < near.Count && trial.CountVisibleCrossings() is var trialVisible && trialVisible <= visible)
+                        trialNear.Count < near.Count && trial.CountVisibleCrossings(routes) is var trialVisible && trialVisible <= visible)
                     {
                         current = score;
                         near = trialNear;

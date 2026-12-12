@@ -49,18 +49,20 @@ public static class EdgeEndSpreading
                 paths[index] = frozen.Paths.TryGetValue(links[index].Edge.Id, out var path) ? path : null;
         }
 
-        var (shapes, offsets, clusters) = Spread(builder, links, paths, untangle: frozen is null, frozen);
+        var traces = new TraceCache(builder, links);
+        var (shapes, offsets, clusters) = Spread(traces, links, paths, untangle: frozen is null, frozen);
         if (frozen is null)
         {
             obstacles ??= links.SelectMany(link => new[] { link.Source, link.Target }).DistinctBy(node => node.Id).ToList();
-            if (ManhattanPathChoice.Apply(builder, links, shapes, offsets, obstacles))
+            if (ManhattanPathChoice.Apply(traces, links, shapes, offsets, obstacles))
             {
                 for (var index = 0; index < links.Count; index++)
                     paths[index] = offsets[index].Path;
-                (shapes, _, clusters) = Spread(builder, links, paths, untangle: true, null);
+                (shapes, _, clusters) = Spread(traces, links, paths, untangle: true, null);
             }
         }
 
+        traces.Complete(shapes);
         var chosen = new Dictionary<Guid, ManhattanPath>();
         for (var index = 0; index < links.Count; index++)
         {
@@ -72,14 +74,14 @@ public static class EdgeEndSpreading
 
     /// <summary>Formes avec les chemins donnés : écartement, dénouage (si demandé) et pistes.</summary>
     private static (EdgeShape?[] Shapes, EdgeEndOffsets[] Offsets, List<SpreadCluster> Clusters) Spread(
-        IEdgeShapeBuilder builder, IReadOnlyList<EdgeLink> links, ManhattanPath?[] paths, bool untangle, EdgeLayoutMemory? frozen)
+        TraceCache traces, IReadOnlyList<EdgeLink> links, ManhattanPath?[] paths, bool untangle, EdgeLayoutMemory? frozen)
     {
         var shapes = new EdgeShape?[links.Count];
         var offsets = new EdgeEndOffsets[links.Count];
         for (var index = 0; index < links.Count; index++)
         {
             offsets[index] = new EdgeEndOffsets(default, default, 0, paths[index]);
-            shapes[index] = TryBuild(builder, links[index], offsets[index]);
+            shapes[index] = traces.Build(index, offsets[index]);
         }
 
         var clusters = CreateClusters(links, shapes, frozen);
@@ -95,10 +97,10 @@ public static class EdgeEndSpreading
         for (var index = 0; index < links.Count; index++)
         {
             if (shapes[index] is not null && (offsets[index].Source.LengthSquared > 0 || offsets[index].Target.LengthSquared > 0))
-                shapes[index] = TryBuild(builder, links[index], offsets[index]) ?? shapes[index];
+                shapes[index] = traces.Build(index, offsets[index]) ?? shapes[index];
         }
         if (untangle)
-            EdgeEndUntangling.Apply(builder, links, shapes, offsets, clusters);
+            EdgeEndUntangling.Apply(traces, links, shapes, offsets, clusters);
 
         var tracks = ManhattanTrackSpreading.Compute(links, shapes, offsets);
         for (var index = 0; index < links.Count; index++)
@@ -106,7 +108,7 @@ public static class EdgeEndSpreading
             if (shapes[index] is null || tracks[index] == 0)
                 continue;
             offsets[index] = offsets[index] with { Track = tracks[index] };
-            shapes[index] = TryBuild(builder, links[index], offsets[index]) ?? shapes[index];
+            shapes[index] = traces.Build(index, offsets[index]) ?? shapes[index];
         }
         return (shapes, offsets, clusters);
     }

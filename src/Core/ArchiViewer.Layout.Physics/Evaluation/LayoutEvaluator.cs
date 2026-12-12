@@ -16,13 +16,17 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     /// <summary>Points calculés le long d’une courbe de Bézier pour la remplacer par une ligne brisée.</summary>
     public const int CurveSamples = PathFlattening.CurveSamples;
 
-    public LayoutScore Evaluate() => Evaluate(out _);
+    public LayoutScore Evaluate() => Evaluate(BuildRoutes(), out _);
+
+    /// <summary>Note de la disposition, avec des tracés déjà calculés pour elle (<see cref="BuildRoutes"/>).</summary>
+    public LayoutScore Evaluate(LinkRoutes routes) => Evaluate(routes, out _);
 
     /// <summary>Évalue la disposition et renvoie les paires de liens qui se croisent (indices dans <see cref="LayoutModel.Links"/>).</summary>
-    public LayoutScore Evaluate(out IReadOnlyList<(int First, int Second)> crossingPairs)
+    public LayoutScore Evaluate(out IReadOnlyList<(int First, int Second)> crossingPairs) => Evaluate(BuildRoutes(), out crossingPairs);
+
+    private LayoutScore Evaluate(LinkRoutes routes, out IReadOnlyList<(int First, int Second)> crossingPairs)
     {
         var rects = Enumerable.Range(0, model.Count).Select(model.GetRect).ToArray();
-        var routes = BuildRoutes();
         var polylines = routes.Polylines;
 
         var (overlaps, spacingShortfall) = MeasureSpacing(rects);
@@ -152,10 +156,13 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     /// <see cref="PhysicsLayoutOptions.EdgeShapeClearance"/> de son contour (mêmes formes ignorées que pour les liens
     /// qui passent sous une forme) : (indice du lien, forme, segment le plus proche en cause).
     /// </summary>
-    public List<(int Link, int Body, Point2D From, Point2D To)> FindEdgesNearShapes()
+    public List<(int Link, int Body, Point2D From, Point2D To)> FindEdgesNearShapes() => FindEdgesNearShapes(BuildRoutes());
+
+    /// <summary>Liens trop près d’une forme, avec des tracés déjà calculés pour la disposition.</summary>
+    public List<(int Link, int Body, Point2D From, Point2D To)> FindEdgesNearShapes(LinkRoutes routes)
     {
         var rects = Enumerable.Range(0, model.Count).Select(model.GetRect).ToArray();
-        var polylines = BuildRoutes().Polylines;
+        var polylines = routes.Polylines;
         var through = FindEdgesThroughShapes(rects, polylines).Select(found => (found.Link, found.Body)).ToHashSet();
         var found = new List<(int, int, Point2D, Point2D)>();
         for (var index = 0; index < model.Links.Count; index++)
@@ -212,10 +219,13 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     /// si bien qu’un lien qui passe entre la pointe d’une flèche et sa forme la croise. La recherche compte sans ce
     /// prolongement (plus rapide, et suffisant pour démêler) ; le bilan et le dégagement final comptent avec.
     /// </summary>
-    public int CountVisibleCrossings()
+    public int CountVisibleCrossings() => CountVisibleCrossings(BuildRoutes());
+
+    /// <summary>Croisements visibles, avec des tracés déjà calculés pour la disposition.</summary>
+    public int CountVisibleCrossings(LinkRoutes routes)
     {
         var rects = Enumerable.Range(0, model.Count).Select(model.GetRect).ToArray();
-        return FindCrossings(rects, BuildRoutes().Polylines.Select(line => PolylineMath.ExtendEnds(line, NodeOutline.ArrowGap + 1)).ToArray()).Count;
+        return FindCrossings(rects, routes.Polylines.Select(line => PolylineMath.ExtendEnds(line, NodeOutline.ArrowGap + 1)).ToArray()).Count;
     }
 
     /// <summary>

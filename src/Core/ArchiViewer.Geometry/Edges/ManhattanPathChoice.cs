@@ -23,13 +23,19 @@ internal static class ManhattanPathChoice
     /// jour pour les liens changés, mais l’écartement est à refaire).
     /// </summary>
     public static bool Apply(
-        IEdgeShapeBuilder builder, IReadOnlyList<EdgeLink> links, EdgeShape?[] shapes, EdgeEndOffsets[] offsets,
+        TraceCache traces, IReadOnlyList<EdgeLink> links, EdgeShape?[] shapes, EdgeEndOffsets[] offsets,
         IReadOnlyList<DiagramNode> obstacles)
     {
         var lines = new List<Point2D>?[links.Count];
         var boxes = new Rect2D?[links.Count];
         for (var index = 0; index < links.Count; index++)
             (lines[index], boxes[index]) = LinkTraces.Trace(shapes[index]);
+
+        // Nombre de changements de chemin, et sa valeur au dernier essai de chaque lien : un lien essayé depuis le dernier
+        // changement prendrait la même décision (rien n’a bougé autour de lui), il n’est pas réessayé.
+        var changes = 0;
+        var triedAt = new int[links.Count];
+        Array.Fill(triedAt, -1);
 
         var changed = false;
         for (var pass = 0; pass < Passes; pass++)
@@ -39,9 +45,11 @@ internal static class ManhattanPathChoice
             {
                 var link = links[index];
                 if (link.Edge.Routing != EdgeRouting.Manhattan || link.Edge.HasWaypoints || link.Source.Id == link.Target.Id
-                    || shapes[index] is not { } shape || lines[index] is not { } line || boxes[index] is not { } box)
+                    || shapes[index] is not { } shape || lines[index] is not { } line || boxes[index] is not { } box
+                    || triedAt[index] == changes)
                     continue;
-                var current = Faults(index, link, line, box, links, lines, boxes, obstacles);
+                triedAt[index] = changes;
+                var current = Faults(index, link, line, box, links, lines, boxes, obstacles, null)!.Value;
                 var shortExit = HasShortExit(link, line);
                 if (current == (0, 0) && !shortExit)
                     continue;
@@ -59,19 +67,30 @@ internal static class ManhattanPathChoice
                         Source = path.Source == currentPath.Source ? offsets[index].Source : default,
                         Target = path.Target == currentPath.Target ? offsets[index].Target : default,
                     };
-                    if (EdgeEndSpreading.TryBuild(builder, link, trial) is not { } candidate || PathOf(candidate) != path)
+                    if (traces.Get(index, trial) is not { } candidate || PathOf(candidate.Shape) != path)
                         continue;
-                    var (trialLine, trialBox) = LinkTraces.Trace(candidate);
-                    var faults = Faults(index, link, trialLine!, trialBox!.Value, links, lines, boxes, obstacles);
-                    var (corners, length) = (trialLine!.Count - 2, PolylineMath.GetLength(trialLine));
+                    var (corners, length) = (candidate.Line.Count - 2, PolylineMath.GetLength(candidate.Line));
+
+                    // Seul compte un chemin qui serait gardé (moins de défauts que le tracé actuel, ou autant pour une
+                    // sortie trop courte) et qui battrait le meilleur essai : le compte s’arrête dès qu’il les dépasse.
+                    var limit = shortExit ? current : Before(current);
+                    if (best is { } leader)
+                    {
+                        var bound = (corners, length).CompareTo((leader.Corners, leader.Length)) < 0 ? leader.Faults : Before(leader.Faults);
+                        limit = limit is { } value && bound is { } other ? (value.CompareTo(other) <= 0 ? value : other) : null;
+                    }
+                    if (limit is null ||
+                        Faults(index, link, candidate.Line, candidate.Box, links, lines, boxes, obstacles, limit) is not { } faults)
+                        continue;
                     if (best is null || (faults, corners, length).CompareTo((best.Value.Faults, best.Value.Corners, best.Value.Length)) < 0)
-                        best = (trial, candidate, trialLine, trialBox.Value, faults, corners, length);
+                        best = (trial, candidate.Shape, candidate.Line, candidate.Box, faults, corners, length);
                 }
 
                 if (best is { } kept && (kept.Faults.CompareTo(current) < 0 || (shortExit && kept.Faults.CompareTo(current) <= 0)))
                 {
                     (offsets[index], shapes[index], lines[index], boxes[index]) = (kept.Offsets, kept.Shape, kept.Line, kept.Box);
                     improved = changed = true;
+                    changes++;
                 }
             }
             if (!improved)
@@ -105,18 +124,36 @@ internal static class ManhattanPathChoice
             || Distance(NodeGeometry.GetBounds(link.Target), line[^2]) < ManhattanPaths.ExitLength - tolerance;
     }
 
-    /// <summary>Défauts d’un lien : formes traversées, puis croisements avec les autres liens.</summary>
-    private static (int Shapes, int Crossings) Faults(
+    /// <summary>
+    /// Défauts d’un lien : formes traversées, puis croisements avec les autres liens. Avec <paramref name="limit"/>, le
+    /// compte s’arrête et renvoie null dès que les défauts la dépassent (ordre : formes, puis croisements).
+    /// </summary>
+    private static (int Shapes, int Crossings)? Faults(
         int index, EdgeLink link, List<Point2D> line, Rect2D box, IReadOnlyList<EdgeLink> links,
-        List<Point2D>?[] lines, Rect2D?[] boxes, IReadOnlyList<DiagramNode> obstacles)
+        List<Point2D>?[] lines, Rect2D?[] boxes, IReadOnlyList<DiagramNode> obstacles, (int Shapes, int Crossings)? limit)
     {
+        var shapes = LinkTraces.ShapesCrossed(link, line, box, obstacles);
+        var maximum = int.MaxValue;
+        if (limit is { } bound)
+        {
+            if (shapes > bound.Shapes)
+                return null;
+            if (shapes == bound.Shapes)
+                maximum = bound.Crossings;
+        }
         var crossings = 0;
         for (var other = 0; other < links.Count; other++)
         {
             if (other != index && lines[other] is { } otherLine && boxes[other] is { } otherBox &&
-                LinkTraces.Cross(link, line, box, links[other], otherLine, otherBox))
-                crossings++;
+                LinkTraces.Cross(link, line, box, links[other], otherLine, otherBox) && ++crossings > maximum)
+                return null;
         }
-        return (LinkTraces.ShapesCrossed(link, line, box, obstacles), crossings);
+        return (shapes, crossings);
     }
+
+    /// <summary>Défauts juste inférieurs (null s’il n’y en a pas : aucun défaut).</summary>
+    private static (int Shapes, int Crossings)? Before((int Shapes, int Crossings) faults) =>
+        faults.Crossings > 0 ? (faults.Shapes, faults.Crossings - 1)
+        : faults.Shapes > 0 ? (faults.Shapes - 1, int.MaxValue)
+        : null;
 }

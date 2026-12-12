@@ -20,7 +20,14 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
     public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target) =>
         Build(edge, source, target, EdgeEndOffsets.None);
 
-    public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
+    public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets) =>
+        Build(edge, source, target, offsets, withHandles: true);
+
+    /// <summary>
+    /// Forme du lien ; sans <paramref name="withHandles"/>, ses poignées d’édition ne sont pas calculées (la moitié du
+    /// coût d’un tracé Manhattan) : pour les tracés essayés pendant un arrangement, dont seul le retenu est affiché.
+    /// </summary>
+    internal EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets, bool withHandles)
     {
         ArgumentNullException.ThrowIfNull(edge);
         ArgumentNullException.ThrowIfNull(source);
@@ -28,7 +35,7 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
         var router = routers.Get(edge.Routing);
         var route = CreateRoute(edge, source, target, offsets);
         var figure = EdgeClipping.Clip(new PathFigure2D(route.Start, router.BuildSegments(route)), source, target);
-        return EdgeShapeAssembler.Assemble(route, figure, router.GetEditHandles(route), offsets);
+        return EdgeShapeAssembler.Assemble(route, figure, withHandles ? router.GetEditHandles(route) : [], offsets);
     }
 
     public IReadOnlyList<EdgeShape?> BuildAll(IReadOnlyList<EdgeLink> links) => EdgeEndSpreading.BuildAll(this, links);

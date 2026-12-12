@@ -20,21 +20,28 @@ internal static class EdgeEndUntangling
     private const int Passes = 3;
 
     public static void Apply(
-        IEdgeShapeBuilder builder, IReadOnlyList<EdgeLink> links, EdgeShape?[] shapes, EdgeEndOffsets[] offsets,
+        TraceCache traces, IReadOnlyList<EdgeLink> links, EdgeShape?[] shapes, EdgeEndOffsets[] offsets,
         IReadOnlyList<SpreadCluster> clusters)
     {
         var lines = new List<Point2D>?[links.Count];
         var boxes = new Rect2D?[links.Count];
         for (var index = 0; index < links.Count; index++)
-            (lines[index], boxes[index]) = Trace(shapes[index]);
+            (lines[index], boxes[index]) = LinkTraces.Trace(shapes[index]);
+
+        // Nombre de réordonnancements, et sa valeur au dernier essai de chaque groupe : un groupe essayé depuis le dernier
+        // changement prendrait la même décision, il n’est pas réessayé.
+        var changes = 0;
+        var triedAt = new Dictionary<SpreadCluster, int>(ReferenceEqualityComparer.Instance);
 
         for (var pass = 0; pass < Passes; pass++)
         {
             var improved = false;
             foreach (var cluster in clusters)
             {
-                if (cluster.Order.Count < 2 || cluster.Positions.Distinct().Count() < 2)
+                if (cluster.Order.Count < 2 || cluster.Positions.Distinct().Count() < 2 ||
+                    triedAt.TryGetValue(cluster, out var tried) && tried == changes)
                     continue;
+                triedAt[cluster] = changes;
                 var members = cluster.Order.Select(end => end.Link).Distinct().ToArray();
                 var best = Crossings(members, links, lines, boxes);
                 if (best == 0)
@@ -42,13 +49,16 @@ internal static class EdgeEndUntangling
 
                 var original = cluster.Order;
                 var saved = members.Select(link => (offsets[link], shapes[link], lines[link], boxes[link])).ToArray();
+                // Les liens hors du groupe ne bougent pas pendant l’essai des ordres : leurs croisements avec un tracé
+                // donné d’un membre sont comptés une fois.
+                var outside = new Dictionary<List<Point2D>, int>(ReferenceEqualityComparer.Instance);
                 (List<SpreadEnd> Order, (EdgeEndOffsets, EdgeShape?, List<Point2D>?, Rect2D?)[] State)? found = null;
                 foreach (var candidate in Candidates(original))
                 {
                     cluster.Order = candidate;
-                    if (Rebuild(builder, links, shapes, offsets, lines, boxes, cluster, members))
+                    if (Rebuild(traces, shapes, offsets, lines, boxes, cluster, members))
                     {
-                        var crossings = Crossings(members, links, lines, boxes);
+                        var crossings = Crossings(members, links, lines, boxes, outside);
                         if (crossings < best)
                         {
                             best = crossings;
@@ -64,6 +74,7 @@ internal static class EdgeEndUntangling
                     cluster.Order = kept.Order;
                     Restore(members, kept.State, shapes, offsets, lines, boxes);
                     improved = true;
+                    changes++;
                 }
             }
             if (!improved)
@@ -73,7 +84,7 @@ internal static class EdgeEndUntangling
 
     /// <summary>Applique l’ordre du groupe et retrace ses liens ; faux si un tracé devient impossible.</summary>
     private static bool Rebuild(
-        IEdgeShapeBuilder builder, IReadOnlyList<EdgeLink> links, EdgeShape?[] shapes, EdgeEndOffsets[] offsets,
+        TraceCache traces, EdgeShape?[] shapes, EdgeEndOffsets[] offsets,
         List<Point2D>?[] lines, Rect2D?[] boxes, SpreadCluster cluster, int[] members)
     {
         foreach (var (end, offset) in cluster.Offsets())
@@ -84,10 +95,9 @@ internal static class EdgeEndUntangling
         }
         foreach (var link in members)
         {
-            if (EdgeEndSpreading.TryBuild(builder, links[link], offsets[link]) is not { } shape)
+            if (traces.Get(link, offsets[link]) is not { } trace)
                 return false;
-            shapes[link] = shape;
-            (lines[link], boxes[link]) = Trace(shape);
+            (shapes[link], lines[link], boxes[link]) = (trace.Shape, trace.Line, trace.Box);
         }
         return true;
     }
@@ -137,25 +147,42 @@ internal static class EdgeEndUntangling
         }
     }
 
-    /// <summary>Paires de liens qui se croisent, dont l’un au moins est dans <paramref name="members"/>.</summary>
-    private static int Crossings(int[] members, IReadOnlyList<EdgeLink> links, List<Point2D>?[] lines, Rect2D?[] boxes)
+    /// <summary>
+    /// Paires de liens qui se croisent, dont l’un au moins est dans <paramref name="members"/> (une paire compte une
+    /// fois). <paramref name="outside"/> garde, par tracé d’un membre, ses croisements avec les liens hors du groupe.
+    /// </summary>
+    private static int Crossings(
+        int[] members, IReadOnlyList<EdgeLink> links, List<Point2D>?[] lines, Rect2D?[] boxes,
+        Dictionary<List<Point2D>, int>? outside = null)
     {
         var count = 0;
         foreach (var first in members)
         {
             if (lines[first] is not { } a || boxes[first] is not { } firstBox)
                 continue;
-            for (var second = 0; second < links.Count; second++)
+            if (outside is null || !outside.TryGetValue(a, out var external))
             {
-                if (second == first || (second < first && members.Contains(second)))
-                    continue;
-                if (lines[second] is { } b && boxes[second] is { } secondBox &&
-                    LinkTraces.Cross(links[first], a, firstBox, links[second], b, secondBox))
+                external = 0;
+                for (var second = 0; second < links.Count; second++)
+                {
+                    if (Array.IndexOf(members, second) < 0 && Cross(links, lines, boxes, first, a, firstBox, second))
+                        external++;
+                }
+                outside?.Add(a, external);
+            }
+            count += external;
+            // Deux membres : la paire compte une fois, mesurée depuis le lien d’indice le plus petit.
+            foreach (var second in members)
+            {
+                if (second > first && Cross(links, lines, boxes, first, a, firstBox, second))
                     count++;
             }
         }
         return count;
     }
 
-    private static (List<Point2D>? Line, Rect2D? Box) Trace(EdgeShape? shape) => LinkTraces.Trace(shape);
+    private static bool Cross(
+        IReadOnlyList<EdgeLink> links, List<Point2D>?[] lines, Rect2D?[] boxes, int first, List<Point2D> a, Rect2D firstBox, int second) =>
+        lines[second] is { } b && boxes[second] is { } secondBox &&
+        LinkTraces.Cross(links[first], a, firstBox, links[second], b, secondBox);
 }
