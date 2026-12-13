@@ -8,15 +8,6 @@ public sealed partial class DiagramViewModel
 {
     // ----- Formes -----
 
-    public void AddNode(DiagramShapeKind shape)
-    {
-        FinishTitleEdit(commit: true);
-        var node = Editor.AddNode(shape, ViewportCenter, CanvasSize);
-        AfterEdit();
-        SelectNode(node.Id);
-        Status.Message = "Forme ajoutée";
-    }
-
     /// <summary>
     /// Ajoute une forme préparée (modèle de bibliothèque) : au centre de la vue, en cascade, ou exactement à
     /// <paramref name="position"/> pour un glisser-déposer. Une seule entrée d’historique.

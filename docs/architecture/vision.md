@@ -91,8 +91,9 @@ Elles sont classées par rapport effort/valeur estimé.
 3. **Routage évitant les obstacles.** En partie fait : un lien Manhattan qui passe sous une forme ou croise d’autres
    liens choisit un autre chemin parmi 16 (L, U, détours). Un vrai routeur de contournement (chemin le plus court
    dans une grille d’obstacles) reste possible.
-4. **Bibliothèques de formes.** Fait : trois bibliothèques fournies (`ArchiViewer.ShapeLibrary`), qui créent des
-   formes « Icône » (logo vectoriel sans cadre, titre dessous). Suite possible : bibliothèques personnelles
+4. **Bibliothèques de formes.** Fait : quatre bibliothèques fournies (`ArchiViewer.ShapeLibrary`) ; « Formes de base »
+   crée les types de forme géométriques, les trois autres des formes « Icône » (logo vectoriel sans cadre, titre
+   dessous). La boîte à outils les présente toutes de la même manière (2026-12-13). Suite possible : bibliothèques personnelles
    (« Enregistrer comme modèle », fichiers dans `%AppData%`) ; le contrat `IShapeLibrary` le permet sans reprise.
 5. **Export SVG** vectoriel. Il s’ajoute comme un nouvel `IDiagramExporter` ; la géométrie hors WPF est déjà
    disponible.

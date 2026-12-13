@@ -15,13 +15,13 @@ public sealed class DiagramEditorTests
     // ----- Formes -----
 
     [Theory]
-    [InlineData(DiagramShapeKind.Rectangle, "Nouvelle forme")]
-    [InlineData(DiagramShapeKind.Ellipse, "Étape")]
-    [InlineData(DiagramShapeKind.Diamond, "Décision")]
-    public void AddNode_TitreParDefautEtHauteur100(DiagramShapeKind shape, string title)
+    [InlineData(DiagramShapeKind.Rectangle)]
+    [InlineData(DiagramShapeKind.Ellipse)]
+    [InlineData(DiagramShapeKind.Diamond)]
+    public void AddNode_CentreEtHauteur100(DiagramShapeKind shape)
     {
-        var node = Editor.AddNode(shape, new Point2D(1000, 500), new Size2D(1800, 1100));
-        Assert.Equal(title, node.Title);
+        var node = Editor.AddShape(shape, new Point2D(1000, 500), new Size2D(1800, 1100), "Étape");
+        Assert.Equal("Étape", node.Title);
         Assert.Equal(100, node.Height);
         Assert.Equal((1000 - 90, 500 - 50), (node.X, node.Y));
         Assert.Equal(LineStyle.Solid, node.BorderStyle);
@@ -32,7 +32,7 @@ public sealed class DiagramEditorTests
     [Fact]
     public void AddNode_TexteMesureSansContour()
     {
-        var node = Editor.AddNode(DiagramShapeKind.Text, new Point2D(1000, 500), new Size2D(1800, 1100));
+        var node = Editor.AddShape(DiagramShapeKind.Text, new Point2D(1000, 500), new Size2D(1800, 1100), "Texte");
         Assert.Equal("Texte", node.Title);
         Assert.Equal(Math.Ceiling(19d + 8), node.Height);
         Assert.Equal(("Texte", 172d), _fixture.Measurer.Calls[^1]);
@@ -44,11 +44,11 @@ public sealed class DiagramEditorTests
     public void AddNode_EnCascadeEtDansLeCanevas()
     {
         var size = new Size2D(1800, 1100);
-        Editor.AddNode(DiagramShapeKind.Rectangle, new Point2D(1000, 500), size);
-        var second = Editor.AddNode(DiagramShapeKind.Rectangle, new Point2D(1000, 500), size);
+        Editor.AddShape(DiagramShapeKind.Rectangle, new Point2D(1000, 500), size);
+        var second = Editor.AddShape(DiagramShapeKind.Rectangle, new Point2D(1000, 500), size);
         Assert.Equal(1000 - 90 + 35, second.X);
 
-        var corner = Editor.AddNode(DiagramShapeKind.Rectangle, new Point2D(-500, 5000), size);
+        var corner = Editor.AddShape(DiagramShapeKind.Rectangle, new Point2D(-500, 5000), size);
         Assert.Equal((0, 1000), (corner.X, corner.Y));
     }
 
@@ -57,14 +57,14 @@ public sealed class DiagramEditorTests
     {
         var a = _fixture.Node();
         _fixture.Load([a]);
-        var node = Editor.AddNode(DiagramShapeKind.Ellipse, new Point2D(0, 0), new Size2D(1800, 1100));
+        var node = Editor.AddShape(DiagramShapeKind.Ellipse, new Point2D(0, 0), new Size2D(1800, 1100));
         Assert.Equal(node.Id, Editor.GetLayerEntries()[^1].Id);
     }
 
     [Fact]
     public void TexteDevenantRectangle_RetrouveLaHauteur100_EtInversement()
     {
-        var node = Editor.AddNode(DiagramShapeKind.Text, new Point2D(500, 500), new Size2D(1800, 1100));
+        var node = Editor.AddShape(DiagramShapeKind.Text, new Point2D(500, 500), new Size2D(1800, 1100));
         Editor.SetShape([node.Id], DiagramShapeKind.Rectangle);
         Assert.Equal(100, node.Height);
 
@@ -75,7 +75,7 @@ public sealed class DiagramEditorTests
     [Fact]
     public void TitreDUnTexte_RecalculeLaHauteur()
     {
-        var node = Editor.AddNode(DiagramShapeKind.Text, new Point2D(500, 500), new Size2D(1800, 1100));
+        var node = Editor.AddShape(DiagramShapeKind.Text, new Point2D(500, 500), new Size2D(1800, 1100));
         Editor.SetNodeTitle(node.Id, "ligne 1\nligne 2\nligne 3");
         Assert.Equal(3 * 19 + 8, node.Height);
     }

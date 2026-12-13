@@ -11,6 +11,7 @@ public static class ShapeLibraryServiceCollectionExtensions
     public static IServiceCollection AddArchiViewerShapeLibrary(this IServiceCollection services)
     {
         services.TryAddSingleton<IShapeLibraryCatalog, ShapeLibraryCatalog>();
+        services.AddShapeLibrary<BasicShapesLibrary>();
         services.AddShapeLibrary<InfrastructureLibrary>();
         services.AddShapeLibrary<ClientsLibrary>();
         services.AddShapeLibrary<SecurityLibrary>();

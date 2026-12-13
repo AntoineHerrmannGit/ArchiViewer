@@ -25,7 +25,7 @@ public sealed class BackgroundAndShutdownTests : IDisposable
         using var gate = new GatedLayoutEngine();
         using var fixture = WithGate(gate);
         fixture.Load([Node(100, 100), Node(400, 100)]);
-        fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         var diagram = fixture.Diagram;
 
         var optimization = fixture.Shell.Toolbox.OptimizeCommand.ExecuteAsync(null);
@@ -43,7 +43,7 @@ public sealed class BackgroundAndShutdownTests : IDisposable
 
         // Le reste de l’application répond : on peut ouvrir un autre onglet et y travailler.
         fixture.Shell.NewCommand.Execute(null);
-        fixture.Shell.Diagram.AddNode(DiagramShapeKind.Ellipse);
+        fixture.Shell.Diagram.AddShape(DiagramShapeKind.Ellipse);
         Assert.Equal(2, fixture.Shell.Documents.Count);
         Assert.False(fixture.Shell.Diagram.IsBusy);
 
@@ -132,7 +132,7 @@ public sealed class BackgroundAndShutdownTests : IDisposable
     [Fact]
     public void Quitter_Annuler_ResteOuvert()
     {
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         _fixture.Dialogs.YesNoCancelResult = null;
 
         Assert.False(_fixture.Shell.ConfirmShutdown());
@@ -142,7 +142,7 @@ public sealed class BackgroundAndShutdownTests : IDisposable
     [Fact]
     public void Quitter_Non_SansEnregistrer()
     {
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         _fixture.Dialogs.YesNoCancelResult = false;
 
         Assert.True(_fixture.Shell.ConfirmShutdown());
@@ -153,10 +153,10 @@ public sealed class BackgroundAndShutdownTests : IDisposable
     public void Quitter_Oui_EnregistreChaqueDiagrammeModifie()
     {
         var shell = _fixture.Shell;
-        shell.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        shell.Diagram.AddShape(DiagramShapeKind.Rectangle);
         shell.NewCommand.Execute(null);
         shell.NewCommand.Execute(null);
-        shell.Diagram.AddNode(DiagramShapeKind.Ellipse);
+        shell.Diagram.AddShape(DiagramShapeKind.Ellipse);
         var first = _fixture.Directory.File("Premier.json");
         var second = _fixture.Directory.File("Second.json");
         _fixture.Dialogs.SaveResults.Enqueue(first);
@@ -176,7 +176,7 @@ public sealed class BackgroundAndShutdownTests : IDisposable
     [Fact]
     public void Quitter_Oui_EnregistrementAbandonne_ResteOuvert()
     {
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         _fixture.Dialogs.YesNoCancelResult = true;
 
         Assert.False(_fixture.Shell.ConfirmShutdown());

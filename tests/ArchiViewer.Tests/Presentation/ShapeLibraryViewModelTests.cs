@@ -20,21 +20,21 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
     {
         Assert.True(Libraries.HasLibraries);
         Assert.False(Libraries.HasNoMatch);
-        Assert.Equal(["Infrastructure", "Clients", "Sécurité et suivi"], Libraries.Groups.Select(group => group.Name));
+        Assert.Equal(["Formes de base", "Infrastructure", "Clients", "Sécurité et suivi"], Libraries.Groups.Select(group => group.Name));
     }
 
     [Fact]
-    public void MenuEtBibliotheques_RepliesParDefaut_DepliesParLaRecherche()
+    public void FormesDeBaseDepliees_AutresRepliees_DepliesParLaRecherche()
     {
-        Assert.False(_fixture.Shell.Toolbox.Sections.AreLibrariesOpen);
-        Assert.All(Libraries.Groups, group => Assert.False(group.IsExpanded));
+        Assert.Equal([true, false, false, false], Libraries.Groups.Select(group => group.IsExpanded));
 
-        Libraries.Groups[1].IsExpanded = true;
+        Libraries.Groups[0].IsExpanded = false;
+        Libraries.Groups[2].IsExpanded = true;
         Libraries.SearchText = "e";
         Assert.All(Libraries.Groups, group => Assert.True(group.IsExpanded));
 
         Libraries.SearchText = "";
-        Assert.Equal([false, true, false], Libraries.Groups.Select(group => group.IsExpanded));
+        Assert.Equal([false, false, true, false], Libraries.Groups.Select(group => group.IsExpanded));
     }
 
     [Fact]
@@ -50,8 +50,27 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
         Assert.True(Libraries.HasNoMatch);
 
         Libraries.SearchText = "";
-        Assert.Equal(3, Libraries.Groups.Count);
+        Assert.Equal(4, Libraries.Groups.Count);
         Assert.False(Libraries.HasNoMatch);
+    }
+
+    [Fact]
+    public void Recherche_TrouveLesFormesDeBase()
+    {
+        Libraries.SearchText = "decision";
+        var group = Assert.Single(Libraries.Groups);
+        Assert.Equal(("Formes de base", "Losange"), (group.Name, Assert.Single(group.Items).Name));
+    }
+
+    [Fact]
+    public void Clic_SurUneFormeDeBase_AjouteLaFormeTitreeDuNomDeLaTuile()
+    {
+        _fixture.Shell.Diagram.ShowDocument(new());
+        Item("Note").AddCommand.Execute(null);
+
+        var node = Assert.Single(_fixture.Diagram.Editor.Document.Nodes);
+        Assert.Equal((DiagramShapeKind.Note, "Note", "Texte de la note"), (node.Shape, node.Title, node.Body));
+        Assert.Equal("Forme ajoutée : Note", _fixture.Status);
     }
 
     [Fact]

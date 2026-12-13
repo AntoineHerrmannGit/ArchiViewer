@@ -13,22 +13,6 @@ public sealed partial class DiagramEditor
     // ----- Formes -----
 
     /// <summary>
-    /// Ajoute une forme du type donné (<see cref="DiagramNodeFactory"/>), centrée sur <paramref name="center"/>,
-    /// décalée en cascade de 35 en 35 selon le nombre de formes, et maintenue dans le canevas.
-    /// </summary>
-    public DiagramNode AddNode(DiagramShapeKind shape, Point2D center, Size2D canvasSize) =>
-        AddNode(DiagramNodeFactory.Create(shape, DefaultTitle(shape)), center, canvasSize, cascade: true);
-
-    private static string DefaultTitle(DiagramShapeKind shape) => shape switch
-    {
-        DiagramShapeKind.Ellipse => "Étape",
-        DiagramShapeKind.Diamond => "Décision",
-        DiagramShapeKind.Text => "Texte",
-        DiagramShapeKind.Note => "Note",
-        _ => "Nouvelle forme"
-    };
-
-    /// <summary>
     /// Ajoute une forme préparée par l’appelant (un modèle de bibliothèque), au premier plan, centrée sur
     /// <paramref name="center"/> et maintenue dans le canevas. Avec <paramref name="cascade"/>, elle est décalée en
     /// cascade comme une forme ajoutée par la boîte à outils ; sinon elle est posée exactement (glisser-déposer).

@@ -32,7 +32,7 @@ public sealed class NoteEditingTests
     [Fact]
     public void AddNode_NoteAvecTitreTexteEtHauteurAjustee()
     {
-        var node = Editor.AddNode(DiagramShapeKind.Note, new Point2D(1000, 500), new Size2D(1800, 1100));
+        var node = Editor.AddShape(DiagramShapeKind.Note, new Point2D(1000, 500), new Size2D(1800, 1100), "Note");
 
         Assert.Equal(("Note", "Texte de la note"), (node.Title, node.Body));
         Assert.Equal(NoteLayout.DefaultWidth, node.Width);

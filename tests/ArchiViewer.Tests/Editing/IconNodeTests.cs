@@ -38,7 +38,7 @@ public sealed class IconNodeTests
     public void SetShape_SeuleUneFormeAvecLogoDevientIcone()
     {
         var icon = AddIcon();
-        var rectangle = Editor.AddNode(DiagramShapeKind.Rectangle, new Point2D(200, 200), new Size2D(1800, 1100));
+        var rectangle = Editor.AddShape(DiagramShapeKind.Rectangle, new Point2D(200, 200), new Size2D(1800, 1100));
 
         Editor.SetShape([icon.Id, rectangle.Id], DiagramShapeKind.Rectangle);
         Assert.Equal(DiagramNode.DefaultHeight, icon.Height);

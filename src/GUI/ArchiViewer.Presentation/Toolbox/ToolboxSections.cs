@@ -3,25 +3,17 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace ArchiViewer.Presentation.Toolbox;
 
 /// <summary>
-/// Menus dépliants de la boîte à outils, partagés par tous les onglets : un menu replié le reste quand on change
-/// d’onglet. Tous sont repliés au départ.
+/// Menu dépliant « Formes » de la boîte à outils, partagé par tous les onglets : replié, il le reste quand on change
+/// d’onglet. Il est ouvert au départ.
 /// </summary>
 public sealed class ToolboxSections : ObservableObject
 {
-    private bool _areBasicShapesOpen;
-    private bool _areLibrariesOpen;
+    private bool _areShapesOpen = true;
 
-    /// <summary>Menu « Formes de base ».</summary>
-    public bool AreBasicShapesOpen
+    /// <summary>Menu « Formes » : formes de base et bibliothèques.</summary>
+    public bool AreShapesOpen
     {
-        get => _areBasicShapesOpen;
-        set => SetProperty(ref _areBasicShapesOpen, value);
-    }
-
-    /// <summary>Menu « Bibliothèques de formes ».</summary>
-    public bool AreLibrariesOpen
-    {
-        get => _areLibrariesOpen;
-        set => SetProperty(ref _areLibrariesOpen, value);
+        get => _areShapesOpen;
+        set => SetProperty(ref _areShapesOpen, value);
     }
 }

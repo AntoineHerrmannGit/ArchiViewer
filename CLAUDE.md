@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 651 tests, ~15 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 653 tests, ~15 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -55,7 +55,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (document, historique ; partielles `.Nodes`, `.Edges`, `.Dependencies`, `.Layers` ; `Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Routing/PortUntangling` (échange de points d’attache), `Routing/AutomaticRouteChoice` (tracé automatique gardé lien par lien), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
-| `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (abstrait : vignette SVG 24 × 24, `CreateNode`, `Matches` sans accents ; `IconTemplate` crée une icône, `BasicShapeTemplate` une forme de base via `DiagramNodeFactory`), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Formes de base — pas encore enregistrée, lot 3 —, Infrastructure, Clients, Sécurité et suivi : 21 icônes), `Icons/ShapeIcons.cs` |
+| `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (abstrait : vignette SVG 24 × 24, `CreateNode`, `Matches` sans accents ; `IconTemplate` crée une icône, `BasicShapeTemplate` une forme de base via `DiagramNodeFactory`), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Formes de base : 5 types ; Infrastructure, Clients, Sécurité et suivi : 21 icônes), `Icons/ShapeIcons.cs` |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (étapes nommées : `LayoutBaseline`, `SearchStarts`, `Refine`, `Clear` ; `IsWorthApplying`), `Search/StartSearch.cs` (recherche d’un départ), `Search/TrialWorkers.cs` (essais en parallèle), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
 | `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `DotNetSolutionAnalyzer.cs` (id `dotnet`) ; voir `docs/technique/analyse-solutions.md` |
@@ -77,8 +77,8 @@ Fichiers principaux de **Presentation** :
 | `CodeAnalysis/*` | `AnalysisDialogViewModel` (`TryAccept`, messages exacts), options rendues génériquement |
 | `Documents/DocumentViewModel.cs`, `DocumentFactory.cs` | un document par onglet : Diagram, Properties, Toolbox ; `ShowsStartPage`, `Analysis` (origine), `IsPristine` |
 | `Diagram/DiagramViewModel*.cs` | une partielle par thème : `.Canvas` (zoom), `.Nodes`, `.Gestures`, `.Connections`, `.ContextMenus`, `.TitleEditing`, `.Synchronization` (événements de l’éditeur) ; `.Background.cs` : `RunExclusiveAsync` (avec ou sans avancement `BusyProgress`), `IsBusy` / `IsEditable`, `BusyFraction` / `BusyDetail`, annulation, `Release()` |
-| `Toolbox/ToolboxSections.cs` | menus dépliants « Formes de base » et « Bibliothèques de formes », repliés au départ, état partagé par les onglets (singleton) |
-| `Toolbox/ShapeLibraryViewModel.cs` | contenu du menu « Bibliothèques de formes » : groupes (`IsExpanded`, dépliés par une recherche), recherche ; `ShapeTemplateItemViewModel.AddTo` crée une icône ; dépôt : `DiagramSurface.DragDrop.cs` |
+| `Toolbox/ToolboxSections.cs` | menu dépliant « Formes » (`AreShapesOpen`, ouvert au départ), état partagé par les onglets (singleton) |
+| `Toolbox/ShapeLibraryViewModel.cs` | contenu du menu « Formes » : une tuile par modèle, groupes par bibliothèque (`IsExpanded` : la première dépliée, dépliés par une recherche), recherche ; `ShapeTemplateItemViewModel.AddTo` crée la forme du modèle ; dépôt : `DiagramSurface.DragDrop.cs` |
 | `Toolbox/LayoutCommand.cs` | optimisation asynchrone (moteur conseillé, ou choisi via `ChooseCommand` → `EngineChoiceRequested`), bilan (`Describe`) |
 | `Properties/*` | panneaux forme / lien / groupe / plans / nature du diagramme (`DiagramPropertiesViewModel`) |
 | `Infrastructure/*` | interfaces des services d’interface (`IDialogService`…), `StatusBarViewModel`, `Labels` |
@@ -163,6 +163,13 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Formes unifiées (2026-12-13, lots 1 à 3 sur 5)** : un contour par type de forme (`Geometry/Shapes/Outlines`,
+  `ShapeOutlines.For`, rendu par `OutlineVisuals` ; résultats identiques). Formes de base = bibliothèque
+  (`BasicShapesLibrary`, `BasicShapeTemplate`, valeurs par défaut dans `DiagramNodeFactory`). Boîte à outils : une
+  seule section « Formes », mêmes tuiles pour tout, recherche et glisser-déposer pour les formes de base ; titre =
+  nom de la tuile (plus « Étape » / « Décision ») ; anciennes commandes `AddRectangleCommand`… et
+  `DiagramEditor.AddNode(type)` retirées (tests : `AddShape`). Suite : 7 nouvelles formes géométriques, recette.
 
 - **Croisements mémorisés (2026-12-12)** : `TraceCache` retient le croisement de deux tracés (par paire de lignes)
   et les formes traversées ; points de contrôle en tableau, moins de LINQ sur le tracé. Résultats identiques sur

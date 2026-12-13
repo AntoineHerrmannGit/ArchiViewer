@@ -67,16 +67,17 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 
 ## Formes et textes
 
-- **Ajouter** : choisissez un rectangle, une ellipse, un losange, un texte ou une note dans le menu « Formes de base »
-  de la boîte à outils. Les menus de la boîte à outils sont repliés au départ : un clic sur leur titre les déplie ou
-  les replie, et cet état est commun à tous les onglets.
-- **Bibliothèques** (boîte à outils, menu « Bibliothèques de formes », replié au départ) :
-  - trois bibliothèques, repliées elles aussi : Infrastructure, Clients, Sécurité et suivi ;
-  - une recherche déplie les bibliothèques qui ont des modèles trouvés ;
-  - la zone de recherche filtre les modèles (casse et accents ignorés, par exemple « donnees ») ;
+- **Ajouter** : le menu « Formes » de la boîte à outils (ouvert au départ ; un clic sur son titre le replie ou le
+  déplie, et cet état est commun à tous les onglets) présente toutes les formes de la même manière, par
+  bibliothèque :
+  - « Formes de base », dépliée au départ : rectangle, ellipse, losange, texte, note ;
+  - Infrastructure, Clients, Sécurité et suivi, repliées au départ ;
+  - la zone de recherche filtre les modèles (casse et accents ignorés, par exemple « donnees » ou « decision ») et
+    déplie les bibliothèques qui ont des modèles trouvés ;
   - un clic ajoute la forme au centre de la vue ; un glisser-déposer la pose sur le canevas ;
-  - la forme créée est une **icône** : le logo vectoriel est la forme elle-même, sans cadre, et son titre est écrit
-    dessous ;
+  - la forme créée porte le nom de sa tuile pour titre (« Losange », « Base de données »…).
+- **Icônes** : les formes des bibliothèques autres que « Formes de base » sont des **icônes** : le logo vectoriel est
+  la forme elle-même, sans cadre, et son titre est écrit dessous :
   - le titre se modifie comme celui de toute forme (double-clic, ou panneau des propriétés) ;
   - le panneau des propriétés règle la **couleur du logo** ; une icône sélectionnée est entourée d’un cadre pointillé ;
   - une icône peut devenir un rectangle, une ellipse… puis redevenir une icône : son logo est conservé.

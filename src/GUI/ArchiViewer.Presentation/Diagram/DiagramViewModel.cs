@@ -62,11 +62,6 @@ public sealed partial class DiagramViewModel : ObservableObject
         GroupCommand = new RelayCommand(GroupSelection, () => Selection.NodeIds.Count > 1);
         UngroupCommand = new RelayCommand(UngroupSelection, () => GetSelectedNodes().Any(node => node.GroupId is not null));
         StartConnectionCommand = new RelayCommand(StartConnection);
-        AddRectangleCommand = new RelayCommand(() => AddNode(DiagramShapeKind.Rectangle));
-        AddEllipseCommand = new RelayCommand(() => AddNode(DiagramShapeKind.Ellipse));
-        AddDiamondCommand = new RelayCommand(() => AddNode(DiagramShapeKind.Diamond));
-        AddTextCommand = new RelayCommand(() => AddNode(DiagramShapeKind.Text));
-        AddNoteCommand = new RelayCommand(() => AddNode(DiagramShapeKind.Note));
         MoveToFrontCommand = new RelayCommand(() => MoveSelectionToLayer(int.MaxValue));
         MoveToBackCommand = new RelayCommand(() => MoveSelectionToLayer(0));
         ChooseImageCommand = new RelayCommand(() => ChooseImage(), CanChooseImage);
@@ -115,11 +110,6 @@ public sealed partial class DiagramViewModel : ObservableObject
     public RelayCommand GroupCommand { get; }
     public RelayCommand UngroupCommand { get; }
     public RelayCommand StartConnectionCommand { get; }
-    public RelayCommand AddRectangleCommand { get; }
-    public RelayCommand AddEllipseCommand { get; }
-    public RelayCommand AddDiamondCommand { get; }
-    public RelayCommand AddTextCommand { get; }
-    public RelayCommand AddNoteCommand { get; }
     public RelayCommand MoveToFrontCommand { get; }
     public RelayCommand MoveToBackCommand { get; }
     public RelayCommand ChooseImageCommand { get; }

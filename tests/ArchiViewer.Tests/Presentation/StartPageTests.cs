@@ -59,7 +59,7 @@ public sealed class StartPageTests : IDisposable
     [Fact]
     public void ContenuAjoute_QuitteLAccueil()
     {
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         Assert.False(_fixture.Shell.IsStartPageActive);
     }
 
