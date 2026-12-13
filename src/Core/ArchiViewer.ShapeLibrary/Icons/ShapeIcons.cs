@@ -13,6 +13,13 @@ public static class ShapeIcons
     public const string Diamond = "M12 3l9 9l-9 9l-9 -9z";
     public const string Text = "M5 6h14 M12 6v13 M9 19h6";
     public const string Note = "M4 4h16v16H4z M4 9h16 M8 13h8 M8 16h5";
+    public const string Triangle = "M12 3l10 18H2z";
+    public const string Hexagon = "M7 4h10l5 8l-5 8H7l-5 -8z";
+    public const string Octagon = "M8.5 3h7l5.5 5.5v7l-5.5 5.5h-7L3 15.5v-7z";
+    public const string Parallelogram = "M7 5h15l-5 14H2z";
+    public const string Cylinder = "M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0 M4 6v12a8 3 0 0 0 16 0V6";
+    public const string Document = "M4 3h16v15c-4 -3 -8 4 -16 1z";
+    public const string CloudShape = "M7 19a4 4 0 0 1 -1 -7.9a6 6 0 0 1 11.6 -1.6a4.5 4.5 0 0 1 -0.6 9.5z";
 
     // ----- Logos des icônes -----
 

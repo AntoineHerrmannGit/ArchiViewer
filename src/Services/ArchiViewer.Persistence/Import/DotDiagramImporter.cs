@@ -157,6 +157,12 @@ public sealed partial class DotDiagramImporter : IDiagramImporter
         "diamond" or "mdiamond" => DiagramShapeKind.Diamond,
         "plaintext" or "plain" or "none" or "underline" => DiagramShapeKind.Text,
         "note" => DiagramShapeKind.Note,
+        "triangle" or "invtriangle" => DiagramShapeKind.Triangle,
+        "hexagon" => DiagramShapeKind.Hexagon,
+        "octagon" or "doubleoctagon" or "tripleoctagon" => DiagramShapeKind.Octagon,
+        "parallelogram" => DiagramShapeKind.Parallelogram,
+        "cylinder" => DiagramShapeKind.Cylinder,
+        "tab" or "folder" => DiagramShapeKind.Document,
         _ => DiagramShapeKind.Rectangle
     };
 

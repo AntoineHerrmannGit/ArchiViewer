@@ -31,6 +31,13 @@ public sealed class DotDiagramExporter : IDiagramExporter
                 DiagramShapeKind.Diamond => "diamond",
                 DiagramShapeKind.Text or DiagramShapeKind.Icon => "plaintext",
                 DiagramShapeKind.Note when node.ShowBodySeparator => "record",
+                DiagramShapeKind.Triangle => "triangle",
+                DiagramShapeKind.Hexagon => "hexagon",
+                DiagramShapeKind.Octagon => "octagon",
+                DiagramShapeKind.Parallelogram => "parallelogram",
+                DiagramShapeKind.Cylinder => "cylinder",
+                DiagramShapeKind.Document => "tab",
+                DiagramShapeKind.Cloud => "ellipse",
                 _ => "box"
             };
             var isTransparentFill = node.FillColor == ColorEnum.Transparent;

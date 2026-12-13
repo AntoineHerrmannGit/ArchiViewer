@@ -10,6 +10,22 @@ public sealed class DotImportTests
 {
     private static DiagramDocument Import(string dot) => new DotDiagramImporter().Import(dot).Document;
 
+    [Theory]
+    [InlineData(DiagramShapeKind.Triangle, "triangle")]
+    [InlineData(DiagramShapeKind.Hexagon, "hexagon")]
+    [InlineData(DiagramShapeKind.Octagon, "octagon")]
+    [InlineData(DiagramShapeKind.Parallelogram, "parallelogram")]
+    [InlineData(DiagramShapeKind.Cylinder, "cylinder")]
+    [InlineData(DiagramShapeKind.Document, "tab")]
+    public void NouvellesFormes_AllerRetourDot(DiagramShapeKind shape, string dotShape)
+    {
+        var node = DiagramNodeFactory.Create(shape, "Forme");
+        var dot = new DotDiagramExporter().Export(new DiagramDocument { Nodes = [node] });
+
+        Assert.Contains($"shape={dotShape}", dot);
+        Assert.Equal(shape, Assert.Single(Import(dot).Nodes).Shape);
+    }
+
     [Fact]
     public void Chaines_AttributsParDefaut_EtCommentaires()
     {
@@ -26,7 +42,9 @@ public sealed class DotImportTests
             """);
 
         Assert.Equal(["a", "b", "c", "Base\nde données"], document.Nodes.Select(node => node.Title));
-        Assert.All(document.Nodes, node => Assert.Equal(DiagramShapeKind.Rectangle, node.Shape));
+        Assert.Equal(
+            [DiagramShapeKind.Rectangle, DiagramShapeKind.Rectangle, DiagramShapeKind.Rectangle, DiagramShapeKind.Cylinder],
+            document.Nodes.Select(node => node.Shape));
         Assert.Equal(3, document.Edges.Count);
         Assert.All(document.Edges.Take(2), edge => Assert.Equal(("appel", LineStyle.Dashed), (edge.Label, edge.StrokeStyle)));
         Assert.Equal(EdgeDirection.Both, document.Edges[2].Direction);

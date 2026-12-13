@@ -27,6 +27,12 @@ public abstract class ShapeOutline
     public virtual PathFigure2D? CreateFigure(double width, double height) => null;
 
     /// <summary>
+    /// Traits intérieurs dessinés avec le contour mais qui n’en font pas partie (le bord du couvercle d’un cylindre),
+    /// en coordonnées locales, pour <see cref="OutlineDrawing.Path"/>.
+    /// </summary>
+    public virtual IReadOnlyList<PathFigure2D> CreateDetails(double width, double height) => [];
+
+    /// <summary>
     /// Vrai si le point (<paramref name="x"/>, <paramref name="y"/>), relatif au centre, est dans le contour dessiné
     /// élargi de <see cref="NodeOutline.ArrowGap"/>.
     /// </summary>

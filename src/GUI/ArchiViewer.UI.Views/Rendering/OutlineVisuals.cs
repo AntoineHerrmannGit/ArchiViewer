@@ -30,7 +30,7 @@ public static class OutlineVisuals
         OutlineDrawing.Ellipse => new WpfEllipse { Fill = Brushes.Transparent },
         OutlineDrawing.Path => new WpfPath
         {
-            Data = CreatePathGeometry(outline, width, height),
+            Data = WpfGeometry.CreateShape(Figure(outline, width, height), outline.CreateDetails(width, height)),
             Fill = Brushes.Transparent,
             Stretch = Stretch.Fill,
             IsHitTestVisible = false
@@ -53,6 +53,9 @@ public static class OutlineVisuals
     };
 
     private static PathGeometry CreatePathGeometry(ShapeOutline outline, double width, double height) =>
-        WpfGeometry.CreateShape(outline.CreateFigure(width, height)
-            ?? throw new InvalidOperationException("Un contour dessiné par un tracé doit fournir son tracé."));
+        WpfGeometry.CreateShape(Figure(outline, width, height));
+
+    private static Geometry.Paths.PathFigure2D Figure(ShapeOutline outline, double width, double height) =>
+        outline.CreateFigure(width, height)
+            ?? throw new InvalidOperationException("Un contour dessiné par un tracé doit fournir son tracé.");
 }

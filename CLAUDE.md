@@ -7,8 +7,8 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ## En bref
 
-- **Application** : éditeur de diagrammes d’architecture, WPF, .NET 10, Windows. Formes (dont la note : titre et
-  zone de texte ; l’icône : logo vectoriel sans cadre, titre dessous), liens (droit, Manhattan,
+- **Application** : éditeur de diagrammes d’architecture, WPF, .NET 10, Windows. Formes (rectangle, ellipse, losange, triangle, hexagone, octogone, parallélogramme, cylindre, document, nuage ;
+  la note : titre et zone de texte ; l’icône : logo vectoriel sans cadre, titre dessous), liens (droit, Manhattan,
   spline ; une source et une cible par lien), groupes, plans, onglets multi-documents. Enregistrement JSON ; export
   JSON / DOT / GraphML / CSV / PNG ; import JSON / DOT / GraphML / CSV.
   Nature du diagramme : « Dessin » ou « Dépendances » (sans cycle). Deux optimiseurs en arrière-plan, choisis par un
@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 653 tests, ~15 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 692 tests, ~15 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -51,11 +51,11 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
 | `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNodeFactory.cs` (valeurs par défaut d’une nouvelle forme), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (`Waypoints`, `SourceAnchor` / `TargetAnchor` : `EdgeAnchor` côté + rang, `ResetRoute`), `NodeSide.cs`, `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `TraceCache` : tracés mémorisés pendant un arrangement ; `LinkFaults` : défauts mesurés partout pareil ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/EdgeEndUntangling.cs` (dénouage), `Edges/EdgeAnchorGeometry.cs` et `AnchoredRoutes.cs` (points d’attache fixés), `Edges/ManhattanPaths.cs` et `ManhattanPathChoice.cs` (chemins I, Z, L, U, détours, sortie de 24 px ; choix au dessin), `Arrange` / `EdgeLayoutMemory` (ordre et chemins figés pendant un glissement), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/ShapeOutlines.cs` (catalogue : `For(type)`) et `Shapes/Outlines/` (un `ShapeOutline` par type : dessin, contour, sortie d’une droite, défauts), `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `TraceCache` : tracés mémorisés pendant un arrangement ; `LinkFaults` : défauts mesurés partout pareil ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/EdgeEndUntangling.cs` (dénouage), `Edges/EdgeAnchorGeometry.cs` et `AnchoredRoutes.cs` (points d’attache fixés), `Edges/ManhattanPaths.cs` et `ManhattanPathChoice.cs` (chemins I, Z, L, U, détours, sortie de 24 px ; choix au dessin), `Arrange` / `EdgeLayoutMemory` (ordre et chemins figés pendant un glissement), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/ShapeOutlines.cs` (catalogue : `For(type)`) et `Shapes/Outlines/` (un `ShapeOutline` par type : dessin, contour, sortie d’une droite, défauts ; `ProportionalOutline` : forme définie par son seul tracé), `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (document, historique ; partielles `.Nodes`, `.Edges`, `.Dependencies`, `.Layers` ; `Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Routing/PortUntangling` (échange de points d’attache), `Routing/AutomaticRouteChoice` (tracé automatique gardé lien par lien), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
-| `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (abstrait : vignette SVG 24 × 24, `CreateNode`, `Matches` sans accents ; `IconTemplate` crée une icône, `BasicShapeTemplate` une forme de base via `DiagramNodeFactory`), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Formes de base : 5 types ; Infrastructure, Clients, Sécurité et suivi : 21 icônes), `Icons/ShapeIcons.cs` |
+| `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (abstrait : vignette SVG 24 × 24, `CreateNode`, `Matches` sans accents ; `IconTemplate` crée une icône, `BasicShapeTemplate` une forme de base via `DiagramNodeFactory`), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Formes de base : 12 types ; Infrastructure, Clients, Sécurité et suivi : 21 icônes), `Icons/ShapeIcons.cs` |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (étapes nommées : `LayoutBaseline`, `SearchStarts`, `Refine`, `Clear` ; `IsWorthApplying`), `Search/StartSearch.cs` (recherche d’un départ), `Search/TrialWorkers.cs` (essais en parallèle), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
 | `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `DotNetSolutionAnalyzer.cs` (id `dotnet`) ; voir `docs/technique/analyse-solutions.md` |
@@ -164,12 +164,16 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Sept formes géométriques (2026-12-13, lot 4 sur 5)** : triangle, hexagone, octogone, parallélogramme, cylindre
+  (trait du couvercle : `CreateDetails`), document, nuage ; `ProportionalOutline` (tracé seul, ramené au rectangle de
+  la forme, polygone aplati) ; **format étendu** (anciens fichiers valides) ; DOT : `triangle`, `hexagon`, `octagon`,
+  `parallelogram`, `cylinder`, `tab` (nuage exporté en `ellipse`).
 - **Formes unifiées (2026-12-13, lots 1 à 3 sur 5)** : un contour par type de forme (`Geometry/Shapes/Outlines`,
   `ShapeOutlines.For`, rendu par `OutlineVisuals` ; résultats identiques). Formes de base = bibliothèque
   (`BasicShapesLibrary`, `BasicShapeTemplate`, valeurs par défaut dans `DiagramNodeFactory`). Boîte à outils : une
   seule section « Formes », mêmes tuiles pour tout, recherche et glisser-déposer pour les formes de base ; titre =
   nom de la tuile (plus « Étape » / « Décision ») ; anciennes commandes `AddRectangleCommand`… et
-  `DiagramEditor.AddNode(type)` retirées (tests : `AddShape`). Suite : 7 nouvelles formes géométriques, recette.
+  `DiagramEditor.AddNode(type)` retirées (tests : `AddShape`). Suite : recette (lot 5).
 
 - **Croisements mémorisés (2026-12-12)** : `TraceCache` retient le croisement de deux tracés (par paire de lignes)
   et les formes traversées ; points de contrôle en tableau, moins de LINQ sur le tracé. Résultats identiques sur

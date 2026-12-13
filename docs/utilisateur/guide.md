@@ -70,7 +70,8 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 - **Ajouter** : le menu « Formes » de la boîte à outils (ouvert au départ ; un clic sur son titre le replie ou le
   déplie, et cet état est commun à tous les onglets) présente toutes les formes de la même manière, par
   bibliothèque :
-  - « Formes de base », dépliée au départ : rectangle, ellipse, losange, texte, note ;
+  - « Formes de base », dépliée au départ : rectangle, ellipse, losange, texte, note, triangle, hexagone, octogone,
+    parallélogramme, cylindre, document, nuage ;
   - Infrastructure, Clients, Sécurité et suivi, repliées au départ ;
   - la zone de recherche filtre les modèles (casse et accents ignorés, par exemple « donnees » ou « decision ») et
     déplie les bibliothèques qui ont des modèles trouvés ;

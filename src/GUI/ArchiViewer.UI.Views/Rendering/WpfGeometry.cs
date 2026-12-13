@@ -28,6 +28,14 @@ public static class WpfGeometry
         return geometry;
     }
 
+    /// <summary>Contour fermé et rempli, avec des traits intérieurs ouverts (bord du couvercle d’un cylindre).</summary>
+    public static PathGeometry CreateShape(PathFigure2D figure, IReadOnlyList<PathFigure2D> details)
+    {
+        var geometry = new PathGeometry([CreateFigure(figure, isFilled: true), .. details.Select(detail => CreateFigure(detail, isFilled: false))]);
+        geometry.Freeze();
+        return geometry;
+    }
+
     public static PointCollection CreateArrow(ArrowHead arrow)
     {
         var points = new PointCollection(arrow.Points.Select(ToPoint));

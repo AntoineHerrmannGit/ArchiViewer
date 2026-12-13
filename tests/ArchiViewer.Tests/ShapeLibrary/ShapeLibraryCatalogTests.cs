@@ -19,7 +19,7 @@ public sealed class ShapeLibraryCatalogTests
     {
         var catalog = BuiltIn();
         Assert.Equal(["Formes de base", "Infrastructure", "Clients", "Sécurité et suivi"], catalog.Libraries.Select(library => library.Name));
-        Assert.Equal(5 + 21, catalog.Libraries.Sum(library => library.Templates.Count));
+        Assert.Equal(12 + 21, catalog.Libraries.Sum(library => library.Templates.Count));
     }
 
     [Fact]

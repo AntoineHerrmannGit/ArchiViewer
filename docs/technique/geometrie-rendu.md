@@ -42,6 +42,15 @@ c’est le seul endroit qui associe un `DiagramShapeKind` à sa géométrie.
 | `DiamondOutline` | losange | `Path` : losange aux coins arrondis |
 | `TextOutline` | texte | `Box` sans arrondi, sans trait visible |
 | `IconOutline` | icône | `Box` (cadre pointillé de la sélection) |
+| `TriangleOutline`, `HexagonOutline`, `OctagonOutline`, `ParallelogramOutline`, `CylinderOutline`, `DocumentOutline`, `CloudOutline` | triangle, hexagone, octogone, parallélogramme, cylindre, document, nuage | `Path`, tracé proportionnel (`ProportionalOutline`) |
+
+**Contour proportionnel.** Les sept dernières formes dérivent de `ProportionalOutline` : la classe ne donne que
+son tracé (`CreateRawFigure`, et pour le cylindre un trait intérieur, `CreateRawDetails`), dans un repère
+quelconque. Le tracé est ramené au rectangle de la forme, qu’il touche sur ses quatre côtés, puis aplati en
+polygone (12 points par courbe). Tout en découle : appartenance (pair-impair, plus l’écart de 3 px), entrée d’un
+segment (coupé par les arêtes, milieu de chaque morceau testé : une droite qui passe par deux sommets est bien vue),
+marge (forme agrandie autour de son centre jusqu’à ce que le bord le plus proche recule de la marge). Il n’y a pas de
+sortie exacte d’une droite : la coupe des liens procède par dichotomie.
 
 Un contour répond à cinq questions :
 
@@ -75,10 +84,12 @@ rapide. Un contour sans calcul exact rend null : la coupe du lien cherche alors 
 
 1. ajouter une valeur à `DiagramShapeKind` (Domain). Les fichiers existants restent valides : les types sont
    enregistrés par leur nom ;
-2. écrire son contour dans `Shapes/Outlines/`, dérivé de `ShapeOutline`. Pour une forme dessinée par un tracé,
-   `Drawing` vaut `Path` et `CreateFigure` rend le tracé ; le rendu WPF n’a alors rien à ajouter ;
+2. écrire son contour dans `Shapes/Outlines/`. Le plus simple : dériver de `ProportionalOutline` et donner le
+   tracé (voir `HexagonOutline`, quelques lignes) ; le rendu WPF n’a alors rien à ajouter. Pour des calculs exacts
+   ou des longueurs fixes en pixels, dériver de `ShapeOutline` ;
 3. l’associer au type dans `ShapeOutlines.For` ;
-4. compléter l’export et l’import DOT, et le libellé du type (`Labels.Shapes`) ;
+4. compléter l’export et l’import DOT, le libellé du type (`Labels.Shapes`), et ajouter sa tuile à
+   `BasicShapesLibrary` avec sa vignette (`ShapeIcons`) : un test vérifie qu’aucun type n’est oublié ;
 5. tester la coupe des liens et les défauts (lien sous la forme, lien trop près).
 
 ## Le tracé d’un lien seul

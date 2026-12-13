@@ -14,7 +14,9 @@ public sealed class BasicShapesLibraryTests
     public void Premiere_bibliotheque()
     {
         Assert.Equal(("formes-de-base", "Formes de base", 0), (Library.Id, Library.Name, Library.Order));
-        Assert.Equal(["Rectangle", "Ellipse", "Losange", "Texte", "Note"], Library.Templates.Select(template => template.Name));
+        Assert.Equal(
+            ["Rectangle", "Ellipse", "Losange", "Texte", "Note", "Triangle", "Hexagone", "Octogone", "Parallélogramme", "Cylindre", "Document", "Nuage"],
+            Library.Templates.Select(template => template.Name));
     }
 
     [Fact]

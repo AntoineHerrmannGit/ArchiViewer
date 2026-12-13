@@ -22,6 +22,13 @@ public static class ShapeOutlines
     private static readonly DiamondOutline Diamond = new();
     private static readonly TextOutline Text = new();
     private static readonly IconOutline Icon = new();
+    private static readonly TriangleOutline Triangle = new();
+    private static readonly HexagonOutline Hexagon = new();
+    private static readonly OctagonOutline Octagon = new();
+    private static readonly ParallelogramOutline Parallelogram = new();
+    private static readonly CylinderOutline Cylinder = new();
+    private static readonly DocumentOutline Document = new();
+    private static readonly CloudOutline Cloud = new();
 
     /// <summary>Contour d’un type de forme.</summary>
     public static ShapeOutline For(DiagramShapeKind shape) => shape switch
@@ -31,6 +38,13 @@ public static class ShapeOutlines
         DiagramShapeKind.Diamond => Diamond,
         DiagramShapeKind.Text => Text,
         DiagramShapeKind.Icon => Icon,
+        DiagramShapeKind.Triangle => Triangle,
+        DiagramShapeKind.Hexagon => Hexagon,
+        DiagramShapeKind.Octagon => Octagon,
+        DiagramShapeKind.Parallelogram => Parallelogram,
+        DiagramShapeKind.Cylinder => Cylinder,
+        DiagramShapeKind.Document => Document,
+        DiagramShapeKind.Cloud => Cloud,
         _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, "Type de forme sans contour.")
     };
 
