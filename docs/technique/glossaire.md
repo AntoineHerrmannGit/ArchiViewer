@@ -9,7 +9,9 @@ puis le type ou le fichier où il vit.
 |---|---|---|
 | **Diagramme** | Le document d’un onglet : titre, nature, formes, liens | `DiagramDocument` |
 | **Nature** | « Dessin » (libre) ou « Dépendances » (aucun cycle permis) | `DiagramKind` |
-| **Forme** | Rectangle, ellipse, losange, texte, note ou icône du canevas | `DiagramNode`, `DiagramShapeKind` |
+| **Forme** | Élément du canevas : rectangle, ellipse, losange, triangle, hexagone, octogone, parallélogramme, cylindre, document, nuage, texte, note ou icône | `DiagramNode`, `DiagramShapeKind` |
+| **Contour** | Tout ce que la géométrie et le rendu savent d’un type de forme : dessin, contour où s’arrêtent les liens, défauts | `ShapeOutline`, `ShapeOutlines.For` |
+| **Contour proportionnel** | Contour défini par son seul tracé, qui suit la taille de la forme | `ProportionalOutline` |
 | **Note** | Forme à deux zones : un titre et un texte, séparés par un trait facultatif | `Body`, `ShowBodySeparator`, `NoteLayout` |
 | **Icône** | Forme sans cadre : un logo vectoriel (tracé dans un carré de 24 × 24) et un titre dessous | `DiagramNode.Icon`, `IconLayout` |
 | **Lien** | Relation dessinée d’**une** source vers **une** cible | `DiagramEdge` |
@@ -91,6 +93,6 @@ Ils sont mesurés partout par les mêmes règles : `LinkFaults`.
 | **Onglet vierge** | Onglet sans contenu ni historique, remplacé par le prochain fichier ouvert | `DocumentViewModel.IsPristine` |
 | **Page d’accueil** | Contenu d’un nouvel onglet : tuiles et fichiers récents | `StartPageViewModel`, `IStartAction` |
 | **Analyse** | Diagramme produit à partir d’une source extérieure (une solution .NET) | `ICodeAnalyzer`, `AnalysisResult` |
-| **Bibliothèque de formes** | Liste de modèles à ajouter au diagramme : formes de base ou icônes | `IShapeLibrary`, `ShapeTemplate` |
+| **Bibliothèque de formes** | Groupe de tuiles de la section « Formes » : « Formes de base » (un modèle par type de forme) ou icônes | `IShapeLibrary`, `ShapeTemplate`, `BasicShapesLibrary` |
 | **Modèle** | Tuile d’une bibliothèque : une vignette, un nom, et la forme qu’elle crée | `ShapeTemplate`, `IconTemplate`, `BasicShapeTemplate` |
 | **Valeurs par défaut** | Taille, contour et texte d’une nouvelle forme selon son type | `DiagramNodeFactory` |

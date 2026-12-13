@@ -10,7 +10,7 @@ Prérequis : Windows (l’application est en WPF) et le SDK .NET 10.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                       # compile tout ; un avertissement est une erreur
-dotnet test  .\ArchiViewer.slnx                       # ≈ 626 tests, une quinzaine de secondes
+dotnet test  .\ArchiViewer.slnx                       # ≈ 696 tests, une quinzaine de secondes
 dotnet run   --project .\src\GUI\ArchiViewer.App      # lance l’application
 ```
 
@@ -87,6 +87,20 @@ C’est un **changement de format**, plus délicat :
 
 Le format est unique et strict : il n’y a ni numéro de version ni conversion d’anciens fichiers. Les fichiers
 existants doivent être convertis une fois.
+
+### Ajouter un type de forme
+
+Exemple : une étoile. Le plus souvent, une seule classe de géométrie suffit :
+
+1. ajouter `Star` à `DiagramShapeKind` (les fichiers existants restent valides) ;
+2. écrire `StarOutline`, dérivée de `ProportionalOutline`, qui ne donne que son tracé (modèle : `HexagonOutline`) ;
+3. l’associer dans `ShapeOutlines.For` ;
+4. ajouter sa tuile à `BasicShapesLibrary` et sa vignette 24 × 24 à `ShapeIcons`, son libellé à `Labels.Shapes`, sa
+   correspondance DOT si Graphviz en a une.
+
+Les tests génériques (`ShapeOutlineTests`, `ProportionalOutlineTests`, `BasicShapesLibraryTests`,
+`AllShapesInterchangeTests`) parcourent tous les types : ils signalent tout oubli. Le détail est dans
+[Géométrie](geometrie-rendu.md#ajouter-un-type-de-forme).
 
 ### Toucher à l’optimiseur ou au tracé des liens
 

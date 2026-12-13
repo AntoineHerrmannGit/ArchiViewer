@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 692 tests, ~15 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 696 tests, ~15 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -164,6 +164,9 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Recette des formes (2026-12-13, lot 5/5, terminé)** : aller-retour JSON / GraphML / CSV de tous les types
+  (`AllShapesInterchangeTests`), changement de type par le panneau, documentation (glossaire, prise en main :
+  « Ajouter un type de forme »).
 - **Sept formes géométriques (2026-12-13, lot 4 sur 5)** : triangle, hexagone, octogone, parallélogramme, cylindre
   (trait du couvercle : `CreateDetails`), document, nuage ; `ProportionalOutline` (tracé seul, ramené au rectangle de
   la forme, polygone aplati) ; **format étendu** (anciens fichiers valides) ; DOT : `triangle`, `hexagon`, `octagon`,
@@ -173,7 +176,7 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`BasicShapesLibrary`, `BasicShapeTemplate`, valeurs par défaut dans `DiagramNodeFactory`). Boîte à outils : une
   seule section « Formes », mêmes tuiles pour tout, recherche et glisser-déposer pour les formes de base ; titre =
   nom de la tuile (plus « Étape » / « Décision ») ; anciennes commandes `AddRectangleCommand`… et
-  `DiagramEditor.AddNode(type)` retirées (tests : `AddShape`). Suite : recette (lot 5).
+  `DiagramEditor.AddNode(type)` retirées (tests : `AddShape`).
 
 - **Croisements mémorisés (2026-12-12)** : `TraceCache` retient le croisement de deux tracés (par paire de lignes)
   et les formes traversées ; points de contrôle en tableau, moins de LINQ sur le tracé. Résultats identiques sur
