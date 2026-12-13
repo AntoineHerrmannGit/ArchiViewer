@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 702 tests, ~15 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 705 tests, ~15 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -55,7 +55,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (document, historique ; partielles `.Nodes`, `.Edges`, `.Dependencies`, `.Layers` ; `Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Routing/PortUntangling` (échange de points d’attache), `Routing/AutomaticRouteChoice` (tracé automatique gardé lien par lien), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
-| `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (abstrait : vignette SVG 24 × 24, `CreateNode`, `Matches` sans accents ; `IconTemplate` crée une icône, `BasicShapeTemplate` une forme de base via `DiagramNodeFactory`), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Formes de base : 12 types ; Infrastructure, Clients, Sécurité et suivi : 21 icônes), `Icons/ShapeIcons.cs` |
+| `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (abstrait : vignette SVG 24 × 24, `CreateNode`, `Matches` sans accents ; `IconTemplate` crée une icône, `NoteTemplate` une note à logo (éléments de code), `BasicShapeTemplate` une forme de base via `DiagramNodeFactory`), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Formes de base : 12 types ; Infrastructure, Clients, Sécurité et suivi : 21 icônes ; Structure de code : 15 notes C# ; Décisions et pipelines : 5 formes de logigramme, 14 icônes), `LibrarySearch` (recherche : modèles, sinon début du nom de la bibliothèque), `Icons/ShapeIcons.cs` |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (étapes nommées : `LayoutBaseline`, `SearchStarts`, `Refine`, `Clear` ; `IsWorthApplying`), `Search/StartSearch.cs` (recherche d’un départ), `Search/TrialWorkers.cs` (essais en parallèle), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
 | `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `DotNetSolutionAnalyzer.cs` (id `dotnet`) ; voir `docs/technique/analyse-solutions.md` |
@@ -164,6 +164,10 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Bibliothèques « Structure de code » et « Décisions et pipelines » (2026-12-13)** : objets C# en notes à logo
+  (`NoteTemplate` ; logo de 16 px à gauche du titre, `NoteLayout.TitleWidth` ; format inchangé : `Icon` déjà
+  permis sur toute forme), logigramme + étapes de pipeline. Choix de l’utilisateur : boîtes à membres, logigramme
+  et icônes. Noms de tuiles uniques (test), icône « Nuage » d’Infrastructure renommée « Cloud ».
 - **Recette des formes (2026-12-13, lot 5/5, terminé)** : aller-retour JSON / GraphML / CSV de tous les types
   (`AllShapesInterchangeTests`), changement de type par le panneau, documentation (glossaire, prise en main :
   « Ajouter un type de forme »).

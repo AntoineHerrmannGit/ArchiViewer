@@ -29,23 +29,13 @@ public sealed class ShapeTemplateTests
     [InlineData("DONNEES")]
     [InlineData("données base")]
     [InlineData("sql")]
-    [InlineData("infra")]
-    [InlineData("  Infrastructure ")]
-    public void Matches_NomMotsClesEtBibliotheque(string search) =>
-        Assert.True(Database.Matches(search, "Infrastructure"));
+    public void Matches_NomEtMotsCles(string search) =>
+        Assert.True(Database.Matches(search));
 
     [Theory]
     [InlineData("cache")]
     [InlineData("base cache")]
-    [InlineData("structure")]
+    [InlineData("infra")]
     public void Matches_ChaqueMotDoitFigurer(string search) =>
-        Assert.False(Database.Matches(search, "Infrastructure"));
-
-    [Theory]
-    [InlineData("formes", true)]
-    [InlineData("formes de base", true)]
-    [InlineData("base", false)]
-    [InlineData("de base", false)]
-    public void Matches_BibliothequeParLeDebutDeSonNom(string search, bool expected) =>
-        Assert.Equal(expected, new IconTemplate("t.x", "Serveur", ShapeIcons.Server, ColorEnum.Blue400).Matches(search, "Formes de base"));
+        Assert.False(Database.Matches(search));
 }

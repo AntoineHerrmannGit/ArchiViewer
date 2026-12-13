@@ -23,15 +23,12 @@ public abstract record ShapeTemplate(
     public abstract DiagramNode CreateNode();
 
     /// <summary>
-    /// Vrai si chaque mot de la recherche figure dans le nom ou les mots-clés, ou si la recherche est le début du nom
-    /// de la bibliothèque (« infra », « formes de base ») : casse et accents ignorés. Un mot pris au milieu du nom de
-    /// la bibliothèque ne suffit pas : « base » ne doit pas lister toutes les « Formes de base ».
+    /// Vrai si chaque mot de la recherche figure dans le nom ou les mots-clés (casse et accents ignorés). Le nom de la
+    /// bibliothèque est traité à part (<see cref="LibrarySearch"/>).
     /// </summary>
-    public bool Matches(string search, string libraryName)
+    public bool Matches(string search)
     {
-        var words = SearchText.Words(search).ToArray();
         var haystack = SearchText.Normalize($"{Name} {Keywords}");
-        return words.All(haystack.Contains) ||
-               SearchText.Normalize(libraryName).StartsWith(string.Join(' ', words), StringComparison.Ordinal);
+        return SearchText.Words(search).All(haystack.Contains);
     }
 }

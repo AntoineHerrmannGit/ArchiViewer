@@ -20,13 +20,13 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
     {
         Assert.True(Libraries.HasLibraries);
         Assert.False(Libraries.HasNoMatch);
-        Assert.Equal(["Formes de base", "Infrastructure", "Clients", "Sécurité et suivi"], Libraries.Groups.Select(group => group.Name));
+        Assert.Equal(["Formes de base", "Infrastructure", "Clients", "Sécurité et suivi", "Structure de code", "Décisions et pipelines"], Libraries.Groups.Select(group => group.Name));
     }
 
     [Fact]
     public void FormesDeBaseDepliees_AutresRepliees_DepliesParLaRecherche()
     {
-        Assert.Equal([true, false, false, false], Libraries.Groups.Select(group => group.IsExpanded));
+        Assert.Equal([true, false, false, false, false, false], Libraries.Groups.Select(group => group.IsExpanded));
 
         Libraries.Groups[0].IsExpanded = false;
         Libraries.Groups[2].IsExpanded = true;
@@ -34,16 +34,18 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
         Assert.All(Libraries.Groups, group => Assert.True(group.IsExpanded));
 
         Libraries.SearchText = "";
-        Assert.Equal([false, false, true, false], Libraries.Groups.Select(group => group.IsExpanded));
+        Assert.Equal([false, false, true, false, false, false], Libraries.Groups.Select(group => group.IsExpanded));
     }
 
     [Fact]
     public void Recherche_FiltreLesModelesEtLesBibliotheques()
     {
         Libraries.SearchText = "donnees";
-        Assert.Equal(["Formes de base", "Infrastructure"], Libraries.Groups.Select(group => group.Name));
+        Assert.Equal(["Formes de base", "Infrastructure", "Structure de code", "Décisions et pipelines"], Libraries.Groups.Select(group => group.Name));
         Assert.Equal(["Parallélogramme", "Cylindre"], Libraries.Groups[0].Items.Select(item => item.Name));
         Assert.Equal(["Base de données"], Libraries.Groups[1].Items.Select(item => item.Name));
+        Assert.Equal(["Record", "Attribut"], Libraries.Groups[2].Items.Select(item => item.Name));
+        Assert.Equal(["Entrée / Sortie"], Libraries.Groups[3].Items.Select(item => item.Name));
 
         Libraries.SearchText = "base";
         Assert.Equal(["Cylindre"], Libraries.Groups[0].Items.Select(item => item.Name));
@@ -57,7 +59,7 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
         Assert.True(Libraries.HasNoMatch);
 
         Libraries.SearchText = "";
-        Assert.Equal(4, Libraries.Groups.Count);
+        Assert.Equal(6, Libraries.Groups.Count);
         Assert.False(Libraries.HasNoMatch);
     }
 
@@ -65,8 +67,9 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
     public void Recherche_TrouveLesFormesDeBase()
     {
         Libraries.SearchText = "decision";
-        var group = Assert.Single(Libraries.Groups);
-        Assert.Equal(("Formes de base", "Losange"), (group.Name, Assert.Single(group.Items).Name));
+        Assert.Equal(["Formes de base", "Décisions et pipelines"], Libraries.Groups.Select(group => group.Name));
+        Assert.Equal(["Losange"], Libraries.Groups[0].Items.Select(item => item.Name));
+        Assert.Equal(["Décision"], Libraries.Groups[1].Items.Select(item => item.Name));
     }
 
     [Fact]

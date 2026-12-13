@@ -51,7 +51,7 @@ public static class TextNodeSizing
     public static double GetNoteBodyTop(DiagramNode node, INodeTextMeasurer measurer)
     {
         var title = Math.Max(NoteLayout.MinimumTitleHeight,
-            measurer.MeasureHeight(node.Title, NoteLayout.ContentWidth(node.Width)));
+            measurer.MeasureHeight(node.Title, NoteLayout.TitleWidth(node.Width, node.Icon is not null)));
         return NoteLayout.Padding + title + NoteLayout.SeparatorSpacing;
     }
 }

@@ -72,14 +72,21 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
   bibliothèque :
   - « Formes de base », dépliée au départ : rectangle, ellipse, losange, texte, note, triangle, hexagone, octogone,
     parallélogramme, cylindre, document, nuage ;
-  - Infrastructure, Clients, Sécurité et suivi, repliées au départ ;
+  - Infrastructure, Clients, Sécurité et suivi, Structure de code, Décisions et pipelines, repliées au départ ;
   - la zone de recherche filtre les modèles par leur nom et leurs mots-clés (casse et accents ignorés, par exemple
     « donnees », « decision » ou « stop ») et déplie les bibliothèques qui ont des modèles trouvés ; le début du nom
-    d’une bibliothèque (« infra ») la montre en entier ;
+    d’une bibliothèque (« infra ») la montre en entier si aucun de ses modèles ne correspond directement ;
   - un clic ajoute la forme au centre de la vue ; un glisser-déposer la pose sur le canevas ;
   - la forme créée porte le nom de sa tuile pour titre (« Losange », « Base de données »…).
-- **Icônes** : les formes des bibliothèques autres que « Formes de base » sont des **icônes** : le logo vectoriel est
-  la forme elle-même, sans cadre, et son titre est écrit dessous :
+- **Structure de code** : chaque élément C# (espace de noms, classe, classe abstraite, interface, struct, record,
+  énumération, délégué, attribut, exception, constructeur, méthode, propriété, champ, événement) crée une **note**
+  à la manière d’une classe UML : le logo du genre à gauche du titre, des membres d’exemple dans la zone de texte, le
+  contour (logo compris) à la couleur du genre. On remplace le titre par le nom du type et le texte par ses membres.
+- **Décisions et pipelines** : les formes d’un logigramme, prêtes à l’emploi (Début / Fin, Étape, Décision,
+  Entrée / Sortie, Arrêt), puis les étapes d’un pipeline en icônes (Sous-processus, Déclencheur, Compilation, Tests,
+  Porte de qualité, Approbation, Rejet, Artefact, Déploiement, Attente, Parallèle, Fusion, Boucle, Notification).
+- **Icônes** : les formes d’Infrastructure, Clients, Sécurité et suivi, et les étapes de pipeline, sont des
+  **icônes** : le logo vectoriel est la forme elle-même, sans cadre, et son titre est écrit dessous :
   - le titre se modifie comme celui de toute forme (double-clic, ou panneau des propriétés) ;
   - le panneau des propriétés règle la **couleur du logo** ; une icône sélectionnée est entourée d’un cadre pointillé ;
   - une icône peut devenir un rectangle, une ellipse… puis redevenir une icône : son logo est conservé.

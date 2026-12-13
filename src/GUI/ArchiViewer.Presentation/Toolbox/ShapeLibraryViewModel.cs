@@ -61,7 +61,7 @@ public sealed class ShapeLibraryViewModel : ObservableObject
 
         return _all
             .Select(group => new ShapeLibraryGroupViewModel(
-                group.Name, group.Items.Where(item => item.Template.Matches(search, item.LibraryName)).ToArray(), isExpanded: true))
+                group.Name, LibrarySearch.Filter(group.Items, item => item.Template, group.Name, search), isExpanded: true))
             .Where(group => group.Items.Count > 0)
             .ToArray();
     }

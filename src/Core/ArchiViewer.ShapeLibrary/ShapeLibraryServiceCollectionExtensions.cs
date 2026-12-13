@@ -15,6 +15,8 @@ public static class ShapeLibraryServiceCollectionExtensions
         services.AddShapeLibrary<InfrastructureLibrary>();
         services.AddShapeLibrary<ClientsLibrary>();
         services.AddShapeLibrary<SecurityLibrary>();
+        services.AddShapeLibrary<CodeStructureLibrary>();
+        services.AddShapeLibrary<DecisionsPipelinesLibrary>();
         return services;
     }
 
