@@ -35,6 +35,13 @@ public sealed class ShapeLibraryCatalogTests
     }
 
     [Fact]
+    public void BibliothequesFournies_NomsDeTuilesUniques()
+    {
+        var names = BuiltIn().Libraries.SelectMany(library => library.Templates).Select(template => template.Name).ToArray();
+        Assert.Equal(names.Length, names.Distinct(StringComparer.CurrentCultureIgnoreCase).Count());
+    }
+
+    [Fact]
     public void Find_ParIdentifiant()
     {
         var catalog = BuiltIn();

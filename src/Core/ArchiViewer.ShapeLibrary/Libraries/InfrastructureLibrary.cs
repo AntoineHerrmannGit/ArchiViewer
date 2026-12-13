@@ -24,7 +24,7 @@ public sealed class InfrastructureLibrary : IShapeLibrary
         new IconTemplate("infrastructure.repartiteur-de-charge", "Répartiteur de charge", ShapeIcons.LoadBalancer, ColorEnum.Indigo400, "load balancer réseau"),
         new IconTemplate("infrastructure.conteneur", "Conteneur", ShapeIcons.Container, ColorEnum.Blue400, "docker pod image"),
         new IconTemplate("infrastructure.fonction", "Fonction", ShapeIcons.Function, ColorEnum.Orange400, "serverless lambda"),
-        new IconTemplate("infrastructure.nuage", "Nuage", ShapeIcons.Cloud, ColorEnum.Cyan400, "cloud hébergement"),
+        new IconTemplate("infrastructure.nuage", "Cloud", ShapeIcons.Cloud, ColorEnum.Cyan400, "nuage hébergement"),
         new IconTemplate("infrastructure.cdn", "CDN", ShapeIcons.Globe, ColorEnum.Cyan400, "diffusion contenu internet web")
     ];
 }
