@@ -1,5 +1,6 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Geometry.Shapes.Outlines;
 
 namespace ArchiViewer.Geometry.Shapes;
 
@@ -46,11 +47,11 @@ public static class Geometry2D
     }
 
     /// <summary>
-    /// Vrai si le segment [a, b] passe à moins de <paramref name="clearance"/> pixels de la forme (rectangle, ellipse
-    /// ou losange inscrits dans <paramref name="bounds"/>), ou la traverse. La forme est agrandie de cette marge : un
-    /// rectangle garde ses coins droits, une ellipse ses proportions, un losange ses angles (chaque côté est repoussé
-    /// de la marge exactement). Les coins restent donc vifs : près d’un coin ou d’une pointe, l’écart exigé est un peu
-    /// plus grand que la marge, jamais plus petit.
+    /// Vrai si le segment [a, b] passe à moins de <paramref name="clearance"/> pixels de la forme inscrite dans
+    /// <paramref name="bounds"/>, ou la traverse. La forme est agrandie de cette marge (<see cref="ShapeOutline.Growth"/>) :
+    /// un rectangle garde ses coins droits, une ellipse ses proportions, un losange ses angles (chaque côté est
+    /// repoussé de la marge exactement). Les coins restent donc vifs : près d’un coin ou d’une pointe, l’écart exigé
+    /// est un peu plus grand que la marge, jamais plus petit.
     /// </summary>
     public static bool SegmentNearShape(Point2D a, Point2D b, Rect2D bounds, DiagramShapeKind shape, double clearance)
     {
@@ -59,22 +60,15 @@ public static class Geometry2D
         if (halfWidth <= 0 || halfHeight <= 0)
             return false;
 
-        double growX = clearance, growY = clearance;
-        if (shape == DiagramShapeKind.Diamond)
-        {
-            // Côté x / a + y / b = 1 repoussé de la marge : a et b grandissent de marge × √(a² + b²) / b (ou / a).
-            var hypotenuse = Math.Sqrt(halfWidth * halfWidth + halfHeight * halfHeight);
-            growX = clearance * hypotenuse / halfHeight;
-            growY = clearance * hypotenuse / halfWidth;
-        }
+        var (growX, growY) = ShapeOutlines.For(shape).Growth(halfWidth, halfHeight, clearance);
         var grown = new Rect2D(bounds.X - growX, bounds.Y - growY, bounds.Width + 2 * growX, bounds.Height + 2 * growY);
         return SegmentEntersShape(a, b, grown, shape, 0);
     }
 
     /// <summary>
-    /// Vrai si le segment [a, b] entre à l’intérieur de la forme (rectangle, ellipse ou losange inscrits
-    /// dans <paramref name="bounds"/>), réduite de <paramref name="inset"/> pixels pour ignorer un simple frôlement.
-    /// Les formes Texte sont traitées comme des rectangles.
+    /// Vrai si le segment [a, b] entre à l’intérieur de la forme inscrite dans <paramref name="bounds"/>, réduite de
+    /// <paramref name="inset"/> pixels pour ignorer un simple frôlement (<see cref="ShapeOutline.SegmentEntersUnit"/>).
+    /// Les formes Texte, Note et Icône sont traitées comme des rectangles.
     /// </summary>
     public static bool SegmentEntersShape(Point2D a, Point2D b, Rect2D bounds, DiagramShapeKind shape, double inset)
     {
@@ -83,86 +77,13 @@ public static class Geometry2D
         if (halfWidth <= 0 || halfHeight <= 0)
             return false;
 
-        // Repère normalisé : la forme devient le carré, le disque ou le losange « unité » centré à l’origine.
+        // Repère normalisé : la forme remplit le carré [-1, 1]² centré à l’origine.
         var center = bounds.Center;
         var ax = (a.X - center.X) / halfWidth;
         var ay = (a.Y - center.Y) / halfHeight;
         var bx = (b.X - center.X) / halfWidth;
         var by = (b.Y - center.Y) / halfHeight;
-        return shape switch
-        {
-            DiagramShapeKind.Ellipse => DistanceToOriginSquared(ax, ay, bx, by) < 1,
-            DiagramShapeKind.Diamond => MinimumL1Norm(ax, ay, bx, by) < 1,
-            _ => SegmentEntersUnitSquare(ax, ay, bx, by)
-        };
-    }
-
-    /// <summary>Distance (au carré) de l’origine au segment.</summary>
-    private static double DistanceToOriginSquared(double ax, double ay, double bx, double by)
-    {
-        var dx = bx - ax;
-        var dy = by - ay;
-        var lengthSquared = dx * dx + dy * dy;
-        var t = lengthSquared < 1e-12 ? 0 : Math.Clamp(-(ax * dx + ay * dy) / lengthSquared, 0, 1);
-        var x = ax + t * dx;
-        var y = ay + t * dy;
-        return x * x + y * y;
-    }
-
-    /// <summary>
-    /// Minimum de |x| + |y| le long du segment. Cette fonction est convexe et linéaire par morceaux :
-    /// son minimum est atteint à une extrémité ou là où le segment coupe un axe.
-    /// </summary>
-    private static double MinimumL1Norm(double ax, double ay, double bx, double by)
-    {
-        var minimum = Math.Min(Math.Abs(ax) + Math.Abs(ay), Math.Abs(bx) + Math.Abs(by));
-        if (Math.Abs(bx - ax) > 1e-12)
-        {
-            var t = -ax / (bx - ax);
-            if (t is > 0 and < 1)
-                minimum = Math.Min(minimum, Math.Abs(ay + t * (by - ay)));
-        }
-        if (Math.Abs(by - ay) > 1e-12)
-        {
-            var t = -ay / (by - ay);
-            if (t is > 0 and < 1)
-                minimum = Math.Min(minimum, Math.Abs(ax + t * (bx - ax)));
-        }
-        return minimum;
-    }
-
-    /// <summary>Découpage de Liang–Barsky : le segment traverse-t-il l’intérieur du carré [-1, 1]² ?</summary>
-    private static bool SegmentEntersUnitSquare(double ax, double ay, double bx, double by)
-    {
-        var enter = 0.0;
-        var leave = 1.0;
-        var dx = bx - ax;
-        var dy = by - ay;
-        return Clip(-dx, ax + 1, ref enter, ref leave) &&
-               Clip(dx, 1 - ax, ref enter, ref leave) &&
-               Clip(-dy, ay + 1, ref enter, ref leave) &&
-               Clip(dy, 1 - ay, ref enter, ref leave) &&
-               leave - enter > 1e-9;
-    }
-
-    private static bool Clip(double direction, double distance, ref double enter, ref double leave)
-    {
-        if (Math.Abs(direction) < 1e-12)
-            return distance > 0;
-        var t = distance / direction;
-        if (direction < 0)
-        {
-            if (t > leave)
-                return false;
-            enter = Math.Max(enter, t);
-        }
-        else
-        {
-            if (t < enter)
-                return false;
-            leave = Math.Min(leave, t);
-        }
-        return true;
+        return ShapeOutlines.For(shape).SegmentEntersUnit(ax, ay, bx, by);
     }
 
     /// <summary>Vrai si le point est dans le rectangle agrandi de <paramref name="margin"/>.</summary>

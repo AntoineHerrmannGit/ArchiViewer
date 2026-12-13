@@ -1,9 +1,14 @@
+using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Paths;
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Geometry.Shapes.Outlines;
 
 namespace ArchiViewer.Geometry.Shapes;
 
-/// <summary>Contours des formes, en coordonnées locales (0,0 en haut à gauche).</summary>
+/// <summary>
+/// Catalogue des contours : un <see cref="ShapeOutline"/> par type de forme. C’est le seul endroit où un type de forme
+/// est associé à sa géométrie ; la mesure des défauts, la coupe des liens au contour et le rendu passent tous par lui.
+/// </summary>
 public static class ShapeOutlines
 {
     /// <summary>Rayon des coins des rectangles.</summary>
@@ -12,36 +17,23 @@ public static class ShapeOutlines
     /// <summary>Distance maximale, le long des arêtes, entre un sommet du losange et le début de son arrondi.</summary>
     public const double MaximumDiamondCornerRadius = 12;
 
-    /// <summary>Losange aux coins arrondis (rayon au plus 12, ou 22 % du côté).</summary>
-    public static PathFigure2D CreateDiamond(double width, double height)
+    private static readonly RoundedRectangleOutline RoundedRectangle = new();
+    private static readonly EllipseOutline Ellipse = new();
+    private static readonly DiamondOutline Diamond = new();
+    private static readonly TextOutline Text = new();
+    private static readonly IconOutline Icon = new();
+
+    /// <summary>Contour d’un type de forme.</summary>
+    public static ShapeOutline For(DiagramShapeKind shape) => shape switch
     {
-        var vertices = new[]
-        {
-            new Point2D(width / 2, 0),
-            new Point2D(width, height / 2),
-            new Point2D(width / 2, height),
-            new Point2D(0, height / 2)
-        };
-        var edgeLength = (vertices[1] - vertices[0]).Length;
-        var cornerRadius = Math.Min(MaximumDiamondCornerRadius, edgeLength * 0.22);
-        var corners = new (Point2D Before, Point2D After)[vertices.Length];
+        DiagramShapeKind.Rectangle or DiagramShapeKind.Note => RoundedRectangle,
+        DiagramShapeKind.Ellipse => Ellipse,
+        DiagramShapeKind.Diamond => Diamond,
+        DiagramShapeKind.Text => Text,
+        DiagramShapeKind.Icon => Icon,
+        _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, "Type de forme sans contour.")
+    };
 
-        for (var index = 0; index < vertices.Length; index++)
-        {
-            var vertex = vertices[index];
-            var toPrevious = (vertices[(index + vertices.Length - 1) % vertices.Length] - vertex).Normalized();
-            var toNext = (vertices[(index + 1) % vertices.Length] - vertex).Normalized();
-            corners[index] = (vertex + toPrevious * cornerRadius, vertex + toNext * cornerRadius);
-        }
-
-        var segments = new List<PathSegment2D>();
-        for (var index = 1; index < vertices.Length; index++)
-        {
-            segments.Add(new LineSegment2D(corners[index].Before));
-            segments.Add(new QuadraticBezierSegment2D(vertices[index], corners[index].After));
-        }
-        segments.Add(new LineSegment2D(corners[0].Before));
-        segments.Add(new QuadraticBezierSegment2D(vertices[0], corners[0].After));
-        return new PathFigure2D(corners[0].After, segments, IsClosed: true);
-    }
+    /// <summary>Losange aux coins arrondis de la taille donnée.</summary>
+    public static PathFigure2D CreateDiamond(double width, double height) => Diamond.CreateFigure(width, height);
 }

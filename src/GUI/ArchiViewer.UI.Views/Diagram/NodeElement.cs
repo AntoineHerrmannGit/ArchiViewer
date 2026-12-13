@@ -14,9 +14,7 @@ using ArchiViewer.UI.Controls.Rendering;
 using ArchiViewer.UI.Controls.Themes;
 using ArchiViewer.UI.Views.Rendering;
 using ShapeElement = System.Windows.Shapes.Shape;
-using WpfEllipse = System.Windows.Shapes.Ellipse;
 using WpfPath = System.Windows.Shapes.Path;
-using WpfRectangle = System.Windows.Shapes.Rectangle;
 
 namespace ArchiViewer.UI.Views.Diagram;
 
@@ -142,13 +140,8 @@ public sealed class NodeElement : Grid
         var layer = 0;
         var width = node.Width;
         var height = node.Height;
-        _shape = node.Shape switch
-        {
-            DiagramShapeKind.Ellipse => new WpfEllipse(),
-            DiagramShapeKind.Diamond => new WpfPath { Data = WpfGeometry.CreateDiamond(width, height), Stretch = Stretch.Fill },
-            DiagramShapeKind.Text => new Border { Background = Brushes.Transparent },
-            _ => new Border { CornerRadius = new CornerRadius(ShapeOutlines.RectangleCornerRadius) }
-        };
+        var outline = ShapeOutlines.For(node.Shape);
+        _shape = OutlineVisuals.CreateFill(outline, width, height);
         _shape.Width = width;
         _shape.Height = height;
         Children.Insert(layer++, _shape);
@@ -176,35 +169,12 @@ public sealed class NodeElement : Grid
                 Source = ImageCache.Get(data),
                 Stretch = Stretch.UniformToFill,
                 IsHitTestVisible = false,
-                Clip = node.Shape switch
-                {
-                    DiagramShapeKind.Ellipse => new EllipseGeometry(new Rect(0, 0, width, height)),
-                    DiagramShapeKind.Diamond => WpfGeometry.CreateDiamond(width, height),
-                    _ => new RectangleGeometry(new Rect(0, 0, width, height), ShapeOutlines.RectangleCornerRadius, ShapeOutlines.RectangleCornerRadius)
-                }
+                Clip = OutlineVisuals.CreateClip(outline, width, height)
             };
             Children.Insert(layer++, _image);
         }
 
-        _outline = node.Shape switch
-        {
-            DiagramShapeKind.Ellipse => new WpfEllipse { Fill = Brushes.Transparent },
-            DiagramShapeKind.Diamond => new WpfPath
-            {
-                Data = WpfGeometry.CreateDiamond(width, height),
-                Fill = Brushes.Transparent,
-                Stretch = Stretch.Fill,
-                IsHitTestVisible = false
-            },
-            DiagramShapeKind.Text => new WpfRectangle { Fill = Brushes.Transparent, IsHitTestVisible = false },
-            _ => new WpfRectangle
-            {
-                RadiusX = ShapeOutlines.RectangleCornerRadius,
-                RadiusY = ShapeOutlines.RectangleCornerRadius,
-                Fill = Brushes.Transparent,
-                IsHitTestVisible = false
-            }
-        };
+        _outline = OutlineVisuals.CreateStroke(outline, width, height);
         _outline.StrokeDashCap = PenLineCap.Round;
         Children.Insert(layer, _outline);
     }

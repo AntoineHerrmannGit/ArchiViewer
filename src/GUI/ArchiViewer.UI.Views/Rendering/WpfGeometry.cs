@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Media;
 using ArchiViewer.Geometry.Paths;
 using ArchiViewer.Geometry.Primitives;
-using ArchiViewer.Geometry.Shapes;
 
 namespace ArchiViewer.UI.Views.Rendering;
 
@@ -21,17 +20,13 @@ public static class WpfGeometry
         return geometry;
     }
 
-    /// <summary>Contour fermé et rempli (losange).</summary>
+    /// <summary>Contour fermé et rempli (forme dessinée par un tracé).</summary>
     public static PathGeometry CreateShape(PathFigure2D figure)
     {
         var geometry = new PathGeometry([CreateFigure(figure, isFilled: true)]);
         geometry.Freeze();
         return geometry;
     }
-
-    /// <summary>Losange aux coins arrondis de la taille donnée.</summary>
-    public static PathGeometry CreateDiamond(double width, double height) =>
-        CreateShape(ShapeOutlines.CreateDiamond(width, height));
 
     public static PointCollection CreateArrow(ArrowHead arrow)
     {

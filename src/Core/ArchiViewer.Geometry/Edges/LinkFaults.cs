@@ -79,7 +79,7 @@ public static class LinkFaults
 
     /// <summary>Agrandissement du rectangle d’une forme suffisant pour trouver les liens à moins de la marge.</summary>
     public static double NearReach(Rect2D bounds, DiagramShapeKind shape, double clearance) =>
-        shape == DiagramShapeKind.Diamond ? 3 * clearance + Math.Max(bounds.Width, bounds.Height) : clearance;
+        ShapeOutlines.For(shape).NearReach(bounds, clearance);
 
     private static bool NearAny(ReadOnlySpan<Rect2D> sharedEnds, Point2D point)
     {
