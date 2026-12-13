@@ -6,6 +6,16 @@ namespace ArchiViewer.ShapeLibrary.Icons;
 /// </summary>
 public static class ShapeIcons
 {
+    // ----- Vignettes des formes de base : le contour du type de forme, en petit -----
+
+    public const string Rectangle = "M6 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2H6a2 2 0 0 1 -2 -2V8a2 2 0 0 1 2 -2z";
+    public const string Ellipse = "M2 12a10 7 0 1 0 20 0a10 7 0 1 0 -20 0";
+    public const string Diamond = "M12 3l9 9l-9 9l-9 -9z";
+    public const string Text = "M5 6h14 M12 6v13 M9 19h6";
+    public const string Note = "M4 4h16v16H4z M4 9h16 M8 13h8 M8 16h5";
+
+    // ----- Logos des icônes -----
+
     public const string Server = "M4 4h16v6H4z M4 14h16v6H4z M7 7h.01 M7 17h.01 M11 7h6 M11 17h6";
     public const string Database = "M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0 M4 6v12a8 3 0 0 0 16 0V6 M4 12a8 3 0 0 0 16 0";
     public const string Cache = "M13 2L4 14h7l-1 8l9-12h-7z";

@@ -13,37 +13,20 @@ public sealed partial class DiagramEditor
     // ----- Formes -----
 
     /// <summary>
-    /// Ajoute une forme centrée sur <paramref name="center"/>, décalée en cascade de 35 en 35
-    /// selon le nombre de formes, et maintenue dans le canevas.
+    /// Ajoute une forme du type donné (<see cref="DiagramNodeFactory"/>), centrée sur <paramref name="center"/>,
+    /// décalée en cascade de 35 en 35 selon le nombre de formes, et maintenue dans le canevas.
     /// </summary>
-    public DiagramNode AddNode(DiagramShapeKind shape, Point2D center, Size2D canvasSize)
+    public DiagramNode AddNode(DiagramShapeKind shape, Point2D center, Size2D canvasSize) =>
+        AddNode(DiagramNodeFactory.Create(shape, DefaultTitle(shape)), center, canvasSize, cascade: true);
+
+    private static string DefaultTitle(DiagramShapeKind shape) => shape switch
     {
-        var isText = shape == DiagramShapeKind.Text;
-        var isNote = shape == DiagramShapeKind.Note;
-        var offset = Document.Nodes.Count % 6 * 35;
-        var node = new DiagramNode
-        {
-            Shape = shape,
-            LayerOrder = LayerOrdering.GetFrontLayerOrder(Document),
-            Title = shape switch
-            {
-                DiagramShapeKind.Ellipse => "Étape",
-                DiagramShapeKind.Diamond => "Décision",
-                DiagramShapeKind.Text => "Texte",
-                DiagramShapeKind.Note => "Note",
-                _ => "Nouvelle forme"
-            },
-            Body = isNote ? "Texte de la note" : string.Empty,
-            Width = isNote ? NoteLayout.DefaultWidth : new DiagramNode().Width,
-            Height = isText ? TextNodeSizing.InitialHeight : DiagramNode.DefaultHeight,
-            BorderStyle = isText ? LineStyle.Transparent : LineStyle.Solid,
-            BorderColor = isText ? ColorEnum.Transparent : ColorEnum.Blue
-        };
-        TextNodeSizing.UpdateHeight(node, _textMeasurer);
-        node.X = Clamp(center.X - node.Width / 2 + offset, canvasSize.Width - node.Width);
-        node.Y = Clamp(center.Y - node.Height / 2 + offset, canvasSize.Height - node.Height);
-        return Insert(node);
-    }
+        DiagramShapeKind.Ellipse => "Étape",
+        DiagramShapeKind.Diamond => "Décision",
+        DiagramShapeKind.Text => "Texte",
+        DiagramShapeKind.Note => "Note",
+        _ => "Nouvelle forme"
+    };
 
     /// <summary>
     /// Ajoute une forme préparée par l’appelant (un modèle de bibliothèque), au premier plan, centrée sur

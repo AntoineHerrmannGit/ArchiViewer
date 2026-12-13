@@ -8,7 +8,7 @@ namespace ArchiViewer.Tests.ShapeLibrary;
 public sealed class ShapeTemplateTests
 {
     private static readonly ShapeTemplate Database =
-        new("infrastructure.base-de-donnees", "Base de données", ShapeIcons.Database, ColorEnum.Teal500, "bdd sql");
+        new IconTemplate("infrastructure.base-de-donnees", "Base de données", ShapeIcons.Database, ColorEnum.Teal500, "bdd sql");
 
     [Fact]
     public void CreateNode_IconeSansCadre()

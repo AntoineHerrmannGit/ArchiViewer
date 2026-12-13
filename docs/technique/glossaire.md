@@ -91,4 +91,6 @@ Ils sont mesurés partout par les mêmes règles : `LinkFaults`.
 | **Onglet vierge** | Onglet sans contenu ni historique, remplacé par le prochain fichier ouvert | `DocumentViewModel.IsPristine` |
 | **Page d’accueil** | Contenu d’un nouvel onglet : tuiles et fichiers récents | `StartPageViewModel`, `IStartAction` |
 | **Analyse** | Diagramme produit à partir d’une source extérieure (une solution .NET) | `ICodeAnalyzer`, `AnalysisResult` |
-| **Bibliothèque de formes** | Liste de modèles (icônes) à ajouter au diagramme | `IShapeLibrary`, `ShapeTemplate` |
+| **Bibliothèque de formes** | Liste de modèles à ajouter au diagramme : formes de base ou icônes | `IShapeLibrary`, `ShapeTemplate` |
+| **Modèle** | Tuile d’une bibliothèque : une vignette, un nom, et la forme qu’elle crée | `ShapeTemplate`, `IconTemplate`, `BasicShapeTemplate` |
+| **Valeurs par défaut** | Taille, contour et texte d’une nouvelle forme selon son type | `DiagramNodeFactory` |

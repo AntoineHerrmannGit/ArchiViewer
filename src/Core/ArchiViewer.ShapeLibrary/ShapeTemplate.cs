@@ -4,36 +4,23 @@ using ArchiViewer.Domain.Styling;
 namespace ArchiViewer.ShapeLibrary;
 
 /// <summary>
-/// Modèle de forme d’une bibliothèque : une icône (le logo est la forme, le titre est dessous). Le logo est un tracé
-/// vectoriel (syntaxe des chemins SVG, boîte de 24 × 24, dessiné au trait), copié dans la forme créée : le diagramme
-/// ne dépend pas de la bibliothèque.
+/// Modèle de forme d’une bibliothèque : une tuile de la boîte à outils (vignette et nom) qui crée une forme. La forme
+/// créée est une copie : le diagramme ne dépend pas de la bibliothèque.
 /// </summary>
 /// <param name="Id">Identifiant stable, unique dans tout le catalogue, par exemple « infrastructure.base-de-donnees ».</param>
 /// <param name="Name">Nom affiché dans la bibliothèque, et titre de la forme créée.</param>
-/// <param name="IconData">Tracé du logo.</param>
-/// <param name="Color">Couleur du logo.</param>
+/// <param name="IconData">Vignette de la tuile : tracé au trait (syntaxe des chemins SVG, boîte de 24 × 24).</param>
+/// <param name="Color">Couleur de la vignette.</param>
 /// <param name="Keywords">Mots supplémentaires reconnus par la recherche, séparés par des espaces.</param>
-public sealed record ShapeTemplate(
+public abstract record ShapeTemplate(
     string Id,
     string Name,
     string IconData,
     ColorEnum Color,
     string Keywords = "")
 {
-    /// <summary>Largeur de l’icône créée ; sa hauteur suit le logo et le titre.</summary>
-    public const double DefaultWidth = 120;
-
-    /// <summary>Icône préréglée, sans position (posée par l’appelant) ; l’éditeur calcule sa hauteur.</summary>
-    public DiagramNode CreateNode() => new()
-    {
-        Title = Name,
-        Shape = DiagramShapeKind.Icon,
-        Icon = IconData,
-        Width = DefaultWidth,
-        FillColor = ColorEnum.Transparent,
-        BorderColor = Color,
-        TextAlignment = DiagramTextAlignment.Center
-    };
+    /// <summary>Nouvelle forme préréglée, sans position (posée par l’appelant) ; l’éditeur calcule sa hauteur.</summary>
+    public abstract DiagramNode CreateNode();
 
     /// <summary>Vrai si chaque mot de la recherche figure dans le nom ou les mots-clés (casse et accents ignorés).</summary>
     public bool Matches(string search, string libraryName)

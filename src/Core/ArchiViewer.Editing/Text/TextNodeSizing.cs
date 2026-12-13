@@ -9,7 +9,7 @@ namespace ArchiViewer.Editing.Text;
 public static class TextNodeSizing
 {
     /// <summary>Hauteur initiale d’une forme « Texte » avant mesure.</summary>
-    public const double InitialHeight = 24;
+    public const double InitialHeight = DiagramNodeFactory.TextHeight;
 
     /// <summary>Marge intérieure de chaque côté d’une forme « Texte ».</summary>
     public const double Padding = 4;

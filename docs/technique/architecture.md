@@ -64,7 +64,7 @@ langage. Chaque langage est un projet à part, enregistré par l’application.
 | `ArchiViewer.Layout` | Core | Contrat des moteurs de mise en page (`ILayoutEngine`, `LayoutResult`, `LayoutReport`, `LayoutProgress`) et catalogue | Domain, Geometry |
 | `ArchiViewer.Layout.Physics` | Core | Moteur physique d’« Optimiser le diagramme », conseillé pour les dessins | Layout, Geometry |
 | `ArchiViewer.Layout.Layered` | Core | Moteur « Arbre de dépendances », conseillé pour les diagrammes de dépendances | Layout, Geometry |
-| `ArchiViewer.ShapeLibrary` | Core | Bibliothèques de formes : `ShapeTemplate` (icône en tracé 24 × 24), `IShapeLibrary`, catalogue, trois bibliothèques fournies | Domain |
+| `ArchiViewer.ShapeLibrary` | Core | Bibliothèques de formes : `ShapeTemplate` (tuile : vignette 24 × 24 et forme créée ; `IconTemplate` crée une icône, `BasicShapeTemplate` une forme de base), `IShapeLibrary`, catalogue, bibliothèques fournies (dont « Formes de base ») | Domain |
 | `ArchiViewer.Analysis` | Analysis | Contrat des langages d’analyse (`ICodeAnalyzer`, options, catalogue, mesure du texte `IAnalysisTextMeasurer`) | Domain |
 | `ArchiViewer.Analysis.DotNet` | Analysis | Analyse d’une solution .NET (`.sln`, `.slnx`, projets) et diagramme de ses dépendances ; voir [Analyse des solutions](analyse-solutions.md) | Analysis |
 | `ArchiViewer.Storage` | Services | Écriture atomique de fichiers (`IFileStorage`) | — |

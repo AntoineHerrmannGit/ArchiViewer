@@ -1,3 +1,5 @@
+using ArchiViewer.Domain.Diagrams;
+
 namespace ArchiViewer.Editing.Text;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace ArchiViewer.Editing.Text;
 public static class NoteLayout
 {
     /// <summary>Largeur d’une nouvelle note.</summary>
-    public const double DefaultWidth = 220;
+    public const double DefaultWidth = DiagramNodeFactory.NoteWidth;
 
     /// <summary>Marge intérieure de chaque côté.</summary>
     public const double Padding = 10;
