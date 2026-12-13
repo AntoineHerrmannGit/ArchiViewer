@@ -10,7 +10,7 @@ Prérequis : Windows (l’application est en WPF) et le SDK .NET 10.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                       # compile tout ; un avertissement est une erreur
-dotnet test  .\ArchiViewer.slnx                       # ≈ 696 tests, une quinzaine de secondes
+dotnet test  .\ArchiViewer.slnx                       # ≈ 702 tests, une quinzaine de secondes
 dotnet run   --project .\src\GUI\ArchiViewer.App      # lance l’application
 ```
 

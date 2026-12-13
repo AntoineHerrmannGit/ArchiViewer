@@ -73,8 +73,9 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
   - « Formes de base », dépliée au départ : rectangle, ellipse, losange, texte, note, triangle, hexagone, octogone,
     parallélogramme, cylindre, document, nuage ;
   - Infrastructure, Clients, Sécurité et suivi, repliées au départ ;
-  - la zone de recherche filtre les modèles (casse et accents ignorés, par exemple « donnees » ou « decision ») et
-    déplie les bibliothèques qui ont des modèles trouvés ;
+  - la zone de recherche filtre les modèles par leur nom et leurs mots-clés (casse et accents ignorés, par exemple
+    « donnees », « decision » ou « stop ») et déplie les bibliothèques qui ont des modèles trouvés ; le début du nom
+    d’une bibliothèque (« infra ») la montre en entier ;
   - un clic ajoute la forme au centre de la vue ; un glisser-déposer la pose sur le canevas ;
   - la forme créée porte le nom de sa tuile pour titre (« Losange », « Base de données »…).
 - **Icônes** : les formes des bibliothèques autres que « Formes de base » sont des **icônes** : le logo vectoriel est

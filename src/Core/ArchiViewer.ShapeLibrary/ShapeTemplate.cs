@@ -22,10 +22,16 @@ public abstract record ShapeTemplate(
     /// <summary>Nouvelle forme préréglée, sans position (posée par l’appelant) ; l’éditeur calcule sa hauteur.</summary>
     public abstract DiagramNode CreateNode();
 
-    /// <summary>Vrai si chaque mot de la recherche figure dans le nom ou les mots-clés (casse et accents ignorés).</summary>
+    /// <summary>
+    /// Vrai si chaque mot de la recherche figure dans le nom ou les mots-clés, ou si la recherche est le début du nom
+    /// de la bibliothèque (« infra », « formes de base ») : casse et accents ignorés. Un mot pris au milieu du nom de
+    /// la bibliothèque ne suffit pas : « base » ne doit pas lister toutes les « Formes de base ».
+    /// </summary>
     public bool Matches(string search, string libraryName)
     {
-        var haystack = SearchText.Normalize($"{Name} {Keywords} {libraryName}");
-        return SearchText.Words(search).All(haystack.Contains);
+        var words = SearchText.Words(search).ToArray();
+        var haystack = SearchText.Normalize($"{Name} {Keywords}");
+        return words.All(haystack.Contains) ||
+               SearchText.Normalize(libraryName).StartsWith(string.Join(' ', words), StringComparison.Ordinal);
     }
 }

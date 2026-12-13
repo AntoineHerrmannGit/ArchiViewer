@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 696 tests, ~15 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 702 tests, ~15 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```

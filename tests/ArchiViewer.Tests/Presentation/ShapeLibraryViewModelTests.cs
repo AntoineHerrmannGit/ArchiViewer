@@ -45,6 +45,13 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
         Assert.Equal(["Parallélogramme", "Cylindre"], Libraries.Groups[0].Items.Select(item => item.Name));
         Assert.Equal(["Base de données"], Libraries.Groups[1].Items.Select(item => item.Name));
 
+        Libraries.SearchText = "base";
+        Assert.Equal(["Cylindre"], Libraries.Groups[0].Items.Select(item => item.Name));
+        Assert.Equal(["Base de données"], Libraries.Groups[1].Items.Select(item => item.Name));
+
+        Libraries.SearchText = "infra";
+        Assert.Equal(["Infrastructure"], Libraries.Groups.Select(group => group.Name));
+
         Libraries.SearchText = "zzz";
         Assert.Empty(Libraries.Groups);
         Assert.True(Libraries.HasNoMatch);
