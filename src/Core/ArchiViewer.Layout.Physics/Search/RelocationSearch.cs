@@ -1,6 +1,5 @@
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
-using ArchiViewer.Layout.Physics.Simulation;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -16,7 +15,7 @@ namespace ArchiViewer.Layout.Physics.Search;
 /// </summary>
 internal sealed class RelocationSearch(
     LayoutModel model,
-    ForceSimulation simulation,
+    TrialWorkers workers,
     LayoutEvaluator evaluator,
     PhysicsLayoutOptions options)
 {
@@ -29,62 +28,78 @@ internal sealed class RelocationSearch(
 
     public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken)
     {
-        var improved = true;
-        while (improved && _evaluations < options.MaximumRelocationEvaluations)
+        // Les formes pénalisées sont essayées dans l’ordre ; la première dont un essai améliore la note prend le
+        // meilleur de ses essais, puis on recommence depuis la nouvelle disposition. Une forme qui échoue ne change
+        // rien : les essais de plusieurs formes successives sont donc évalués ensemble, en parallèle, et parcourus
+        // dans l’ordre comme s’ils l’avaient été l’un après l’autre.
+        while (_evaluations < options.MaximumRelocationEvaluations)
         {
-            improved = false;
             var penalties = Trial.Penalties(model, evaluator);
-            foreach (var body in Trial.PenalizedMovers(model, penalties))
-            {
-                if (_evaluations >= options.MaximumRelocationEvaluations)
-                    return current;
-                if (!_tried.Add((body, model.Fingerprint())))
-                    continue;
-
-                if (TryRelocate(body, ref current, cancellationToken))
-                {
-                    improved = true;
-                    break;
-                }
-            }
+            var fingerprint = model.Fingerprint();
+            var bodies = new Queue<int>(Trial.PenalizedMovers(model, penalties).Where(body => !_tried.Contains((body, fingerprint))));
+            if (!TryBodies(bodies, fingerprint, ref current, cancellationToken))
+                return current;
         }
         return current;
     }
 
-    /// <summary>Essaie les places candidates du corps ; applique la meilleure si elle améliore la note.</summary>
-    private bool TryRelocate(int body, ref LayoutScore current, CancellationToken cancellationToken)
+    /// <summary>Essaie les formes de la file par lots ; vrai si l’une d’elles a été déplacée.</summary>
+    private bool TryBodies(Queue<int> bodies, int fingerprint, ref LayoutScore current, CancellationToken cancellationToken)
     {
-        var neighbors = model.MoverNeighbors(body);
-        if (neighbors.Count == 0)
-            return false;
-
-        var before = model.Snapshot();
-        var bestScore = current;
-        LayoutSnapshot? best = null;
-
-        void Judge()
-        {
-            Trial.Settle(model, simulation, options, cancellationToken);
-            _evaluations++;
-            var score = evaluator.Evaluate();
-            if (score.IsBetterThan(bestScore))
-            {
-                bestScore = score;
-                best = model.Snapshot();
-            }
-            model.Restore(before);
-        }
-
-        foreach (var place in _candidates.Best(body, options.RelocationCandidates))
+        var start = model.Snapshot();
+        while (bodies.Count > 0)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (_evaluations >= options.MaximumRelocationEvaluations)
-                break;
-            model.MoveBodyTo(body, place.X, place.Y);
-            Judge();
-        }
+            var batch = new List<(int Body, int First, int Count)>();
+            var moves = new List<Action<LayoutModel>>();
+            var budget = options.MaximumRelocationEvaluations - _evaluations;
+            while (bodies.Count > 0 && moves.Count < TrialWorkers.BatchSize && budget - moves.Count > 0)
+            {
+                var body = bodies.Dequeue();
+                var own = Moves(body);
+                var count = Math.Min(own.Count, budget - moves.Count);
+                batch.Add((body, moves.Count, count));
+                moves.AddRange(own.Take(count));
+            }
+            if (batch.Count == 0)
+                return false;
 
-        // Échanges à longue distance : avec les formes les plus proches du point d’équilibre des voisins.
+            var results = workers.Try(start, moves, cancellationToken);
+            foreach (var (body, first, count) in batch)
+            {
+                _tried.Add((body, fingerprint));
+                _evaluations += count;
+                var bestScore = current;
+                LayoutSnapshot? best = null;
+                for (var index = first; index < first + count; index++)
+                {
+                    if (results[index].Score.IsBetterThan(bestScore))
+                        (bestScore, best) = results[index];
+                }
+                if (best is null)
+                    continue;
+                model.Restore(best);
+                current = bestScore;
+                return true;
+            }
+            if (_evaluations >= options.MaximumRelocationEvaluations)
+                return false;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Essais d’une forme : chaque place candidate, puis des échanges à longue distance avec les formes les plus
+    /// proches du point d’équilibre de ses voisins. Aucun pour une forme sans voisin.
+    /// </summary>
+    private List<Action<LayoutModel>> Moves(int body)
+    {
+        var moves = new List<Action<LayoutModel>>();
+        var neighbors = model.MoverNeighbors(body);
+        if (neighbors.Count == 0)
+            return moves;
+        foreach (var place in _candidates.Best(body, options.RelocationCandidates))
+            moves.Add(trial => trial.MoveBodyTo(body, place.X, place.Y));
         var target = _candidates.Barycenter(neighbors);
         var partners = model.Movers
             .Where(other => other != body && !neighbors.Contains(other))
@@ -92,19 +107,8 @@ internal sealed class RelocationSearch(
             .ThenBy(other => other)
             .Take(SwapPartners);
         foreach (var partner in partners)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (_evaluations >= options.MaximumRelocationEvaluations)
-                break;
-            model.SwapBodies(body, partner);
-            Judge();
-        }
-
-        if (best is null)
-            return false;
-        model.Restore(best);
-        current = bestScore;
-        return true;
+            moves.Add(trial => trial.SwapBodies(body, partner));
+        return moves;
     }
 
     private static double Square(double value) => value * value;

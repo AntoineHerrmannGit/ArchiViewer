@@ -86,6 +86,7 @@ public sealed class DependencyPresentationTests : IDisposable
 
         diagram.StartConnection();
         diagram.PointerDownOnNode(c.Id, default, false, 1);
+        diagram.PointerUp(default);
         diagram.PointerDownOnNode(a.Id, default, false, 1);
 
         Assert.Equal(2, diagram.Editor.Document.Edges.Count);

@@ -72,12 +72,6 @@ public static class Labels
         new(ArchiViewer.Settings.DocumentTabPlacement.Right, "À droite")
     ];
 
-    public static IReadOnlyList<Option<int>> ManhattanBends { get; } =
-    [
-        new(1, "Un angle"),
-        new(2, "Deux angles")
-    ];
-
     public static IReadOnlyList<int> BorderThicknesses { get; } = [1, 2, 3, 4, 6, 8];
 
     public static IReadOnlyList<Option<bool>> YesNo { get; } =

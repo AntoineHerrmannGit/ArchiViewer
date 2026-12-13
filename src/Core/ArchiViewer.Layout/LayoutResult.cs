@@ -8,12 +8,16 @@ namespace ArchiViewer.Layout;
 /// <param name="Report">Bilan facultatif du moteur (affiché dans la barre d’état).</param>
 /// <param name="EdgeRoutes">
 /// Tracés calculés, facultatifs : points de passage orthogonaux de chaque lien, extrémités exclues (elles se
-/// raccrochent aux formes). Un lien tracé passe en Manhattan.
+/// raccrochent aux formes). Un lien tracé passe en Manhattan ; un tracé vide : Manhattan automatique.
+/// </param>
+/// <param name="EdgeAnchors">
+/// Points d’attache gardés, facultatifs : ceux des autres liens sont effacés, comme leurs points de passage.
 /// </param>
 public sealed record LayoutResult(
     IReadOnlyDictionary<Guid, Point2D> NodePositions,
     LayoutReport? Report = null,
-    IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? EdgeRoutes = null)
+    IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? EdgeRoutes = null,
+    IReadOnlyDictionary<Guid, EdgeAnchorPair>? EdgeAnchors = null)
 {
     /// <summary>
     /// Vérifie que les positions et les tracés concernent des formes et des liens du document, et que leurs points

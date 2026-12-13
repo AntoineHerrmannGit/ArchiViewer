@@ -8,7 +8,7 @@ namespace ArchiViewer.Geometry.Edges;
 /// <summary>
 /// Tracé dessiné des liens. Le tracé (délégué au tracé du lien) va d’un centre à l’autre, ou part à angle droit vers
 /// les points de passage ; il est ensuite découpé au contour réel des deux formes (<see cref="EdgeClipping"/>).
-/// Flèches et libellé suivent le tracé découpé ; la poignée d’édition reste calculée sur le tracé complet. Les points
+/// Flèches et libellé suivent le tracé découpé ; les poignées d’édition viennent du tracé. Les points
 /// visés peuvent être décalés pour écarter les liens qui arriveraient au même endroit (<see cref="EdgeEndSpreading"/>).
 /// </summary>
 public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBuilder
@@ -20,7 +20,14 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
     public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target) =>
         Build(edge, source, target, EdgeEndOffsets.None);
 
-    public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
+    public EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets) =>
+        Build(edge, source, target, offsets, withHandles: true);
+
+    /// <summary>
+    /// Forme du lien ; sans <paramref name="withHandles"/>, ses poignées d’édition ne sont pas calculées (la moitié du
+    /// coût d’un tracé Manhattan) : pour les tracés essayés pendant un arrangement, dont seul le retenu est affiché.
+    /// </summary>
+    internal EdgeShape Build(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets, bool withHandles)
     {
         ArgumentNullException.ThrowIfNull(edge);
         ArgumentNullException.ThrowIfNull(source);
@@ -28,28 +35,27 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
         var router = routers.Get(edge.Routing);
         var route = CreateRoute(edge, source, target, offsets);
         var figure = EdgeClipping.Clip(new PathFigure2D(route.Start, router.BuildSegments(route)), source, target);
-        return EdgeShapeAssembler.Assemble(router, route, figure, offsets);
+        return EdgeShapeAssembler.Assemble(route, figure, withHandles ? router.GetEditHandles(route) : [], offsets);
     }
 
     public IReadOnlyList<EdgeShape?> BuildAll(IReadOnlyList<EdgeLink> links) => EdgeEndSpreading.BuildAll(this, links);
 
-    public EdgeRouteAdjustment? DragEditHandle(
-        DiagramEdge edge, DiagramNode source, DiagramNode target, Point2D point, EdgeEndOffsets offsets = default) =>
-        routers.Get(edge.Routing).DragEditHandle(CreateRoute(edge, source, target, offsets), point);
+    public EdgeArrangement Arrange(IReadOnlyList<EdgeLink> links, EdgeLayoutMemory? frozen = null, IReadOnlyList<DiagramNode>? obstacles = null) =>
+        EdgeEndSpreading.Arrange(this, links, frozen, obstacles);
+
+    public IReadOnlyList<Point2D>? DragEditHandle(
+        DiagramEdge edge, DiagramNode source, DiagramNode target, int handle, Point2D point, EdgeEndOffsets offsets = default) =>
+        routers.Get(edge.Routing).DragEditHandle(CreateRoute(edge, source, target, offsets), handle, point);
 
     private static SingleTargetRoute CreateRoute(DiagramEdge edge, DiagramNode source, DiagramNode target, EdgeEndOffsets offsets)
     {
-        if (edge.HasWaypoints)
-        {
-            var first = edge.Waypoints[0];
-            var last = edge.Waypoints[^1];
-            return new(edge, source, target,
-                NodeGeometry.GetInnerAttachment(source, new Point2D(first.X, first.Y)) + offsets.Source,
-                NodeGeometry.GetInnerAttachment(target, new Point2D(last.X, last.Y)) + offsets.Target);
-        }
+        // Un tracé Manhattan part à angle droit vers ses coins ; les autres visent le centre des formes, ou partent
+        // exactement de leur point d’attache fixé (déjà sur le contour : la découpe ne le touche pas).
+        if (edge.Routing == EdgeRouting.Manhattan)
+            return ManhattanEdgeRouter.CreateRoute(edge, source, target, offsets);
 
         return new(edge, source, target,
-            NodeGeometry.GetCenter(source) + offsets.Source,
-            NodeGeometry.GetCenter(target) + offsets.Target);
+            edge.SourceAnchor is { } sourceAnchor ? EdgeAnchorGeometry.Point(source, sourceAnchor) : NodeGeometry.GetCenter(source) + offsets.Source,
+            edge.TargetAnchor is { } targetAnchor ? EdgeAnchorGeometry.Point(target, targetAnchor) : NodeGeometry.GetCenter(target) + offsets.Target);
     }
 }

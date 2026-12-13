@@ -161,8 +161,10 @@ public sealed class DiagramViewModelTests : IDisposable
         Diagram.NewEdgeRouting = EdgeRouting.Spline;
 
         Diagram.StartConnection();
-        Assert.Equal("Cliquez sur la forme source, puis sur la forme cible", _fixture.Status);
-        Diagram.PointerDownOnNode(a.Id, default, false, 1);
+        Assert.Equal("Cliquez sur la forme source, puis sur la forme cible, ou glissez de l’une à l’autre", _fixture.Status);
+        // Un clic (appui puis relâchement sans glisser) choisit la source.
+        Assert.True(Diagram.PointerDownOnNode(a.Id, default, false, 1));
+        Diagram.PointerUp(default);
         Assert.Equal("Source : A. Cliquez sur une forme cible.", _fixture.Status);
         Diagram.PointerDownOnNode(a.Id, default, false, 1);
         Assert.Empty(Diagram.Editor.Document.Edges);
@@ -293,7 +295,7 @@ public sealed class DiagramViewModelTests : IDisposable
     }
 
     [Fact]
-    public void PoigneeManhattan_PasseADeuxAnglesEtMetAJourLeMessage()
+    public void PoigneeManhattan_DeplaceLeSegmentEtMetAJourLeMessage()
     {
         var a = Node(100, 100);
         var b = Node(600, 400);
@@ -302,15 +304,15 @@ public sealed class DiagramViewModelTests : IDisposable
         _fixture.Load([a, b], [edge]);
         Diagram.SelectEdge(edge.Id);
         Assert.True(Diagram.TryGetEdgeItem(edge.Id, out var item));
-        Assert.True(item.ShowEditHandle);
 
-        Diagram.PointerDownOnEditHandle(edge.Id, item.EditHandle);
-        Diagram.PointerMove(item.EditHandle + new Vector2D(0, 40));
-        Diagram.PointerUp(item.EditHandle);
+        // Cible plus bas : coins en (190, 300) et (690, 300), sous les centres ; la poignée 1 est sur la piste horizontale.
+        var handle = Assert.Single(item.EditHandles, candidate => candidate.Index == 1);
+        Diagram.PointerDownOnEditHandle(edge.Id, handle.Index, handle.Position);
+        Diagram.PointerMove(handle.Position + new Vector2D(0, 40));
+        Diagram.PointerUp(handle.Position + new Vector2D(0, 40));
 
-        Assert.Equal(2, Diagram.Editor.Document.Edges[0].ManhattanBendCount);
-        Assert.Equal("Point milieu Manhattan modifié", _fixture.Status);
-        Assert.Equal(2, _fixture.Properties.Edge.ManhattanBendCount);
+        Assert.Equal([new DiagramPoint(190, 340), new DiagramPoint(690, 340)], Diagram.Editor.Document.Edges[0].Waypoints);
+        Assert.Equal("Segment du tracé Manhattan déplacé", _fixture.Status);
     }
 
     [Fact]

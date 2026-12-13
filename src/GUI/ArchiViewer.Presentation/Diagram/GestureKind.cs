@@ -7,5 +7,7 @@ internal enum GestureKind
     MoveNodes,
     Marquee,
     MoveLabel,
-    MoveEditHandle
+    MoveEditHandle,
+    Connect,
+    MoveEdgeEnd
 }

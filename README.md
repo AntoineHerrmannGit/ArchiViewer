@@ -94,6 +94,8 @@ Le résultat respecte, par ordre de priorité :
 4. des groupes rassemblés et bien distincts ;
 5. une disposition proche de la vôtre.
 
+Enfin, une dernière passe écarte les liens qui frôlent une forme (à moins de 12 px), sans ajouter de croisement.
+
 Un texte relié à une forme, comme un titre, reste collé à elle.
 
 Le calcul se fait **en arrière-plan**, et l’application reste utilisable :
@@ -140,6 +142,9 @@ l’application décrit les autres interactions.
 La documentation complète est dans [`docs/`](docs/README.md) :
 
 - le [guide d’utilisation](docs/utilisateur/guide.md) ;
+- pour un développeur qui découvre le code : la [prise en main](docs/technique/prise-en-main.md) et le
+  [glossaire](docs/technique/glossaire.md) ;
 - la documentation technique pour les développeurs : [architecture](docs/technique/architecture.md),
+  [flux principaux](docs/technique/flux.md),
   [moteur de mise en page](docs/technique/mise-en-page-physique.md)… ;
 - la [vision d’architecture](docs/architecture/vision.md).

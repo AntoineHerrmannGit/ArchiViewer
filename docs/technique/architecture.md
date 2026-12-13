@@ -5,23 +5,52 @@
 La solution `ArchiViewer.slnx` regroupe ses projets en cinq familles. Chaque
 projet a une responsabilité unique. Les dépendances vont toujours **vers le bas** du schéma ci-dessous.
 
+```mermaid
+flowchart TD
+    subgraph GUI
+        App[ArchiViewer.App] --> Views[UI.Views]
+        Views --> Controls[UI.Controls]
+        Views --> Presentation
+    end
+    subgraph Analysis
+        DotNet[Analysis.DotNet] --> AnalysisContract[Analysis]
+    end
+    subgraph Core
+        Physics[Layout.Physics] --> Layout
+        Layered[Layout.Layered] --> Layout
+        Physics --> Geometry
+        Layered --> Geometry
+        Layout --> Geometry
+        Editing --> Geometry
+        ShapeLibrary
+    end
+    subgraph Services
+        Persistence --> Storage
+        Settings --> Storage
+    end
+    App --> Physics
+    App --> Layered
+    App --> DotNet
+    App --> Storage
+    Presentation --> Editing
+    Presentation --> Layout
+    Presentation --> ShapeLibrary
+    Presentation --> AnalysisContract
+    Presentation --> Persistence
+    Presentation --> Settings
+    Controls --> Domain
+    Geometry --> Domain
+    Editing --> Domain
+    Layout --> Domain
+    ShapeLibrary --> Domain
+    AnalysisContract --> Domain
+    DotNet --> Domain
+    Persistence --> Domain
 ```
-GUI       ArchiViewer.App ──► UI.Views ──► UI.Controls
-              │                  │
-              │                  ▼
-              │             Presentation (ViewModels, sans WPF)
-              │              │    │     │       │
-Core          ▼              ▼    ▼     │       │
-         Layout.Physics ─► Layout  Editing      │
-              │              │       │          │
-              └──────► Geometry ◄────┘          │
-                             │                  │
-Services                     │    Persistence  Settings
-                             │        │   └──┬───┘
-                             │        │   Storage
-Domain                       ▼        ▼
-                        ArchiViewer.Domain (aucune dépendance)
-```
+
+Le schéma est dense ; la règle à retenir est simple : **un projet ne référence que des projets des familles du
+dessous** (GUI → Analysis / Core / Services → Domain), jamais l’inverse. Le compilateur le garantit : une référence
+vers le haut ne compile pas, faute de référence de projet. Le tableau ci-dessous donne les références exactes.
 
 La famille **Analysis** produit des `DiagramDocument` à partir d’une source extérieure (une solution .NET). Le
 contrat commun (`ArchiViewer.Analysis`) ne dépend que de Domain ; Presentation l’utilise sans connaître aucun
@@ -44,8 +73,8 @@ langage. Chaque langage est un projet à part, enregistré par l’application.
 | `ArchiViewer.Presentation` | GUI | ViewModels MVVM **sans référence à WPF** : coquille, page d’accueil, analyse, onglets, diagramme, propriétés, boîte à outils | Editing, Layout, Persistence, Settings, Analysis, ShapeLibrary |
 | `ArchiViewer.UI.Controls` | GUI | Briques WPF réutilisables : thèmes, convertisseurs, palette, rendu des remplissages | Domain |
 | `ArchiViewer.UI.Views` | GUI | Vues XAML et code-behind de vue | Presentation, UI.Controls |
-| `ArchiViewer.App` | GUI | Point d’entrée : composition des services, fenêtre principale, implémentations WPF des services d’interface | UI.Views, Storage, Layout.Physics, Analysis.DotNet |
-| `ArchiViewer.Tests` | Tests | Tests xUnit de tous les projets non visuels | tout sauf App et UI |
+| `ArchiViewer.App` | GUI | Point d’entrée : composition des services, fenêtre principale, implémentations WPF des services d’interface ; ramasse-miettes serveur (voir plus bas) | UI.Views, Storage, Layout.Physics, Layout.Layered, Analysis.DotNet |
+| `ArchiViewer.Tests` | Tests | Tests xUnit de tous les projets non visuels | tout sauf App, UI.Views et UI.Controls |
 
 ### Pourquoi cette séparation
 
@@ -67,6 +96,31 @@ langage. Chaque langage est un projet à part, enregistré par l’application.
   | `IDiagramImageExporter` | export PNG |
   | `INodeTextMeasurer` | mesure du texte (déclarée dans Editing) |
 
+## Organisation du code dans un projet
+
+- **Un fichier, un type.** Chaque fichier déclare un seul type (classe, interface, record, enum…), et porte son nom.
+  Les types imbriqués sont sortis dans leur propre fichier. C’est vrai aussi des tests (faux services dans
+  `tests/ArchiViewer.Tests/Support/`). On trouve donc un type en cherchant son nom de fichier.
+- **Un dossier par thème** dans chaque projet. Exemples : `Geometry/Edges` (liens), `Geometry/Shapes` (formes),
+  `Layout.Physics/Search` (recherches), `Layout.Physics/Evaluation` (note), `Editing/History` (historique).
+- **Grandes classes en partielles par thème.** Une classe qui a beaucoup de responsabilités voisines est découpée en
+  fichiers `Type.Theme.cs`. Le fichier `Type.cs` garde l’état et la mécanique commune ; chaque partielle regroupe
+  un thème :
+
+  | Classe | Partielles |
+  |---|---|
+  | `DiagramEditor` (Editing) | `.Nodes` (formes, textes, mise en page appliquée), `.Edges` (liens, poignées, points d’attache), `.Dependencies` (nature du diagramme, cycles), `.Layers` (plans) |
+  | `DiagramViewModel` (Presentation) | `.Canvas` (zoom, étendue), `.Nodes`, `.Gestures`, `.Connections` (création de liens), `.ContextMenus`, `.TitleEditing`, `.Synchronization` (événements de l’éditeur), `.Dependencies`, `.Background` (traitements longs) |
+  | `MainWindowViewModel` (Presentation) | `.Tabs` (onglets), `.Files` (ouvrir, enregistrer, exporter), `.Import`, `.Start` (accueil, récents), `.Analysis` |
+  | `DiagramSurface` (UI.Views) | `.Mouse`, `.Panning`, `.Scrolling`, `.Export`, `.DragDrop` |
+
+- **Méthodes en étapes nommées.** Un long calcul s’écrit comme une suite d’appels à des méthodes qui portent le nom
+  de l’étape (exemple : `PhysicsLayoutEngine.Compute` appelle `SearchStarts`, `Refine`, `Clear`). On lit la
+  méthode principale comme une table des matières.
+- **Code commun mis en commun.** Une règle utilisée à plusieurs endroits vit à un seul endroit. Exemples : la mesure
+  des défauts des liens (`LinkFaults`) pour le dessin et les deux optimiseurs ; la poussée d’une forme hors d’un
+  segment (`SegmentSide`) pour deux recherches du moteur physique.
+
 ## Injection de dépendances
 
 Chaque projet expose **une** méthode d’extension `AddArchiViewerXxx()`. Elle enregistre ses services et appelle
@@ -77,7 +131,7 @@ fois, et un test peut remplacer un service en l’enregistrant d’abord.
 // App.xaml.cs — composition de l’application
 services.AddArchiViewerStorage();
 services.AddArchiViewerPresentation();        // Editing, Layout, Persistence, Settings…
-services.AddArchiViewerPhysicsLayout();       // moteur « physique » ajouté au catalogue (moteur par défaut)
+services.AddArchiViewerPhysicsLayout();       // moteur « physique », conseillé pour les dessins
 services.AddArchiViewerLayeredLayout();       // moteur « arbre de dépendances »
 services.AddArchiViewerDotNetAnalysis();      // langage d’analyse .NET ajouté au catalogue
 services.AddSingleton<INodeTextMeasurer, WpfTextMeasurer>();
@@ -132,6 +186,20 @@ d’accueil ou une bibliothèque de formes revient à écrire une classe et à l
   - les raccourcis clavier de la fenêtre.
 
   Les décisions restent dans les ViewModels.
+
+## Exécution et performances
+
+- **Traitements longs** : toujours par `DiagramViewModel.RunExclusiveAsync`, sur une copie du document (voir
+  [Édition et historique](edition-historique.md#traitements-en-arrière-plan-diagramviewmodelbackgroundcs)).
+- **Parallélisme sans perte de déterminisme** : le moteur physique lance ses départs et ses essais sur plusieurs fils,
+  mais relit toujours les résultats dans un ordre fixe ; le résultat ne dépend ni du nombre de cœurs ni de l’ordre
+  d’exécution des fils.
+- **Ramasse-miettes serveur** (`<ServerGarbageCollection>true</ServerGarbageCollection>` dans
+  `ArchiViewer.App.csproj`) : le calcul des tracés alloue beaucoup sur plusieurs fils ; avec le ramasse-miettes
+  « poste de travail », chaque collecte les arrêtait tous et l’optimisation était deux fois plus lente. Coût : environ
+  20 Mo de mémoire au repos.
+- **Caches à durée courte** : les calculs coûteux sont mémorisés le temps d’une opération (un arrangement des liens :
+  `TraceCache`), jamais au-delà ; il n’y a pas d’état caché à invalider.
 
 ## Conventions
 

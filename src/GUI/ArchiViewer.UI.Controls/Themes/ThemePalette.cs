@@ -42,7 +42,7 @@ public static class ThemePalette
         ("ThemeSidebarButtonHoverBrush", "#E3ECE4", "#2B3C58"),
         ("ThemeSidebarButtonHoverBorderBrush", "#C4D4C7", "#52688B"),
         ("ThemeSidebarButtonPressedBrush", "#D9E5DA", "#354A6B"),
-        ("ThemeSidebarButtonActiveBrush", "#DDE9DF", "#E8E7FF"),
+        ("ThemeSidebarButtonActiveBrush", "#DDE9DF", "#353A86"),
         ("ThemeSidebarButtonResetBrush", "#F7F8F2", "#1D2B42"),
         (EdgeLabelBrush, "#68766D", "#CBD5E1")
     ];

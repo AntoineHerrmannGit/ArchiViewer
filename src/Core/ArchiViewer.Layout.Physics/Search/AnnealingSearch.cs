@@ -1,6 +1,5 @@
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
-using ArchiViewer.Layout.Physics.Simulation;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -20,7 +19,7 @@ namespace ArchiViewer.Layout.Physics.Search;
 /// </summary>
 internal sealed class AnnealingSearch(
     LayoutModel model,
-    ForceSimulation simulation,
+    TrialWorkers workers,
     LayoutEvaluator evaluator,
     PhysicsLayoutOptions options)
 {
@@ -28,7 +27,7 @@ internal sealed class AnnealingSearch(
     public const double FaultyPreference = 0.75;
 
     private readonly RelocationCandidates _candidates = new(model, options);
-    private readonly IReadOnlyList<int[]> _blocks = new BlockMoveSearch(model, simulation, evaluator, options).Blocks;
+    private readonly IReadOnlyList<int[]> _blocks = BlockMoveSearch.FindBlocks(model);
     private readonly DeterministicRandom _random = new(options.AnnealingSeed);
 
     /// <summary>Lance le recuit ; le modèle finit sur la meilleure disposition rencontrée, dont la note est renvoyée.</summary>
@@ -43,34 +42,51 @@ internal sealed class AnnealingSearch(
         if (linked.Length < 2)
             return current;
 
-        for (var step = 0; step < steps; step++)
+        // Évaluation par lots, sans changer le résultat : tant que les pas sont refusés, la disposition, les pénalités
+        // et donc les propositions suivantes ne dépendent que des tirages. Un lot prépare ainsi plusieurs pas comme
+        // s’ils devaient tous être refusés, les évalue en parallèle, puis les parcourt dans l’ordre : au premier pas
+        // accepté, la suite du lot est oubliée et le générateur revient à l’état qui suivait ce pas.
+        var step = 0;
+        while (step < steps)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var temperature = options.AnnealingStartTemperature *
-                              Math.Pow(options.AnnealingEndTemperature / options.AnnealingStartTemperature, steps <= 1 ? 1 : (double)step / (steps - 1));
-
-            var snapshot = model.Snapshot();
-            Propose(linked, penalties);
-            Trial.Settle(model, simulation, options, cancellationToken);
-            var score = evaluator.Evaluate();
-            var delta = Energy(score) - energy;
-
-            // Tirage fait à chaque pas, accepté ou non : la suite ne dépend pas des décisions précédentes.
-            var draw = _random.NextDouble();
-            if (delta <= 0 || draw < Math.Exp(-delta / temperature))
+            var count = Math.Min(TrialWorkers.BatchSize, steps - step);
+            var moves = new Action<LayoutModel>[count];
+            var draws = new double[count];
+            var states = new ulong[count];
+            for (var index = 0; index < count; index++)
             {
+                moves[index] = Propose(linked, penalties);
+                // Tirage fait à chaque pas, accepté ou non : la suite ne dépend pas des décisions précédentes.
+                draws[index] = _random.NextDouble();
+                states[index] = _random.State;
+            }
+
+            var results = workers.Try(model.Snapshot(), moves, cancellationToken);
+            var taken = count;
+            for (var index = 0; index < count; index++)
+            {
+                var progress = steps <= 1 ? 1 : (double)(step + index) / (steps - 1);
+                var temperature = options.AnnealingStartTemperature *
+                                  Math.Pow(options.AnnealingEndTemperature / options.AnnealingStartTemperature, progress);
+                var (score, snapshot) = results[index];
+                var delta = Energy(score) - energy;
+                if (delta > 0 && draws[index] >= Math.Exp(-delta / temperature))
+                    continue;
+
+                model.Restore(snapshot);
                 energy += delta;
                 penalties = Trial.Penalties(model, evaluator);
                 if (score.IsBetterThan(best))
                 {
                     best = score;
-                    bestSnapshot = model.Snapshot();
+                    bestSnapshot = snapshot;
                 }
+                _random.State = states[index];
+                taken = index + 1;
+                break;
             }
-            else
-            {
-                model.Restore(snapshot);
-            }
+            step += taken;
         }
 
         model.Restore(bestSnapshot);
@@ -81,7 +97,8 @@ internal sealed class AnnealingSearch(
         (score.Overlaps + score.EdgesThroughShapes) * options.AnnealingFaultCost + score.Weighted;
 
     /// <summary>Applique un mouvement tiré au hasard (relocalisation, échange ou bloc).</summary>
-    private void Propose(int[] linked, int[] penalties)
+    /// <summary>Tire un déplacement depuis la disposition courante, sans l’appliquer.</summary>
+    private Action<LayoutModel> Propose(int[] linked, int[] penalties)
     {
         var kind = _random.Next(_blocks.Count > 0 ? 3 : 2);
         var body = ChooseBody(linked, penalties);
@@ -90,22 +107,19 @@ internal sealed class AnnealingSearch(
             case 0:
                 var places = _candidates.Around(body);
                 var place = _random.Pick(places);
-                model.MoveBodyTo(body, place.X, place.Y);
-                break;
+                return trial => trial.MoveBodyTo(body, place.X, place.Y);
             case 1:
                 var others = model.Movers.Where(other => other != body).ToArray();
-                model.SwapBodies(body, _random.Pick(others));
-                break;
+                var partner = _random.Pick(others);
+                return trial => trial.SwapBodies(body, partner);
             default:
                 var containing = _blocks.Where(block => block.Contains(body)).ToArray();
                 var block = containing.Length > 0 ? _random.Pick(containing) : _random.Pick(_blocks);
-                BlockMoveSearch.Apply(model, block, _random.Pick(BlockMoveSearch.Transforms));
-                break;
+                var transform = _random.Pick(BlockMoveSearch.Transforms);
+                return trial => BlockMoveSearch.Apply(trial, block, transform);
         }
-        model.SyncSatellites();
     }
 
-    /// <summary>Une forme reliée, de préférence en faute (tirée en proportion de sa pénalité).</summary>
     private int ChooseBody(int[] linked, int[] penalties)
     {
         var total = linked.Sum(body => penalties[body]);

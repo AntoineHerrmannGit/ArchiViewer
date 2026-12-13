@@ -32,12 +32,22 @@ Le résultat garde la « forme » du diagramme d’origine.
 
 ## Vue d’ensemble
 
+Le moteur alterne deux familles de mécanismes :
+
+- une **simulation de forces** (des ressorts et des répulsions) qui laisse les formes trouver un équilibre ;
+- des **recherches discrètes** qui essaient des mouvements francs (déplacer, échanger, retourner un groupe) que les
+  forces seules ne trouveraient jamais, et ne gardent que ceux qui améliorent la note.
+
+`Compute` est découpé en étapes nommées, une méthode chacune :
+
 ```
 Compute(document)
  ├─ LayoutModel.Build            corps, satellites (textes collés), groupes, familles (matrice d’adjacence)
- ├─ note de départ (LayoutEvaluator, tracé dessiné)
- ├─ Parallel.For sur 7 « départs », tracé de recherche ── pour chacun, GlobalStarts.Apply puis Search() :
- │     répéter au plus Rounds fois :
+ ├─ LayoutBaseline.Measure       note, liens trop près, croisements visibles de départ (tracé dessiné)
+ ├─ SearchStarts : Parallel.For sur 7 « départs », tracé de recherche ── pour chacun, GlobalStarts.Apply puis
+ │     StartSearch.Run :
+ │     répéter au plus Rounds fois :          (les essais des étapes 4 à 6 et du recuit sont
+ │                                             évalués en parallèle : TrialWorkers)
  │        1. ForceSimulation.Run       relaxation, température décroissante
  │        2. OverlapRemover.Apply      supprime les chevauchements restants
  │        3. ObstacleSearch.Run        pousse les formes traversées par un lien
@@ -47,11 +57,25 @@ Compute(document)
  │        garder le meilleur état ; arrêter si un tour n’apporte rien
  │     AnnealingSearch.Run             recuit depuis le meilleur état, puis étapes 3 à 6 s’il trouve mieux
  ├─ choisir le meilleur départ (à égalité : le premier → déterministe)
- ├─ affinage : Parallel.For sur 4 départs locaux repris depuis lui, tracé dessiné ── Search()
+ ├─ Refine : Parallel.For sur 4 départs locaux repris depuis lui, tracé dessiné ── StartSearch.Run
  ├─ garder le meilleur parmi la disposition trouvée et les 4 affinages, notés avec le tracé dessiné
- ├─ IsWorthApplying ?  sinon : résultat vide, IsImproved = false
- └─ ToPositions        coins supérieurs gauches, décalage d’ensemble si coordonnée < 0
+ ├─ AnchorPruning      points d’attache fixés gardés s’ils ne nuisent pas
+ ├─ IsWorthApplying ?  sinon : dégagement seul de la disposition de départ (résultat vide s’il n’apporte rien)
+ └─ Clear              ClearanceSearch, puis LayoutModel.ToPositions (décalage d’ensemble si coordonnée < 0)
+                       et bilan
 ```
+
+### Lire le code dans l’ordre
+
+| Étape | Fichier | À lire pour comprendre |
+|---|---|---|
+| point d’entrée | `PhysicsLayoutEngine.cs` | `Compute` et ses étapes `SearchStarts`, `Refine`, `Clear` |
+| modèle | `Model/LayoutModel.cs` | corps, satellites, instantanés, `Clone` |
+| un départ | `Search/StartSearch.cs` | les tours, l’ordre des recherches, le recuit |
+| un essai | `Search/Trial.cs`, `Search/TrialWorker.cs` | stabiliser puis noter ; un espace d’essai par fil |
+| la note | `Evaluation/LayoutEvaluator.cs`, `Evaluation/LayoutScore.cs` | ce qui est compté et dans quel ordre |
+| départ et bilan | `Evaluation/LayoutBaseline.cs` | note, liens trop près et croisements visibles avant optimisation |
+| les forces | `Simulation/ForceSimulation.cs` | une itération : forces, puis déplacement borné |
 
 ## Le modèle (`Model/LayoutModel.cs`)
 
@@ -74,7 +98,11 @@ deux formes de tailles différentes revient à échanger leurs centres.
 - **Ancrage** : le point vers lequel tire le ressort d’ancrage. C’est d’abord la position initiale. Un échange
   accepté échange aussi les ancrages, sinon le ressort annulerait l’échange.
 - **Instantanés** : `Snapshot()` et `Restore()` copient toutes les positions et les ancrages. Ils servent à tester
-  un mouvement puis à revenir exactement en arrière.
+  un mouvement puis à revenir exactement en arrière, ou à transmettre une disposition d’un fil à un autre.
+- **Copie** : `Clone()` donne un modèle indépendant pour un autre fil (positions et formes placées copiées ; liens,
+  groupes et satellites partagés en lecture, car ils ne changent pas pendant la recherche).
+- **Positions finales** : `ToPositions()` rend le coin supérieur gauche de chaque forme, avec un décalage d’ensemble
+  si une coordonnée est négative.
 
 ## Les forces (`Simulation/ForceSimulation.cs`)
 
@@ -135,7 +163,8 @@ Elles orientent la disposition vers des grappes lisibles sans jamais l’imposer
 
 Chaque disposition candidate reçoit une note `LayoutScore` **exacte** :
 
-- **Tracé** : les liens sont tracés par `IEdgeShapeBuilder`, exactement comme à l’écran. Leurs réglages manuels sont
+- **Tracé** : les liens sont tracés par `IEdgeShapeBuilder`, exactement comme à l’écran (`BuildRoutes` rend les
+  tracés et les cadres des libellés en une fois, `LinkRoutes` ; les mesures qui suivent peuvent les réutiliser). Leurs réglages manuels sont
   effacés, comme ils le seront après l’optimisation. Chaque Bézier est échantillonnée en 12 points.
 - **Comparaison lexicographique**, dans cet ordre :
   1. `Overlaps`, le nombre de chevauchements :
@@ -148,7 +177,8 @@ Chaque disposition candidate reçoit une note `LayoutScore` **exacte** :
      - le contour est réduit de 2 px, pour qu’un lien qui frôle un bord ne compte pas ;
   3. `Weighted`, le coût pondéré, qui fait la somme de :
      - `CrossingWeight ×` croisements, comptés une fois par paire de liens ; un croisement situé dans une forme
-       commune aux deux liens est ignoré ;
+       commune aux deux liens est ignoré (règles communes à tout le code : `LinkFaults`, voir
+       [Géométrie](geometrie-rendu.md#mesurer-les-défauts--linkfaults)) ;
      - `SpacingWeight ×` manque d’espacement sous la marge ;
      - `GroupWeight ×` max(0, distance moyenne intra-groupe − distance moyenne à la forme étrangère la plus proche) ;
      - `GroupIntrusionWeight ×` nombre de formes étrangères dans le rectangle englobant d’un groupe ;
@@ -159,9 +189,17 @@ Chaque disposition candidate reçoit une note `LayoutScore` **exacte** :
 ## Recherches discrètes (`Search/`)
 
 Les forces seules restent prises dans des minima locaux : deux liens croisés ne se décroisent pas en tirant
-dessus. Des recherches s’en chargent. Elles suivent toutes le schéma *essayer → laisser évoluer un peu
-(`Trial.Settle`) → évaluer → garder ou revenir exactement*. Un déplacement emporte toujours l’ancrage de la forme
-(`LayoutModel.MoveBody`), sinon le ressort d’ancrage le défairait.
+dessus. Des recherches s’en chargent. Elles suivent toutes le même schéma, appelé un *essai* :
+
+1. partir d’une disposition (un instantané) ;
+2. appliquer un mouvement ;
+3. laisser évoluer un peu (`Trial.Settle` : quelques itérations de forces, puis suppression des chevauchements) ;
+4. noter la disposition obtenue ;
+5. la garder si elle est meilleure, sinon revenir exactement à la disposition de départ.
+
+Un déplacement emporte toujours l’ancrage de la forme (`LayoutModel.MoveBody`), sinon le ressort d’ancrage le
+défairait. Les essais des relocalisations, des blocs, des échanges et du recuit sont évalués en parallèle, sans
+changer le résultat (voir [Essais en parallèle](#essais-en-parallèle)).
 
 - **`CrossingSwapSearch`** : pour chaque paire de liens a–b et c–d qui se croisent, on essaie d’échanger une
   extrémité de l’un avec une extrémité de l’autre (a↔c, a↔d, b↔c, b↔d).
@@ -171,7 +209,9 @@ dessus. Des recherches s’en chargent. Elles suivent toutes le schéma *essayer
   - L’essai est gardé seulement si la note s’améliore.
   - Le nombre d’essais est plafonné par `MaximumSwapEvaluations`.
 - **`ObstacleSearch`** : pour chaque lien qui passe encore sous une forme, on pousse la forme hors du segment en
-  cause, perpendiculairement à lui, juste assez pour laisser la marge. On essaie d’abord le côté où elle se trouve
+  cause, perpendiculairement à lui, juste assez pour laisser la marge. Le calcul de cette poussée (normale au
+  segment, distance signée, demi-largeur de la forme dans cette direction) est commun avec le dégagement final :
+  `SegmentSide`. On essaie d’abord le côté où elle se trouve
   déjà, puis l’autre. Le nombre d’essais est plafonné par `MaximumObstacleEvaluations`.
 - **`OverlapRemover`** : il sépare les paires encore trop proches selon l’axe qui demande le moins de déplacement,
   en 200 passes au plus. Il garantit en pratique la règle 1.
@@ -260,6 +300,44 @@ Les départs 5 à 7 (`UseGlobalStarts`) sont calculés à partir des seuls liens
 Tous les départs sont notés avec les **réglages de base**, et on garde le meilleur. À égalité, c’est le premier :
 le résultat ne dépend donc pas de l’ordre d’exécution des fils.
 
+## Essais en parallèle
+
+`Search/TrialWorkers.cs`, `Search/TrialWorker.cs`.
+
+**L’idée.** Le résultat d’un essai ne dépend que de la disposition de départ et du mouvement. Deux essais partis de
+la même disposition peuvent donc être évalués en même temps, sur deux fils, pourvu que chacun ait **son propre
+espace de travail**. Un `TrialWorker` est cet espace : une copie du modèle (`LayoutModel.Clone`), sa simulation et
+son évaluateur. `TrialWorkers` en garde autant qu’il faut et leur distribue les essais par lots de
+`TrialWorkers.BatchSize` (6).
+
+**Pourquoi le résultat ne change pas.** Les résultats d’un lot sont relus **dans l’ordre** des essais, comme si on
+les avait évalués l’un après l’autre. Un essai évalué « pour rien » (parce qu’un essai précédent du lot a été gardé)
+est simplement oublié. Chaque recherche applique cette règle à sa façon :
+
+| Recherche | Ce qui est évalué ensemble | Ce qui est gardé |
+|---|---|---|
+| relocalisations | tous les essais d’une forme, et ceux des formes suivantes tant que le lot n’est pas plein (une forme qui échoue ne change rien) | la première forme qui améliore prend le meilleur de ses essais |
+| échanges, blocs | les essais suivants, dans l’ordre | le premier qui améliore (`FirstBetter`) ; les suivants sont oubliés |
+| recuit | les pas suivants, préparés comme s’ils devaient tous être refusés | le premier pas accepté ; le générateur revient à l’état qui suivait ce pas |
+
+Le cas du recuit demande une explication. Tant que les pas sont refusés, la disposition et les pénalités ne changent
+pas, et le pas suivant ne dépend que des tirages au hasard. On peut donc préparer plusieurs pas d’avance. Au
+premier pas accepté, la suite du lot est oubliée et `DeterministicRandom.State` est remis à l’état qui suivait ce pas :
+les tirages suivants sont exactement ceux d’une exécution pas à pas.
+
+**Tracés frais.** La simulation recalcule le vrai tracé des liens toutes les `RouteRefreshInterval` itérations et
+garde l’ancien entre deux. Chaque stabilisation commence par `ForgetRoutes()`, pour qu’un essai ne dépende jamais
+des tracés d’une autre disposition, quel que soit le fil qui l’évalue.
+
+**Ramasse-miettes serveur.** Les fils d’essai allouent beaucoup (tracés). Avec le ramasse-miettes « poste de
+travail », chaque collecte arrêtait tous les fils : le calcul était deux fois plus lent. L’application active donc
+le ramasse-miettes serveur (`ServerGarbageCollection` dans `ArchiViewer.App.csproj`) ; il coûte environ 20 Mo au
+repos. Pour mesurer des durées dans les tests, définir `DOTNET_gcServer=1`.
+
+**À retenir pour modifier une recherche.** Un mouvement s’écrit comme une fonction `Action<LayoutModel>` qui
+s’applique au modèle **qu’on lui donne** (celui du fil d’essai), jamais au modèle de la recherche. Les informations
+dont il a besoin (forme, place, partenaire) sont calculées avant, sur la disposition de départ.
+
 ## Tracé de recherche, puis affinage au tracé dessiné
 
 Les heuristiques raisonnent sur la **droite entre les centres** : ressorts des liens, estimation des relocalisations
@@ -281,6 +359,42 @@ Le moteur procède donc en deux temps :
 
 Le bilan affiché et la décision d’appliquer utilisent le tracé dessiné.
 
+Le tracé dessiné comprend le **dénouage** des extrémités (`EdgeEndUntangling`, voir `geometrie-rendu.md`) : deux liens
+qui se croisent « en X » près d’une forme commune échangent leurs places sur elle. L’affinage et le bilan en profitent
+sans autre changement du moteur ; la recherche, sur le tracé de recherche, ne l’utilise pas. Mesure sur les 24
+variantes de la démo (2026-12-12) : **12 → 9** croisements en tout, pour un calcul environ 25 % plus long (253 s au
+lieu d’environ 200 s pour les 24 variantes).
+
+Le tracé dessiné comprend aussi le **choix du chemin** des liens Manhattan (`ManhattanPathChoice`) : un lien qui croise
+ou passe sous une forme prend un autre chemin (L, U, détour). Mesure sur les mêmes 24 variantes (2026-12-12) :
+**9 → 0** croisement, aucun lien sous une forme, en 189 s (les dispositions sans défaut s’atteignent plus vite).
+
+## Dégagement final : liens trop près d’une forme
+
+Un lien peut longer le contour d’une forme qui n’est pas l’une de ses extrémités sans entrer dedans : il ne compte pas
+comme un lien sous une forme (forme réduite de 2 px), mais le diagramme devient ambigu. Exemple réel sur l’analyse
+d’ArchiViewer : le lien `Geometry → Domain` passait à 0,2 px du bas de `Layout`.
+
+- **Mesure** : `LayoutEvaluator.FindEdgesNearShapes`, paires (lien, forme) à moins de
+  `PhysicsLayoutOptions.EdgeShapeClearance` (**12 px**) du contour, liens sous une forme exclus.
+  `Geometry2D.SegmentNearShape` agrandit la forme de la marge (coins vifs : un peu plus que la marge près d’un coin,
+  jamais moins).
+- **Priorité** (choix de l’utilisateur, 2026-12-12) : **après les croisements**. La marge n’entre pas dans la note de
+  la recherche ; une dernière passe (`Search/ClearanceSearch`, poussée calculée par `SegmentSide`) écarte la forme du segment (juste assez, puis une
+  demi-marge de plus ; ou d’après tous les liens qui la frôlent), ou déplace les extrémités du lien dans l’autre sens.
+  Un mouvement n’est gardé que s’il réduit le nombre de liens trop près sans ajouter de chevauchement, de lien sous une
+  forme ni de **croisement visible**. Budget : `MaximumClearanceEvaluations` (80). La passe s’applique aussi quand
+  aucune meilleure disposition n’est trouvée : le diagramme de départ est alors seulement dégagé.
+- **Croisements visibles** (`LayoutEvaluator.CountVisibleCrossings`) : chaque lien est prolongé jusqu’au contour de
+  ses formes. Un lien s’arrête à 3 px du contour (`NodeOutline.ArrowGap`) ; un autre lien qui passe dans cet intervalle,
+  entre la pointe de la flèche et la forme, la croise à l’écran, sans que la recherche le compte. Ces croisements
+  cachés accompagnent souvent un lien qui frôle une forme : sans eux, la passe refusait tous ses mouvements. La
+  recherche garde le comptage sans prolongement (l’utiliser partout faisait passer la démo de 4,7 à 18 s) ; le
+  dégagement et le **bilan** comptent les croisements visibles.
+
+Mesures (2026-12-12) : démo, 2 → 0 lien trop près, 0 croisement, 3 s ; analyse d’ArchiViewer, 3 → 1 lien trop près et
+7 → 5 croisements visibles (dans l’application, textes mesurés par WPF : 5 → 0 et 10 → 9).
+
 ## Appliquer ou non
 
 `IsWorthApplying` décide si le résultat vaut d’être appliqué :
@@ -300,10 +414,16 @@ Sinon, `Compute` renvoie des positions vides avec `LayoutReport.IsImproved = fal
 
 - les positions : les coins supérieurs gauches de **toutes** les formes, avec X et Y ≥ 0 grâce au décalage
   d’ensemble ;
-- le rapport : `IsImproved`, croisements avant et après, chevauchements et liens sous une forme avant et après.
+- le rapport : `IsImproved`, croisements visibles avant et après, chevauchements, liens sous une forme et liens trop
+  près d’une forme (`EdgesNearShapesBefore` / `After`) avant et après.
 
-`DiagramEditor.ApplyNodePositions` applique les positions et efface les réglages manuels des tracés, en **une**
-entrée d’historique.
+Points d’attache fixés par l’utilisateur (`Evaluation/AnchorPruning`) : le modèle les garde pendant la recherche (les
+points de passage sont effacés). Dans la disposition retenue, chaque extrémité fixée est essayée en automatique (puis
+les deux ensemble) ; le point est effacé si cela retire un recouvrement, un lien sous une forme ou un croisement.
+Les points restants sont rendus dans `LayoutResult.EdgeAnchors`.
+
+`DiagramEditor.ApplyLayout` applique les positions, efface les points de passage et les points d’attache non gardés,
+en **une** entrée d’historique.
 
 ## Réglages (`PhysicsLayoutOptions`)
 
@@ -355,7 +475,7 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 | Liens sous une forme | 36 | 0 |
 | Libellés sur une forme (comptés dans les chevauchements) | 15 (estimation) ; 11 (mesure WPF, dans l’application) | 0 |
 | Croisements | 2 | 0 (4 sans les longs déplacements) |
-| Durée | — | ≈ 5 s dans les tests (recherche puis affinage ; ≈ 3 s avant l’affinage au tracé dessiné) |
+| Durée | — | ≈ 1,8 s dans les tests, sur 24 cœurs |
 
 Sur des cas construits (`LongMoveTests`), sans puis avec les longs déplacements : grille 4 × 4 mélangée, 2 et 5
 croisements → 0 ; deux familles dont l’une est à l’envers, 3 → 0.
@@ -385,12 +505,24 @@ liens.
   peut, pour cela, ajouter des croisements. Exemple dans l’application, où les textes sont mesurés par WPF :
   4 → 6 croisements, mais 35 → 0 liens sous une forme. Le bilan le montre :
   `LayoutReport.OverlapsBefore` / `EdgesThroughShapesBefore`.
-- **Tracés réinitialisés.** Les ajustements manuels des tracés (points de spline, angles Manhattan) sont effacés,
-  car ils ne seraient plus pertinents après déplacement.
+- **Tracés réinitialisés.** Les points de passage réglés des liens sont effacés : chaque lien revient à son tracé
+  automatique, qui n’aurait plus de sens après déplacement.
 - **Pas d’optimum global garanti.** Les longs déplacements et le recuit explorent beaucoup plus loin, mais
   minimiser les croisements est un problème NP-difficile : le résultat reste le meilleur trouvé dans le budget.
-- **Durée.** Les longs déplacements doublent à peu près le temps de calcul. Chaque mécanisme se désactive par
-  son budget (0) ou par `UseGlobalStarts = false`.
+- **Durée.** Les longs déplacements doublent à peu près le temps de calcul. Chaque mécanisme se désactive par son
+  budget (0) ou par `UseGlobalStarts = false`. Durées mesurées le 2026-12-12, sur 24 cœurs, avec le ramasse-miettes
+  serveur :
+
+  | Diagramme | Durée |
+  |---|---|
+  | démonstration (26 formes, 29 liens) | 1,8 s |
+  | analyse de la solution ArchiViewer | 3,8 s |
+  | graphe de dépendances généré, 12 formes, départ désordonné | 6,4 s |
+  | graphe de dépendances généré, 30 formes, départ désordonné | 69 s |
+  | dessin généré, 18 formes, liens en spline | 12 s |
+
+  Les graphes denses au départ désordonné restent longs : presque tous leurs liens sont en faute, et chaque
+  arrangement essaie de nombreux chemins. Sur une machine à peu de cœurs, compter 2 à 4 fois plus.
 
 ## Tester et régler
 

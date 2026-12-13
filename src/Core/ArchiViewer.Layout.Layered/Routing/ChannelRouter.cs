@@ -1,5 +1,6 @@
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Layout.Layered.Model;
+using ArchiViewer.Layout.Layered.Placement;
 
 namespace ArchiViewer.Layout.Layered.Routing;
 
@@ -10,7 +11,7 @@ namespace ArchiViewer.Layout.Layered.Routing;
 /// coupe un autre sans nécessité, et l’espace entre les étages s’agrandit selon leur nombre. Les liens ne passent
 /// ainsi jamais sous une forme : ils ne circulent qu’entre les étages ou par les couloirs des points de passage.
 /// </summary>
-internal sealed class ChannelRouter(LayeredGraph graph, double[] centers, LayeredLayoutOptions options)
+internal sealed class ChannelRouter(LayeredGraph graph, LayerPlacement placement, LayeredLayoutOptions options)
 {
     private const double Clearance = 1;
 
@@ -20,7 +21,7 @@ internal sealed class ChannelRouter(LayeredGraph graph, double[] centers, Layere
     /// <summary>Calcule la hauteur des étages et renvoie les points de passage de chaque lien, extrémités exclues.</summary>
     public IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>> Route()
     {
-        var (topPorts, bottomPorts) = AssignPorts();
+        var (topPorts, bottomPorts) = (placement.TopPorts, placement.BottomPorts);
         var segmentTracks = new (double Top, double Bottom, int Track)[graph.Segments.Count];
         var trackCounts = new int[Math.Max(0, graph.Ranks.Count - 1)];
 
@@ -70,37 +71,11 @@ internal sealed class ChannelRouter(LayeredGraph graph, double[] centers, Layere
                 points.Add(new Point2D(top, trackY));
                 points.Add(new Point2D(bottom, trackY));
             }
-            routes[chain.EdgeId] = Simplify(points);
+            var start = new Point2D(placement.BottomPorts[chain.Segments[0]], 0);
+            var end = new Point2D(placement.TopPorts[chain.Segments[^1]], 0);
+            routes[chain.EdgeId] = Simplify(points, start, end);
         }
         return routes;
-    }
-
-    /// <summary>
-    /// Points d’attache : en bas d’une forme, rangés selon l’abscisse du sommet du dessous ; en haut, selon celle du
-    /// sommet du dessus ; répartis régulièrement sur le bord. Un point de passage n’a qu’une abscisse.
-    /// </summary>
-    private (double[] TopPorts, double[] BottomPorts) AssignPorts()
-    {
-        var topPorts = new double[graph.Segments.Count];
-        var bottomPorts = new double[graph.Segments.Count];
-        for (var vertex = 0; vertex < graph.Vertices.Count; vertex++)
-        {
-            Spread(vertex, graph.Down[vertex], segment => graph.Segments[segment].Lower, bottomPorts);
-            Spread(vertex, graph.Up[vertex], segment => graph.Segments[segment].Upper, topPorts);
-        }
-        return (topPorts, bottomPorts);
-    }
-
-    private void Spread(int vertex, List<int> segments, Func<int, int> neighbourOf, double[] ports)
-    {
-        var sorted = segments
-            .OrderBy(segment => centers[neighbourOf(segment)])
-            .ThenBy(segment => graph.Segments[segment].Chain)
-            .ToList();
-        var width = graph.Vertices[vertex].Width;
-        var left = centers[vertex] - width / 2;
-        for (var index = 0; index < sorted.Count; index++)
-            ports[sorted[index]] = width == 0 ? centers[vertex] : left + width * (index + 1) / (sorted.Count + 1);
     }
 
     /// <summary>
@@ -134,8 +109,21 @@ internal sealed class ChannelRouter(LayeredGraph graph, double[] centers, Layere
         return tracks;
     }
 
-    /// <summary>Retire les points doublés et les points intermédiaires alignés.</summary>
-    private static List<Point2D> Simplify(List<Point2D> points)
+    /// <summary>
+    /// Retire les points doublés, les points intermédiaires alignés, et ceux qui sont à l’aplomb du départ ou de
+    /// l’arrivée (le tracé y descend tout droit). Un lien tout droit garde un point, au milieu de sa descente.
+    /// </summary>
+    private static List<Point2D> Simplify(List<Point2D> points, Point2D start, Point2D end)
+    {
+        var result = Merge(points);
+        while (result.Count > 1 && Math.Abs(result[0].X - start.X) < 0.01 && Math.Abs(result[1].X - start.X) < 0.01)
+            result.RemoveAt(0);
+        while (result.Count > 1 && Math.Abs(result[^1].X - end.X) < 0.01 && Math.Abs(result[^2].X - end.X) < 0.01)
+            result.RemoveAt(result.Count - 1);
+        return result;
+    }
+
+    private static List<Point2D> Merge(List<Point2D> points)
     {
         var result = new List<Point2D>();
         foreach (var point in points)

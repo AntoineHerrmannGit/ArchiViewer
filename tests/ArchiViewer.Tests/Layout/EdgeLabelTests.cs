@@ -35,7 +35,7 @@ public sealed class EdgeLabelTests
                 (node.X, node.Y) = (position.X, position.Y);
         }
         foreach (var edge in copy.Edges)
-            edge.ClearRouteOffsets();
+            edge.ResetRoute();
         return copy;
     }
 

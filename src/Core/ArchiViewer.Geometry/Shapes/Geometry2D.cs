@@ -46,6 +46,32 @@ public static class Geometry2D
     }
 
     /// <summary>
+    /// Vrai si le segment [a, b] passe à moins de <paramref name="clearance"/> pixels de la forme (rectangle, ellipse
+    /// ou losange inscrits dans <paramref name="bounds"/>), ou la traverse. La forme est agrandie de cette marge : un
+    /// rectangle garde ses coins droits, une ellipse ses proportions, un losange ses angles (chaque côté est repoussé
+    /// de la marge exactement). Les coins restent donc vifs : près d’un coin ou d’une pointe, l’écart exigé est un peu
+    /// plus grand que la marge, jamais plus petit.
+    /// </summary>
+    public static bool SegmentNearShape(Point2D a, Point2D b, Rect2D bounds, DiagramShapeKind shape, double clearance)
+    {
+        var halfWidth = bounds.Width / 2;
+        var halfHeight = bounds.Height / 2;
+        if (halfWidth <= 0 || halfHeight <= 0)
+            return false;
+
+        double growX = clearance, growY = clearance;
+        if (shape == DiagramShapeKind.Diamond)
+        {
+            // Côté x / a + y / b = 1 repoussé de la marge : a et b grandissent de marge × √(a² + b²) / b (ou / a).
+            var hypotenuse = Math.Sqrt(halfWidth * halfWidth + halfHeight * halfHeight);
+            growX = clearance * hypotenuse / halfHeight;
+            growY = clearance * hypotenuse / halfWidth;
+        }
+        var grown = new Rect2D(bounds.X - growX, bounds.Y - growY, bounds.Width + 2 * growX, bounds.Height + 2 * growY);
+        return SegmentEntersShape(a, b, grown, shape, 0);
+    }
+
+    /// <summary>
     /// Vrai si le segment [a, b] entre à l’intérieur de la forme (rectangle, ellipse ou losange inscrits
     /// dans <paramref name="bounds"/>), réduite de <paramref name="inset"/> pixels pour ignorer un simple frôlement.
     /// Les formes Texte sont traitées comme des rectangles.

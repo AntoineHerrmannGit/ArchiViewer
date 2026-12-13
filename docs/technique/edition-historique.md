@@ -5,6 +5,7 @@
 Un diagramme est un `DiagramDocument` :
 
 - `Title` ;
+- `Kind`, la nature du diagramme : `Drawing` (« Dessin ») ou `Dependencies` (« Dépendances », sans cycle) ;
 - `Nodes`, la liste des formes ;
 - `Edges`, la liste des liens.
 
@@ -15,9 +16,10 @@ Ce sont de simples classes mutables, clonables (`Clone()`) et sérialisées tell
 | Catégorie | Propriétés |
 |---|---|
 | Identité et position | `Id`, `Title`, `X`, `Y`, `Width`, `Height` (coin supérieur gauche, en pixels du canevas) |
-| Type | `Shape` : `Rectangle`, `Ellipse`, `Diamond`, `Text`, `Note` |
+| Type | `Shape` : `Rectangle`, `Ellipse`, `Diamond`, `Text`, `Note`, `Icon` |
 | Note | `Body` (zone de texte, conservée si la forme change), `ShowBodySeparator` (trait entre le titre et le texte) |
 | Style | `FillColor`, `Filling`, `TextColor` (null = couleur du thème), `BorderColor`, `BorderStyle`, `BorderThickness`, `TextAlignment` |
+| Icône | `Icon` : tracé vectoriel du logo dans un carré de 24 × 24 (null pour les autres formes) ; « Couleur du logo » = `BorderColor` |
 | Organisation | `LayerOrder` (plan), `GroupId` (null = hors groupe), `ImageData` (image personnalisée, octets) |
 
 ### Les liens (`DiagramEdge`)
@@ -26,10 +28,10 @@ Ce sont de simples classes mutables, clonables (`Clone()`) et sérialisées tell
 |---|---|
 | Extrémités | `SourceId`, `TargetId` (une source et une cible par lien) |
 | Apparence | `Label`, `Direction` (trait, flèche, double flèche), `Routing` (`Straight`, `Manhattan`, `Spline`), `StrokeColor`, `StrokeStyle`, `LayerOrder` |
-| Ajustements manuels du tracé | décalages `Control1/2OffsetX/Y`, `SplinePointOffsetX/Y`, `ManhattanBendCount`, `ManhattanPointOffsetX/Y`, et position du libellé `LabelOffsetAlong/Perpendicular` |
+| Ajustements manuels du tracé | points de passage `Waypoints` (0 à 4, coordonnées absolues), points d’attache `SourceAnchor` / `TargetAnchor` (côté et rang), et position du libellé `LabelOffsetAlong/Perpendicular` |
 
-Les décalages sont **relatifs** au tracé par défaut. Pour revenir à ce tracé, on les remet à null
-(`ClearRouteOffsets()`).
+Sans point de passage, le tracé est **automatique** : il est recalculé à chaque déplacement des formes. Déplacer
+une poignée fixe les points du tracé (même nombre) ; `ResetRoute()` les efface et revient au tracé automatique.
 
 Un groupe n’est pas un objet. C’est l’ensemble des formes qui partagent le même `GroupId`, et un groupe a toujours
 au moins deux membres.
@@ -55,6 +57,16 @@ ViewModel ──appelle──► DiagramEditor.SetFillColor(ids, couleur)
                           ▼
 ViewModel met à jour uniquement les NodeViewModel / EdgeViewModel concernés
 ```
+
+- **Fichiers.** `DiagramEditor.cs` porte l’état (document, historique, index, cache des tracés) et la mécanique
+  commune (`Commit`, levée de `Changed`). Les opérations sont rangées par thème dans des partielles :
+
+  | Fichier | Opérations |
+  |---|---|
+  | `DiagramEditor.Nodes.cs` | ajout, déplacement, taille, style, titre et texte des formes ; `ApplyLayout` |
+  | `DiagramEditor.Edges.cs` | ajout et style des liens, poignées, libellés, points d’attache, `GetEdgeShape` |
+  | `DiagramEditor.Dependencies.cs` | nature du diagramme (`TrySetKind`), recherche d’un cycle (`FindCycleWith`) |
+  | `DiagramEditor.Layers.cs` | plans : premier plan, arrière-plan, plan donné (`MoveToFront`, `MoveToBack`, `MoveToLayer`) |
 
 - **Gestes continus et aperçus.** Un geste continu (glisser une forme, une poignée ou un libellé) utilise les méthodes
   `Preview…`. Elles modifient le document et lèvent `Changed`, mais n’écrivent rien dans l’historique. À la fin du
@@ -84,24 +96,31 @@ ViewModel met à jour uniquement les NodeViewModel / EdgeViewModel concernés
 - **Indicateur de modification.** `IsDirty` compare l’état courant à l’état enregistré (`MarkSaved`). Annuler
   jusqu’à l’état enregistré efface donc l’astérisque de l’onglet. Un diagramme importé n’a pas d’état enregistré
   (`MarkUnsaved`) : il reste « modifié » jusqu’à son premier enregistrement.
-- **Optimisation.** `ApplyNodePositions` (appelée par « Optimiser ») crée une seule entrée : un **Ctrl+Z** annule
-  toute l’optimisation.
+- **Optimisation.** `ApplyLayout` (appelée par « Optimiser ») applique les positions, les tracés et les points
+  d’attache rendus par le moteur, en une seule entrée : un **Ctrl+Z** annule toute l’optimisation.
+  `ApplyNodePositions` en est le raccourci sans tracés.
 
 ## ViewModels du diagramme (`ArchiViewer.Presentation`)
 
-- **`DiagramViewModel`** : le canevas d’un document.
-  - Collections `Nodes` et `Edges` de `NodeViewModel` / `EdgeViewModel`.
-  - Sélection (`SelectionState`).
-  - Gestes, répartis dans `DiagramViewModel.Gestures.cs` : déplacement, encadrement, création de lien, poignées,
-    libellé.
-  - Menus contextuels (`DiagramViewModel.ContextMenus.cs`).
-  - Étendue du canevas (`CanvasExtent`, qui s’agrandit près des bords).
-  - Édition du titre en place.
-  - `RequestRecenter()`, que la vue exécute.
+- **`DiagramViewModel`** : le canevas d’un document. Une partielle par thème :
+
+  | Fichier | Contenu |
+  |---|---|
+  | `DiagramViewModel.cs` | collections `Nodes` et `Edges` de `NodeViewModel` / `EdgeViewModel`, sélection (`SelectionState`) |
+  | `.Canvas.cs` | zoom, étendue du canevas (`CanvasExtent`, qui couvre toute la vue et s’agrandit près des bords), `RequestRecenter()` que la vue exécute |
+  | `.Nodes.cs` | ajout et suppression de formes, sélection (dont Ctrl+A : `SelectAll`), groupes, plans de la sélection |
+  | `.Gestures.cs` | déplacement, encadrement, poignées, libellé |
+  | `.Connections.cs` | mode liaison : points d’attache proposés, création de lien, extrémités déplaçables |
+  | `.ContextMenus.cs` | menus contextuels |
+  | `.TitleEditing.cs` | édition du titre et du texte en place |
+  | `.Synchronization.cs` | réaction à l’événement `Changed` de l’éditeur |
+  | `.Dependencies.cs` | nature du diagramme et cycles |
+  | `.Background.cs` | traitements longs (voir plus bas) |
 - **`PropertiesViewModel`** : choisit le panneau à afficher (forme, lien, groupe) selon la sélection. Chaque panneau
   lit l’état sélectionné et appelle l’éditeur.
 - **`ToolboxViewModel`** : commandes de la boîte à outils. **`LayoutCommand`** est une `AsyncRelayCommand` :
-  1. elle demande au catalogue le moteur par défaut ;
+  1. elle demande au catalogue le moteur **conseillé** pour la nature du diagramme (`RecommendedFor`), ou utilise
+     celui choisi dans le menu sous le bouton (`ChooseCommand`) ;
   2. elle l’exécute **en arrière-plan** sur une copie du document, via `DiagramViewModel.RunExclusiveAsync` ;
   3. elle applique les positions en une seule entrée d’historique, sauf si le calcul a été annulé ou si l’onglet a
      été fermé (`IsReleased`) ;

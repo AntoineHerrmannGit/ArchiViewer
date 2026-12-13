@@ -27,5 +27,8 @@ public readonly record struct Rect2D(double X, double Y, double Width, double He
         return new Rect2D(left, top, Math.Max(Right, other.Right) - left, Math.Max(Bottom, other.Bottom) - top);
     }
 
+    /// <summary>Rectangle agrandi de <paramref name="margin"/> de chaque côté.</summary>
+    public Rect2D Inflate(double margin) => new(X - margin, Y - margin, Width + 2 * margin, Height + 2 * margin);
+
     public Rect2D Union(Point2D point) => Union(new Rect2D(point.X, point.Y, 0, 0));
 }

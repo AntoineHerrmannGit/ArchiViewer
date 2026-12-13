@@ -17,8 +17,8 @@ public sealed class EdgeSpreadingEditorTests
         _fixture.Load([a, b], [first, second]);
 
         var shapes = new[] { first, second }.Select(edge => _fixture.Editor.GetEdgeShape(edge.Id)!).ToList();
-        Assert.All(shapes, shape => Assert.False(shape.EndOffsets.IsNone));
-        Assert.Equal(EdgeEndSpreading.Spacing, Math.Abs(shapes[0].Figure.Start.Y - shapes[1].Figure.Start.Y), 6);
+        Assert.Single(shapes, shape => shape.EndOffsets.IsNone);
+        Assert.Equal(EdgeEndSpreading.Attraction, Math.Abs(shapes[0].Figure.Start.Y - shapes[1].Figure.Start.Y), 6);
     }
 
     [Fact]

@@ -1,10 +1,8 @@
 using ArchiViewer.Domain.Diagrams;
-using ArchiViewer.Domain.Styling;
 using ArchiViewer.Editing.Changes;
 using ArchiViewer.Editing.History;
 using ArchiViewer.Editing.Indexing;
 using ArchiViewer.Editing.Layers;
-using ArchiViewer.Editing.Routes;
 using ArchiViewer.Editing.Text;
 using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
@@ -18,7 +16,7 @@ namespace ArchiViewer.Editing;
 /// Les invariants du format sont maintenus : coordonnées positives, pas de lien d’une forme vers elle-même,
 /// groupes d’au moins deux formes, hauteur des textes mesurée, plans renumérotés après remplacement.
 /// </summary>
-public sealed class DiagramEditor
+public sealed partial class DiagramEditor
 {
     private readonly IEdgeShapeBuilder _edgeShapes;
     private readonly INodeTextMeasurer _textMeasurer;
@@ -29,6 +27,14 @@ public sealed class DiagramEditor
     // Déplacement en cours : points de passage des liens au début du geste (voir PreviewMoveNodes).
     private IReadOnlyDictionary<Guid, Point2D>? _moveStarts;
     private Dictionary<Guid, List<DiagramPoint>> _moveWaypoints = [];
+    private HashSet<Guid> _moveAutomatic = [];
+
+    // Pendant un glissement, l’ordre des extrémités écartées et les chemins choisis sont figés (sans dénouage ni
+    // choix, donc sans saut) ; ils sont libérés à l’enregistrement suivant, et les liens sont alors redessinés.
+    private EdgeLayoutMemory? _frozen;
+
+    // Formes de tous les liens, gardées tant que le document ne change pas (voir Arrangement).
+    private (List<EdgeLink> Links, EdgeArrangement Result)? _arrangement;
 
     public DiagramEditor(IEdgeShapeBuilder edgeShapes, INodeTextMeasurer textMeasurer)
     {
@@ -110,610 +116,6 @@ public sealed class DiagramEditor
     /// <summary>Termine la fusion des saisies de texte (appelé après une pause de saisie).</summary>
     public void EndTextInputCoalescing() => _history.EndTextInputCoalescing();
 
-    // ----- Formes -----
-
-    /// <summary>
-    /// Ajoute une forme centrée sur <paramref name="center"/>, décalée en cascade de 35 en 35
-    /// selon le nombre de formes, et maintenue dans le canevas.
-    /// </summary>
-    public DiagramNode AddNode(DiagramShapeKind shape, Point2D center, Size2D canvasSize)
-    {
-        var isText = shape == DiagramShapeKind.Text;
-        var isNote = shape == DiagramShapeKind.Note;
-        var offset = Document.Nodes.Count % 6 * 35;
-        var node = new DiagramNode
-        {
-            Shape = shape,
-            LayerOrder = LayerOrdering.GetFrontLayerOrder(Document),
-            Title = shape switch
-            {
-                DiagramShapeKind.Ellipse => "Étape",
-                DiagramShapeKind.Diamond => "Décision",
-                DiagramShapeKind.Text => "Texte",
-                DiagramShapeKind.Note => "Note",
-                _ => "Nouvelle forme"
-            },
-            Body = isNote ? "Texte de la note" : string.Empty,
-            Width = isNote ? NoteLayout.DefaultWidth : new DiagramNode().Width,
-            Height = isText ? TextNodeSizing.InitialHeight : DiagramNode.DefaultHeight,
-            BorderStyle = isText ? LineStyle.Transparent : LineStyle.Solid,
-            BorderColor = isText ? ColorEnum.Transparent : ColorEnum.Blue
-        };
-        TextNodeSizing.UpdateHeight(node, _textMeasurer);
-        node.X = Clamp(center.X - node.Width / 2 + offset, canvasSize.Width - node.Width);
-        node.Y = Clamp(center.Y - node.Height / 2 + offset, canvasSize.Height - node.Height);
-        return Insert(node);
-    }
-
-    /// <summary>
-    /// Ajoute une forme préparée par l’appelant (un modèle de bibliothèque), au premier plan, centrée sur
-    /// <paramref name="center"/> et maintenue dans le canevas. Avec <paramref name="cascade"/>, elle est décalée en
-    /// cascade comme une forme ajoutée par la boîte à outils ; sinon elle est posée exactement (glisser-déposer).
-    /// </summary>
-    public DiagramNode AddNode(DiagramNode node, Point2D center, Size2D canvasSize, bool cascade)
-    {
-        ArgumentNullException.ThrowIfNull(node);
-        if (Document.Nodes.Any(existing => existing.Id == node.Id))
-            throw new ArgumentException("Cette forme appartient déjà au diagramme.", nameof(node));
-
-        var offset = cascade ? Document.Nodes.Count % 6 * 35 : 0;
-        node.LayerOrder = LayerOrdering.GetFrontLayerOrder(Document);
-        node.GroupId = null;
-        TextNodeSizing.UpdateHeight(node, _textMeasurer);
-        node.X = Clamp(center.X - node.Width / 2 + offset, canvasSize.Width - node.Width);
-        node.Y = Clamp(center.Y - node.Height / 2 + offset, canvasSize.Height - node.Height);
-        return Insert(node);
-    }
-
-    private DiagramNode Insert(DiagramNode node)
-    {
-        Document.Nodes.Add(node);
-        _index.Rebuild(Document);
-        _pending.Nodes.Add(node.Id);
-        _pending.LayersChanged = true;
-        Record();
-        return node;
-    }
-
-    /// <summary>
-    /// Aperçu d’un déplacement : chaque forme part de sa position initiale et se décale de <paramref name="delta"/>,
-    /// sans jamais passer en coordonnées négatives.
-    /// </summary>
-    /// <para>
-    /// Les points de passage sont recalculés depuis ceux du début du geste (<see cref="WaypointMove"/>) : intacts sans
-    /// décalage (un simple clic de sélection), décalés si les deux extrémités bougent, complétés d’un coude si une
-    /// seule bouge.
-    /// </para>
-    public void PreviewMoveNodes(IReadOnlyDictionary<Guid, Point2D> startPositions, Vector2D delta)
-    {
-        if (!ReferenceEquals(startPositions, _moveStarts))
-        {
-            _moveStarts = startPositions;
-            _moveWaypoints = Document.Edges
-                .Where(edge => edge.Waypoints.Count > 0)
-                .ToDictionary(edge => edge.Id, edge => edge.Waypoints.ToList());
-        }
-
-        foreach (var (nodeId, start) in startPositions)
-        {
-            if (!_index.TryGetNode(nodeId, out var node))
-                continue;
-
-            node.X = Math.Max(0, start.X + delta.X);
-            node.Y = Math.Max(0, start.Y + delta.Y);
-            TouchNode(node.Id);
-        }
-
-        foreach (var edge in Document.Edges)
-        {
-            if (!_moveWaypoints.TryGetValue(edge.Id, out var waypoints))
-                continue;
-
-            var sourceMoves = startPositions.ContainsKey(edge.SourceId);
-            var targetMoves = startPositions.ContainsKey(edge.TargetId);
-            if (!sourceMoves && !targetMoves)
-                continue;
-
-            edge.Waypoints = WaypointMove.Apply(waypoints, sourceMoves, targetMoves, delta);
-            _pending.Edges.Add(edge.Id);
-        }
-        Flush();
-    }
-
-    /// <summary>Modifie le titre d’une forme. La saisie au clavier (<paramref name="coalesceTextInput"/>) est fusionnée dans l’historique.</summary>
-    public void SetNodeTitle(Guid nodeId, string title, bool coalesceTextInput = false)
-    {
-        if (!_index.TryGetNode(nodeId, out var node))
-            return;
-
-        ApplyTitle(node, title);
-        Record(coalesceTextInput);
-    }
-
-    /// <summary>Aperçu d’une édition du titre sur place (validée par <see cref="Commit"/>).</summary>
-    public void PreviewNodeTitle(Guid nodeId, string title)
-    {
-        if (!_index.TryGetNode(nodeId, out var node))
-            return;
-
-        ApplyTitle(node, title);
-        Flush();
-    }
-
-    /// <summary>
-    /// Change la forme. Un texte, une note ou une icône suit son contenu ; une forme qui cesse d’en être un retrouve
-    /// la hauteur 100. La zone de texte d’une note et le logo sont conservés, et réapparaissent si la forme redevient
-    /// une note ou une icône. Seule une forme qui a un logo peut devenir une icône ; les autres sont ignorées.
-    /// </summary>
-    public void SetShape(IEnumerable<Guid> nodeIds, DiagramShapeKind shape) =>
-        UpdateNodes(
-            ResolveNodes(nodeIds).Where(node => shape != DiagramShapeKind.Icon || node.HasIcon).Select(node => node.Id),
-            node =>
-            {
-                var followedContent = node.FollowsContent;
-                node.Shape = shape;
-                if (followedContent && !node.FollowsContent)
-                    node.Height = DiagramNode.DefaultHeight;
-            });
-
-    /// <summary>Modifie la zone de texte d’une note. La saisie au clavier (<paramref name="coalesceTextInput"/>) est fusionnée dans l’historique.</summary>
-    public void SetNodeBody(Guid nodeId, string body, bool coalesceTextInput = false)
-    {
-        if (!_index.TryGetNode(nodeId, out var node))
-            return;
-
-        ApplyBody(node, body);
-        Record(coalesceTextInput);
-    }
-
-    /// <summary>Aperçu d’une édition de la zone de texte sur place (validée par <see cref="Commit"/>).</summary>
-    public void PreviewNodeBody(Guid nodeId, string body)
-    {
-        if (!_index.TryGetNode(nodeId, out var node))
-            return;
-
-        ApplyBody(node, body);
-        Flush();
-    }
-
-    /// <summary>Affiche ou masque le trait qui sépare le titre de la zone de texte des notes.</summary>
-    public void SetBodySeparator(IEnumerable<Guid> nodeIds, bool visible) =>
-        UpdateNodes(nodeIds, node => node.ShowBodySeparator = visible);
-
-    /// <summary>
-    /// Ordonnée, relative au haut de la forme, où commence la zone de texte d’une note (null pour une autre forme).
-    /// Sert à savoir si un double-clic vise le titre ou le texte.
-    /// </summary>
-    public double? GetNoteBodyTop(Guid nodeId) =>
-        _index.TryGetNode(nodeId, out var node) && node.IsNote ? TextNodeSizing.GetNoteBodyTop(node, _textMeasurer) : null;
-
-    public void SetTextAlignment(IEnumerable<Guid> nodeIds, DiagramTextAlignment alignment) =>
-        UpdateNodes(nodeIds, node => node.TextAlignment = alignment);
-
-    public void SetFilling(IEnumerable<Guid> nodeIds, FillingStyle filling) =>
-        UpdateNodes(nodeIds, node => node.Filling = filling);
-
-    public void SetFillColor(IEnumerable<Guid> nodeIds, ColorEnum color) =>
-        UpdateNodes(nodeIds, node => node.FillColor = color);
-
-    public void SetBorderColor(IEnumerable<Guid> nodeIds, ColorEnum color) =>
-        UpdateNodes(nodeIds, node => node.BorderColor = color);
-
-    public void SetBorderStyle(IEnumerable<Guid> nodeIds, LineStyle style) =>
-        UpdateNodes(nodeIds, node => node.BorderStyle = style);
-
-    /// <summary>Épaisseur du contour (au moins 1).</summary>
-    public void SetBorderThickness(IEnumerable<Guid> nodeIds, int thickness) =>
-        UpdateNodes(nodeIds, node => node.BorderThickness = Math.Max(1, thickness));
-
-    /// <summary>Couleur du texte ; null pour la couleur du thème. La couleur transparente est refusée.</summary>
-    public void SetTextColor(IEnumerable<Guid> nodeIds, ColorEnum? color)
-    {
-        if (color == ColorEnum.Transparent)
-            throw new ArgumentException("Le texte ne peut pas être transparent.", nameof(color));
-
-        UpdateNodes(nodeIds, node => node.TextColor = color);
-    }
-
-    /// <summary>Intègre une image (déjà vérifiée par l’appelant) ou la retire (null).</summary>
-    public void SetImage(Guid nodeId, byte[]? imageData) =>
-        UpdateNodes([nodeId], node => node.ImageData = imageData is { Length: > 0 } ? imageData : null);
-
-    /// <summary>Formes du groupe de la forme (ou la forme seule).</summary>
-    public IReadOnlyList<DiagramNode> GetGroupMembers(Guid nodeId)
-    {
-        if (!_index.TryGetNode(nodeId, out var node))
-            return [];
-
-        return node.GroupId is { } groupId
-            ? Document.Nodes.Where(member => member.GroupId == groupId).ToList()
-            : [node];
-    }
-
-    /// <summary>Groupe les formes (au moins deux) ; renvoie l’identifiant du groupe, ou null.</summary>
-    public Guid? Group(IEnumerable<Guid> nodeIds)
-    {
-        var nodes = ResolveNodes(nodeIds);
-        if (nodes.Count < 2)
-            return null;
-
-        var groupId = Guid.NewGuid();
-        foreach (var node in nodes)
-        {
-            node.GroupId = groupId;
-            _pending.Nodes.Add(node.Id);
-        }
-        Record();
-        return groupId;
-    }
-
-    /// <summary>Dissout tous les groupes auxquels appartiennent les formes ; renvoie vrai s’il y en avait.</summary>
-    public bool Ungroup(IEnumerable<Guid> nodeIds)
-    {
-        var groupIds = ResolveNodes(nodeIds)
-            .Where(node => node.GroupId is not null)
-            .Select(node => node.GroupId!.Value)
-            .ToHashSet();
-        if (groupIds.Count == 0)
-            return false;
-
-        foreach (var node in Document.Nodes.Where(node => node.GroupId is { } id && groupIds.Contains(id)))
-        {
-            node.GroupId = null;
-            _pending.Nodes.Add(node.Id);
-        }
-        Record();
-        return true;
-    }
-
-    /// <summary>
-    /// Supprime des formes et les liens dont elles sont la source ou la cible.
-    /// </summary>
-    public bool DeleteNodes(IEnumerable<Guid> nodeIds)
-    {
-        var ids = ResolveNodes(nodeIds).Select(node => node.Id).ToHashSet();
-        if (ids.Count == 0)
-            return false;
-
-        foreach (var edge in Document.Edges.ToArray())
-        {
-            if (ids.Contains(edge.SourceId) || ids.Contains(edge.TargetId))
-                RemoveEdge(edge);
-        }
-
-        Document.Nodes.RemoveAll(node => ids.Contains(node.Id));
-        _pending.Nodes.UnionWith(ids);
-        DissolveIncompleteGroups();
-        _pending.LayersChanged = true;
-        _index.Rebuild(Document);
-        Record();
-        return true;
-    }
-
-    /// <summary>
-    /// Décale toutes les formes, historique compris, sans créer d’entrée d’historique
-    /// (extension du canevas vers la gauche ou vers le haut).
-    /// </summary>
-    public void TranslateAll(double offsetX, double offsetY)
-    {
-        if (offsetX == 0 && offsetY == 0)
-            return;
-
-        foreach (var node in Document.Nodes)
-        {
-            node.X += offsetX;
-            node.Y += offsetY;
-            TouchNode(node.Id);
-        }
-        foreach (var edge in Document.Edges.Where(edge => edge.Waypoints.Count > 0))
-        {
-            edge.Waypoints = edge.Waypoints.Select(point => new DiagramPoint(point.X + offsetX, point.Y + offsetY)).ToList();
-            _pending.Edges.Add(edge.Id);
-        }
-        foreach (var (edgeId, waypoints) in _moveWaypoints)
-            _moveWaypoints[edgeId] = waypoints.Select(point => new DiagramPoint(point.X + offsetX, point.Y + offsetY)).ToList();
-        _history.Translate(offsetX, offsetY);
-        Flush();
-    }
-
-    /// <summary>Place les formes aux positions données (mise en page) et réinitialise les tracés réglés.</summary>
-    public bool ApplyNodePositions(IReadOnlyDictionary<Guid, Point2D> positions) => ApplyLayout(positions, null);
-
-    /// <summary>
-    /// Applique une mise en page en une seule entrée d’historique : positions des formes, puis tracés. Un lien qui a
-    /// un tracé calculé passe en Manhattan et suit ses points de passage ; les autres reviennent à leur tracé
-    /// ordinaire.
-    /// </summary>
-    public bool ApplyLayout(IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes)
-    {
-        ArgumentNullException.ThrowIfNull(positions);
-        foreach (var node in Document.Nodes)
-        {
-            if (!positions.TryGetValue(node.Id, out var position))
-                continue;
-
-            node.X = Math.Max(0, position.X);
-            node.Y = Math.Max(0, position.Y);
-            TouchNode(node.Id);
-        }
-
-        foreach (var edge in Document.Edges)
-        {
-            edge.ClearRouteOffsets();
-            if (edgeRoutes is not null && edgeRoutes.TryGetValue(edge.Id, out var route) && route.Count > 0)
-            {
-                edge.Routing = EdgeRouting.Manhattan;
-                edge.ManhattanBendCount = 1;
-                edge.Waypoints = route.Select(point => new DiagramPoint(Math.Max(0, point.X), Math.Max(0, point.Y))).ToList();
-            }
-            _pending.Edges.Add(edge.Id);
-        }
-        return Record();
-    }
-
-    /// <summary>Remesure les formes « Texte » et les notes (police du diagramme changée), sans entrée d’historique.</summary>
-    public void RemeasureTextNodes()
-    {
-        foreach (var node in Document.Nodes)
-        {
-            if (TextNodeSizing.UpdateHeight(node, _textMeasurer))
-                TouchNode(node.Id);
-        }
-        Flush();
-    }
-
-    // ----- Nature et dépendances -----
-
-    /// <summary>
-    /// Change la nature du diagramme ; refusé (faux) si l’on passe en diagramme de dépendances alors qu’il contient
-    /// une dépendance circulaire, alors indiquée par <paramref name="cycle"/>.
-    /// </summary>
-    public bool TrySetKind(DiagramKind kind, out DependencyCycle? cycle)
-    {
-        cycle = null;
-        if (Document.Kind == kind)
-            return true;
-
-        if (kind == DiagramKind.Dependencies)
-        {
-            cycle = DependencyGraph.FindCycle(Document);
-            if (cycle is not null)
-                return false;
-        }
-
-        Document.Kind = kind;
-        _pending.DocumentReplaced = true;
-        Record();
-        return true;
-    }
-
-    /// <summary>
-    /// Dépendance circulaire qu’introduirait ce lien (nouveau, ou version modifiée d’un lien existant de même
-    /// identifiant) dans un diagramme de dépendances ; null s’il n’en crée pas, ou si le diagramme est un dessin.
-    /// </summary>
-    public DependencyCycle? FindCycleWith(DiagramEdge candidate)
-    {
-        ArgumentNullException.ThrowIfNull(candidate);
-        if (Document.Kind != DiagramKind.Dependencies)
-            return null;
-
-        var edges = Document.Edges.Where(edge => edge.Id != candidate.Id).Append(candidate).ToList();
-        return DependencyGraph.FindCycle(new DiagramDocument { Nodes = Document.Nodes, Edges = edges });
-    }
-
-    // ----- Liens -----
-
-    /// <summary>
-    /// Crée un lien entre deux formes distinctes ; renvoie null si c’est impossible, ou si le lien fermerait une
-    /// dépendance circulaire dans un diagramme de dépendances.
-    /// </summary>
-    public DiagramEdge? AddEdge(Guid sourceId, Guid targetId, EdgeDirection direction, EdgeRouting routing)
-    {
-        if (sourceId == targetId || !_index.ContainsNode(sourceId) || !_index.ContainsNode(targetId))
-            return null;
-
-        var edge = new DiagramEdge
-        {
-            SourceId = sourceId,
-            TargetId = targetId,
-            Direction = direction,
-            Routing = routing,
-            LayerOrder = LayerOrdering.GetFrontLayerOrder(Document)
-        };
-        if (FindCycleWith(edge) is not null)
-            return null;
-
-        Document.Edges.Add(edge);
-        _index.Rebuild(Document);
-        _pending.Edges.Add(edge.Id);
-        _pending.LayersChanged = true;
-        Record();
-        return edge;
-    }
-
-    /// <summary>
-    /// Change la source et la cible d’un lien ; refusé (faux) si la cible est la source, ou si le lien fermerait une
-    /// dépendance circulaire dans un diagramme de dépendances.
-    /// </summary>
-    public bool SetEdgeEndpoints(Guid edgeId, Guid sourceId, Guid targetId)
-    {
-        if (!_index.TryGetEdge(edgeId, out var edge) || targetId == sourceId ||
-            !_index.ContainsNode(sourceId) || !_index.ContainsNode(targetId))
-            return false;
-
-        if (edge.SourceId == sourceId && edge.TargetId == targetId)
-            return true;
-
-        var candidate = edge.Clone();
-        candidate.SourceId = sourceId;
-        candidate.TargetId = targetId;
-        if (FindCycleWith(candidate) is not null)
-            return false;
-
-        edge.SourceId = sourceId;
-        edge.TargetId = targetId;
-        edge.Waypoints = [];
-        _index.Rebuild(Document);
-        _pending.Edges.Add(edge.Id);
-        Record();
-        return true;
-    }
-
-    public void SetEdgeLabel(Guid edgeId, string label, bool coalesceTextInput = false) =>
-        UpdateEdge(edgeId, edge => edge.Label = label ?? string.Empty, coalesceTextInput);
-
-    /// <summary>Change le sens d’un lien ; refusé (faux) s’il fermerait une dépendance circulaire.</summary>
-    public bool SetEdgeDirection(Guid edgeId, EdgeDirection direction)
-    {
-        if (!_index.TryGetEdge(edgeId, out var edge))
-            return false;
-
-        var candidate = edge.Clone();
-        candidate.Direction = direction;
-        if (FindCycleWith(candidate) is not null)
-            return false;
-
-        UpdateEdge(edgeId, target => target.Direction = direction);
-        return true;
-    }
-
-    /// <summary>Change le tracé d’un lien ; ses points de passage éventuels sont effacés.</summary>
-    public void SetEdgeRouting(Guid edgeId, EdgeRouting routing) =>
-        UpdateEdge(edgeId, edge =>
-        {
-            if (edge.Routing != routing)
-                edge.Waypoints = [];
-            edge.Routing = routing;
-        });
-
-    public void SetEdgeStrokeStyle(Guid edgeId, LineStyle style) =>
-        UpdateEdge(edgeId, edge => edge.StrokeStyle = style);
-
-    public void SetEdgeStrokeColor(Guid edgeId, ColorEnum color) =>
-        UpdateEdge(edgeId, edge => edge.StrokeColor = color);
-
-    /// <summary>Nombre de coudes Manhattan (1 ou 2) ; un changement efface le point milieu.</summary>
-    public void SetManhattanBendCount(Guid edgeId, int bendCount)
-    {
-        if (bendCount is not (1 or 2))
-            throw new ArgumentOutOfRangeException(nameof(bendCount), bendCount, "Un tracé Manhattan a un ou deux coudes.");
-
-        UpdateEdge(edgeId, edge =>
-        {
-            if (edge.ManhattanBendCount == bendCount)
-                return;
-
-            edge.ManhattanBendCount = bendCount;
-            edge.ManhattanPointOffsetX = null;
-            edge.ManhattanPointOffsetY = null;
-            edge.Waypoints = [];
-        });
-    }
-
-    /// <summary>Efface les réglages de la spline.</summary>
-    public void ResetSpline(Guid edgeId) => UpdateEdge(edgeId, edge => edge.ClearSplineOffsets());
-
-    /// <summary>Revient à un tracé Manhattan à un coude, sans point milieu ni points de passage.</summary>
-    public void ResetManhattan(Guid edgeId)
-    {
-        if (!_index.TryGetEdge(edgeId, out var edge) || edge.Routing != EdgeRouting.Manhattan)
-            return;
-
-        UpdateEdge(edgeId, target =>
-        {
-            target.ManhattanPointOffsetX = null;
-            target.ManhattanPointOffsetY = null;
-            target.ManhattanBendCount = 1;
-            target.Waypoints = [];
-        });
-    }
-
-    /// <summary>
-    /// Forme actuelle d’un lien, telle qu’elle est dessinée, ou null si sa source ou sa cible manque (ou si le tracé est
-    /// impossible). Elle dépend des autres liens de ses deux formes, qui peuvent l’écarter du centre.
-    /// </summary>
-    public EdgeShape? GetEdgeShape(Guid edgeId)
-    {
-        if (!_index.TryGetEdge(edgeId, out var edge) || _index.GetSource(edge) is not { } source ||
-            _index.GetTarget(edge) is not { } target)
-            return null;
-
-        var links = new List<EdgeLink>();
-        foreach (var neighbor in _index.GetAdjacentEdges(source.Id).Concat(_index.GetAdjacentEdges(target.Id)).Append(edge).Distinct())
-        {
-            if (_index.GetSource(neighbor) is { } from && _index.GetTarget(neighbor) is { } to)
-                links.Add(new EdgeLink(neighbor, from, to));
-        }
-        return _edgeShapes.BuildAll(links)[links.FindIndex(link => ReferenceEquals(link.Edge, edge))];
-    }
-
-    /// <summary>
-    /// Aperçu du déplacement du libellé : <paramref name="delta"/> depuis les décalages de départ,
-    /// projeté sur la tangente et la perpendiculaire du lien, borné.
-    /// </summary>
-    public void PreviewEdgeLabelDrag(Guid edgeId, double startAlong, double startPerpendicular, Vector2D delta)
-    {
-        if (!_index.TryGetEdge(edgeId, out var edge) || GetEdgeShape(edgeId) is not { } shape)
-            return;
-
-        var (along, perpendicular) = EdgeLabelPlacement.GetDraggedOffsets(shape.LabelTangent, startAlong, startPerpendicular, delta);
-        if (along == edge.LabelOffsetAlong && perpendicular == edge.LabelOffsetPerpendicular)
-            return;
-
-        edge.LabelOffsetAlong = along;
-        edge.LabelOffsetPerpendicular = perpendicular;
-        _pending.Edges.Add(edge.Id);
-        Flush();
-    }
-
-    /// <summary>Aperçu du déplacement de la poignée d’édition d’un lien.</summary>
-    public void PreviewEditHandleDrag(Guid edgeId, Point2D point)
-    {
-        if (!_index.TryGetEdge(edgeId, out var edge) ||
-            _index.GetSource(edge) is not { } source || !_index.TryGetNode(edge.TargetId, out var target))
-            return;
-
-        var offsets = GetEdgeShape(edgeId)?.EndOffsets ?? EdgeEndOffsets.None;
-        if (_edgeShapes.DragEditHandle(edge, source, target, point, offsets) is not { } adjustment)
-            return;
-
-        adjustment.ApplyTo(edge);
-        _pending.Edges.Add(edge.Id);
-        Flush();
-    }
-
-    public bool DeleteEdge(Guid edgeId)
-    {
-        if (!_index.TryGetEdge(edgeId, out var edge))
-            return false;
-
-        RemoveEdge(edge);
-        _pending.LayersChanged = true;
-        _index.Rebuild(Document);
-        Record();
-        return true;
-    }
-
-    // ----- Plans -----
-
-    /// <summary>Formes et liens du plus en arrière au plus en avant.</summary>
-    public IReadOnlyList<LayerEntry> GetLayerEntries() => LayerOrdering.GetEntries(Document);
-
-    public bool MoveToFront(IEnumerable<LayerEntry> entries) => MoveToLayer(entries, int.MaxValue);
-
-    public bool MoveToBack(IEnumerable<LayerEntry> entries) => MoveToLayer(entries, 0);
-
-    /// <summary>Place les éléments à la position donnée de l’empilement.</summary>
-    public bool MoveToLayer(IEnumerable<LayerEntry> entries, int position)
-    {
-        if (!LayerOrdering.Move(Document, entries, position))
-            return false;
-
-        _pending.LayersChanged = true;
-        Record();
-        return true;
-    }
-
     // ----- Mécanique interne -----
 
     private void ReplaceDocument(DiagramDocument document)
@@ -723,6 +125,7 @@ public sealed class DiagramEditor
         foreach (var node in Document.Nodes)
             TextNodeSizing.UpdateHeight(node, _textMeasurer);
         _index.Rebuild(Document);
+        _frozen = null;
         _pending = new ChangeSet { DocumentReplaced = true, LayersChanged = true };
         Flush();
     }
@@ -819,6 +222,7 @@ public sealed class DiagramEditor
 
     private bool Record(bool coalesceTextInput = false)
     {
+        ReleaseFrozenOrders();
         Flush();
         var canUndo = _history.CanUndo;
         var canRedo = _history.CanRedo;
@@ -836,18 +240,26 @@ public sealed class DiagramEditor
 
         var change = _pending;
         _pending = new ChangeSet();
+        _arrangement = null;
         AddSpreadNeighbors(change);
         Changed?.Invoke(this, new DiagramChangedEventArgs(change.DocumentReplaced, change.Nodes, change.Edges, change.LayersChanged));
     }
 
     /// <summary>
     /// Un lien modifié peut en écarter d’autres sur ses deux formes (<see cref="EdgeEndSpreading"/>) : les autres liens
-    /// de ces formes sont signalés eux aussi, pour être redessinés.
+    /// de ces formes sont signalés eux aussi, pour être redessinés. Hors glissement, il peut aussi en dénouer d’autres,
+    /// sur n’importe quelle forme qu’il croise : tous les liens sont alors signalés.
     /// </summary>
     private void AddSpreadNeighbors(ChangeSet change)
     {
-        if (change.DocumentReplaced)
+        if (change.DocumentReplaced || change.Edges.Count == 0)
             return;
+        if (_frozen is null)
+        {
+            foreach (var edge in Document.Edges)
+                change.Edges.Add(edge.Id);
+            return;
+        }
         foreach (var edgeId in change.Edges.ToList())
         {
             if (!_index.TryGetEdge(edgeId, out var edge))

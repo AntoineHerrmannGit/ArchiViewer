@@ -4,7 +4,6 @@ using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 using ArchiViewer.Layout.Physics.Search;
-using ArchiViewer.Layout.Physics.Simulation;
 using ArchiViewer.Layout.Physics.Starts;
 
 namespace ArchiViewer.Layout.Physics;
@@ -59,31 +58,60 @@ public sealed class PhysicsLayoutEngine(
         if (reference.Count < 2)
             return new LayoutResult(new Dictionary<Guid, Point2D>(), new LayoutReport(false, 0, 0, 0, 0));
 
-        var initialScore = new LayoutEvaluator(reference, edgeShapes, _options).Evaluate();
-        var initialFaults = SearchProgress.Faults(initialScore);
-
-        // 1. Recherche : plusieurs départs indépendants, calculés en parallèle avec le tracé de recherche, proche de la
-        //    droite entre les centres (les heuristiques raisonnent sur cette droite) ; chacun est noté avec les réglages
-        //    de référence. Avancement : les tours de chaque départ, puis son recuit.
-        // 2. Affinage : depuis la meilleure disposition, quelques départs locaux avec le tracé dessiné (extrémités sur le
-        //    contour, liens écartés), pour que le résultat soit jugé sur ce que l’utilisateur verra.
-        var searchShapes = edgeShapes.SearchShapes;
+        var baseline = LayoutBaseline.Measure(new LayoutEvaluator(reference, edgeShapes, _options));
         var plans = StartPlans(_options);
         var refinements = RefinementPlans(_options);
         var tracker = new SearchProgress(
-            progress, plans.Count + refinements.Count, plans.Max(plan => plan.Options.Rounds) + 1, initialFaults);
+            progress, plans.Count + refinements.Count, plans.Max(plan => plan.Options.Rounds) + 1, baseline.Faults);
+
+        // 1. Recherche : plusieurs départs en parallèle, avec le tracé de recherche.
+        var found = SearchStarts(document, plans, tracker, cancellationToken);
+        // 2. Affinage : départs locaux repris depuis la disposition trouvée, avec le tracé dessiné.
+        var (refined, refinedScore) = Refine(document, reference, found, refinements, tracker, cancellationToken);
+        // Points d’attache fixés : gardés, sauf ceux qui nuisent dans la disposition retenue.
+        reference.Restore(refined);
+        var bestScore = AnchorPruning.Apply(reference, refinedScore,
+            () => new LayoutEvaluator(reference, edgeShapes, _options).Evaluate());
+
+        if (IsWorthApplying(bestScore, baseline.Score))
+            return Clear(reference, bestScore, baseline, progress, cancellationToken);
+
+        // Pas de meilleure disposition : la disposition de départ est seulement dégagée des liens qui frôlent une forme.
+        var initial = LayoutModel.Build(document, labels);
+        var result = Clear(initial, baseline.Score, baseline, progress, cancellationToken);
+        return result.Report!.EdgesNearShapesAfter < baseline.Near
+            ? result
+            : new LayoutResult(new Dictionary<Guid, Point2D>(), baseline.Unchanged());
+    }
+
+    /// <summary>
+    /// Départs indépendants, calculés en parallèle avec le tracé de recherche, proche de la droite entre les centres
+    /// (les heuristiques raisonnent sur cette droite) ; chacun est noté avec les réglages de référence. Renvoie la
+    /// meilleure disposition.
+    /// </summary>
+    private LayoutSnapshot SearchStarts(
+        DiagramDocument document, IReadOnlyList<StartPlan> plans, SearchProgress tracker, CancellationToken cancellationToken)
+    {
+        var searchShapes = edgeShapes.SearchShapes;
         var outcomes = new (LayoutSnapshot Snapshot, LayoutScore Score)[plans.Count];
         Parallel.For(0, plans.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
         {
             var model = LayoutModel.Build(document, labels);
             GlobalStarts.Apply(model, plans[index].Options, plans[index].Kind);
-            Search(model, plans[index].Options, searchShapes, tracker, cancellationToken);
+            StartSearch.Run(model, plans[index].Options, searchShapes, tracker, cancellationToken);
             outcomes[index] = (model.Snapshot(), new LayoutEvaluator(model, searchShapes, _options).Evaluate());
         });
-        var found = outcomes[Best(outcomes)].Snapshot;
+        return outcomes[Best(outcomes)].Snapshot;
+    }
 
-        // Candidats de l’affinage, notés avec le tracé dessiné : la disposition trouvée telle quelle, puis chaque départ
-        // local repris depuis elle.
+    /// <summary>
+    /// Affinage avec le tracé dessiné (extrémités sur le contour, liens écartés), pour juger le résultat sur ce que
+    /// l’utilisateur verra : la disposition trouvée telle quelle, puis chaque départ local repris depuis elle.
+    /// </summary>
+    private (LayoutSnapshot Snapshot, LayoutScore Score) Refine(
+        DiagramDocument document, LayoutModel reference, LayoutSnapshot found, IReadOnlyList<StartPlan> refinements,
+        SearchProgress tracker, CancellationToken cancellationToken)
+    {
         var candidates = new (LayoutSnapshot Snapshot, LayoutScore Score)[refinements.Count + 1];
         reference.Restore(found);
         candidates[0] = (found, new LayoutEvaluator(reference, edgeShapes, _options).Evaluate());
@@ -91,35 +119,30 @@ public sealed class PhysicsLayoutEngine(
         {
             var model = LayoutModel.Build(document, labels);
             model.Restore(found);
-            Search(model, refinements[index].Options, edgeShapes, tracker, cancellationToken);
+            StartSearch.Run(model, refinements[index].Options, edgeShapes, tracker, cancellationToken);
             candidates[index + 1] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
         });
-
-        var best = Best(candidates);
-        var bestScore = candidates[best].Score;
-        if (!IsWorthApplying(bestScore, initialScore))
-        {
-            progress?.Report(new LayoutProgress(1, initialFaults, initialFaults));
-            return new LayoutResult(
-                new Dictionary<Guid, Point2D>(),
-                new LayoutReport(false, initialScore.Crossings, initialScore.Crossings, initialScore.Overlaps, initialScore.EdgesThroughShapes,
-                    initialScore.Overlaps, initialScore.EdgesThroughShapes));
-        }
-
-        reference.Restore(candidates[best].Snapshot);
-        progress?.Report(new LayoutProgress(1, initialFaults, SearchProgress.Faults(bestScore)));
-        return new LayoutResult(
-            ToPositions(reference),
-            new LayoutReport(true, initialScore.Crossings, bestScore.Crossings, bestScore.Overlaps, bestScore.EdgesThroughShapes,
-                initialScore.Overlaps, initialScore.EdgesThroughShapes));
+        return candidates[Best(candidates)];
     }
 
     /// <summary>
-    /// Réglages des départs. Le système de forces est chaotique : de petites différences mènent à des équilibres
-    /// différents, plus ou moins bons. Plutôt que de dépendre d’une seule trajectoire, on essaie quelques variantes
-    /// déterministes (liens plus longs et marges plus grandes laissent plus de place pour démêler ; un départ sans
-    /// les familles de la matrice), et on garde la meilleure.
+    /// 3. Dégagement : les formes frôlées par un lien en sont écartées, sans ajouter d’autre défaut ; résultat et bilan
+    /// de la disposition du modèle.
     /// </summary>
+    private LayoutResult Clear(
+        LayoutModel model, LayoutScore score, LayoutBaseline baseline, IProgress<LayoutProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var (cleared, near, visible) = ClearanceSearch.Apply(model, score,
+            () => new LayoutEvaluator(model, edgeShapes, _options), _options, cancellationToken);
+        progress?.Report(new LayoutProgress(1, baseline.Faults, SearchProgress.Faults(cleared)));
+        return new LayoutResult(
+            model.ToPositions(),
+            new LayoutReport(true, baseline.VisibleCrossings, visible, cleared.Overlaps, cleared.EdgesThroughShapes,
+                baseline.Score.Overlaps, baseline.Score.EdgesThroughShapes, baseline.Near, near),
+            EdgeAnchors: AnchorPruning.Kept(model));
+    }
+
     internal static IReadOnlyList<PhysicsLayoutOptions> StartVariants(PhysicsLayoutOptions options) =>
     [
         options,
@@ -170,80 +193,6 @@ public sealed class PhysicsLayoutEngine(
     }
 
     /// <summary>
-    /// Recherche complète depuis la disposition actuelle du modèle, avec le tracé <paramref name="shapes"/> ; le modèle
-    /// finit sur la meilleure disposition trouvée. Chaque tour, puis le recuit, compte pour une étape de
-    /// <paramref name="tracker"/>.
-    /// </summary>
-    private static void Search(
-        LayoutModel model,
-        PhysicsLayoutOptions options,
-        IEdgeShapeBuilder shapes,
-        SearchProgress tracker,
-        CancellationToken cancellationToken)
-    {
-        var evaluator = new LayoutEvaluator(model, shapes, options);
-        var simulation = new ForceSimulation(model, options, evaluator.BuildRoutes);
-        var swaps = new CrossingSwapSearch(model, simulation, evaluator, options);
-        var obstacles = new ObstacleSearch(model, simulation, evaluator, options);
-        var relocations = new RelocationSearch(model, simulation, evaluator, options);
-        var blocks = new BlockMoveSearch(model, simulation, evaluator, options);
-
-        LayoutScore Local(LayoutScore score)
-        {
-            score = obstacles.Run(score, cancellationToken);
-            score = relocations.Run(score, cancellationToken);
-            score = blocks.Run(score, cancellationToken);
-            return swaps.Run(score, cancellationToken);
-        }
-
-        var bestScore = evaluator.Evaluate();
-        var best = model.Snapshot();
-        for (var round = 0; round < options.Rounds; round++)
-        {
-            var temperature = round == 0 ? options.InitialTemperature : options.RefinementTemperature;
-            simulation.Run(options.RelaxationIterations, temperature, options.FinalTemperature, cancellationToken);
-            OverlapRemover.Apply(model, options, simulation.Routes);
-            var score = Local(evaluator.Evaluate());
-
-            if (!score.IsBetterThan(bestScore))
-            {
-                // Le tour n’a rien apporté : après le premier tour, on s’arrête (les tours restants sont comptés).
-                if (round > 0)
-                {
-                    tracker.Advance(options.Rounds - round, bestScore);
-                    break;
-                }
-                tracker.Advance(1, bestScore);
-                continue;
-            }
-            bestScore = score;
-            best = model.Snapshot();
-            tracker.Advance(1, bestScore);
-        }
-        model.Restore(best);
-        tracker.Advance(1, Anneal());
-
-        // Recuit depuis la meilleure disposition, s’il reste des fautes ou des croisements à corriger ; renvoie la
-        // note de la disposition sur laquelle le modèle finit.
-        LayoutScore Anneal()
-        {
-            if (options.AnnealingSteps <= 0 || bestScore is { Overlaps: 0, EdgesThroughShapes: 0, Crossings: 0 })
-                return bestScore;
-            var annealed = new AnnealingSearch(model, simulation, evaluator, options).Run(bestScore, cancellationToken);
-            if (!annealed.IsBetterThan(bestScore))
-            {
-                model.Restore(best);
-                return bestScore;
-            }
-            annealed = Local(annealed);
-            if (annealed.IsBetterThan(bestScore))
-                return annealed;
-            model.Restore(best);
-            return bestScore;
-        }
-    }
-
-    /// <summary>
     /// Vrai si la disposition trouvée corrige des fautes prioritaires (chevauchements, liens sous une forme),
     /// ou, à fautes égales, réduit le coût pondéré d’au moins <see cref="PhysicsLayoutOptions.MinimumImprovement"/>.
     /// </summary>
@@ -252,26 +201,5 @@ public sealed class PhysicsLayoutEngine(
         if (found.Overlaps != initial.Overlaps || found.EdgesThroughShapes != initial.EdgesThroughShapes)
             return found.IsBetterThan(initial);
         return found.Weighted <= initial.Weighted - _options.MinimumImprovement;
-    }
-
-    /// <summary>
-    /// Coins supérieurs gauches des formes. L’éditeur garde des coordonnées positives : si une forme est passée
-    /// en négatif, tout le diagramme est décalé du même vecteur, ce qui ne change pas la disposition.
-    /// </summary>
-    private static Dictionary<Guid, Point2D> ToPositions(LayoutModel model)
-    {
-        var left = Enumerable.Range(0, model.Count).Min(index => model.CenterX[index] - model.Width[index] / 2);
-        var top = Enumerable.Range(0, model.Count).Min(index => model.CenterY[index] - model.Height[index] / 2);
-        var shiftX = Math.Max(0, -left);
-        var shiftY = Math.Max(0, -top);
-
-        var positions = new Dictionary<Guid, Point2D>(model.Count);
-        for (var index = 0; index < model.Count; index++)
-        {
-            positions[model.Nodes[index].Id] = new Point2D(
-                model.CenterX[index] - model.Width[index] / 2 + shiftX,
-                model.CenterY[index] - model.Height[index] / 2 + shiftY);
-        }
-        return positions;
     }
 }

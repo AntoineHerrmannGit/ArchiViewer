@@ -8,6 +8,13 @@ internal sealed class DeterministicRandom(ulong seed)
 {
     private ulong _state = seed;
 
+    /// <summary>État du générateur : le relire puis le réécrire rejoue la même suite de tirages.</summary>
+    public ulong State
+    {
+        get => _state;
+        set => _state = value;
+    }
+
     public ulong NextUInt64()
     {
         unchecked

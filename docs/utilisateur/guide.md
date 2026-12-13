@@ -119,18 +119,45 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 1. Dans la boîte à outils, choisissez :
    - le **sens** : trait, flèche ou double flèche ;
    - le **tracé** : droit, Manhattan (à angles droits) ou spline (courbe).
-2. Cliquez sur **Relier**, puis sur la forme source, puis sur la forme cible.
+2. Cliquez sur **Relier**, puis sur la forme source, puis sur la forme cible ; ou glissez de la source à la cible.
+   Au survol, les **points d’attache** de la forme apparaissent : le milieu de chaque côté, puis un point tous les
+   32 px. Près d’un point (12 px), la souris s’y aimante et l’extrémité du lien y est fixée ; ailleurs dans la
+   forme, l’extrémité reste automatique (elle vise le centre et s’écarte des autres liens).
 3. Sélectionnez le lien. Le panneau des propriétés permet alors de régler le libellé, les extrémités, la couleur et le style du trait.
 
 Ajustements possibles :
 
 - **Libellé** : faites-le glisser pour le déplacer autour du lien.
-- **Spline** : déplacez le point milieu ; la courbe passe toujours par ce point.
-- **Manhattan** : choisissez un ou deux angles. Déplacer la poignée d’un tracé à un angle le fait passer à deux angles.
+- **Spline** : déplacez le point du lien sélectionné ; la courbe passe toujours par lui.
+- **Manhattan** : chaque segment du lien sélectionné a une poignée qui le déplace. Un segment relié à une forme
+  reste en face d’elle. Un lien part du centre de la source et arrive au centre de la cible (écarté s’il partage ce point avec d’autres
+  liens), avec deux angles ; si
+  le segment du milieu ferait moins de 12 px, le lien devient droit.
+- **Chemin d’un lien Manhattan** : un lien sort toujours tout droit de sa forme sur 24 px au moins ; une poignée
+  s’arrête à cette distance. S’il croise
+  d’autres liens ou passe sous une forme, il prend un autre chemin (en L, en U, ou par un couloir), en préférant le
+  moins d’angles ; pendant un déplacement, il garde son chemin et en change, si besoin, au relâchement.
+- **Points d’un lien** : un lien a au plus quatre points (angles ou points de courbe), créés automatiquement quand il
+  relie deux formes. On peut les déplacer, mais pas en ajouter ni en retirer. Quand on déplace la source ou la
+  cible d’un lien Manhattan, son segment du milieu reste en place et l’angle voisin suit la forme : le lien vise
+  toujours le même point d’elle. Quand le segment du milieu devient trop court (moins de 12 px), le lien devient droit. Il ne change
+  de sens (départ par le bas ou par le côté) que lorsque les formes passent côte à côte. Déplacer les deux formes
+  ensemble déplace tout le lien. Le bouton **Réinitialiser le tracé** reprend le tracé automatique (points d’attache
+  compris).
+- **Extrémités du lien sélectionné** : un carré à chaque bout. Glissez-le vers un point d’attache de la même forme ou
+  d’une autre forme (le lien change alors de source ou de cible), ou au milieu d’une forme pour une extrémité
+  automatique. Relâché sur le fond, il ne change rien. Un lien fixé part et arrive exactement à ses points, quel que
+  soit son tracé ; en Manhattan, il sort par leur côté, et le segment relié à un point fixé n’a pas de poignée.
+  L’optimiseur physique garde les points d’attache, sauf ceux qui font passer un lien sous une forme ou ajoutent un
+  croisement ; l’arbre de dépendances les efface, comme les points de passage, et trace chaque lien
+  automatiquement quand cela ne croise pas davantage.
 - **Extrémités** : un lien vise le centre de ses formes et s’arrête sur leur contour réel (bord de l’ellipse, du
   losange, coin arrondi…), à 3 px du trait. Il s’arrête un peu avant un texte, et sous une icône, au cadre du logo
-  et de son titre. Plusieurs liens qui arriveraient au même endroit d’une forme sont écartés de part et d’autre du
-  centre, pour rester distincts.
+  et de son titre. Le milieu de chaque côté attire les liens : un lien y arrive exactement, ou à 32 px au moins.
+  Plusieurs liens qui arriveraient au même endroit sont donc soit nettement séparés, soit exactement confondus (si
+  le côté est trop court) ; un lien Manhattan dont on a réglé les angles garde sa place, et les autres s’en
+  écartent. Une poignée qui déplace le segment relié à une forme est attirée de même par le milieu du côté. Les segments du milieu de liens Manhattan qui partagent une forme sont eux aussi séparés, dans l’ordre
+  qui évite de les croiser.
 - **Une cible par lien** : un lien relie toujours une source à une seule cible.
   - Les liens multi-cibles (un tronc qui se divise en branches) ont été retirés.
   - Un ancien fichier qui en contient est converti à l’ouverture : chaque ancien lien multi-cibles devient un lien
@@ -218,8 +245,7 @@ Ce qu’il faut savoir :
 - **Annulation en cours de calcul** : le bouton **Annuler** de l’animation arrête le calcul sans rien modifier.
   Fermer l’onglet arrête aussi le calcul.
 - **Un seul Ctrl+Z** : l’optimisation compte pour une seule action ; **Ctrl+Z** l’annule entièrement.
-- **Tracés manuels** : les ajustements manuels des tracés (points de spline, angles Manhattan, points de passage)
-  sont réinitialisés.
+- **Tracés manuels** : les points réglés des liens sont effacés ; chaque lien revient à son tracé automatique.
 - **En arrière-plan** : le calcul dure environ une seconde pour une trentaine de formes, et l’application reste
   utilisable pendant ce temps.
   - Le diagramme concerné est **grisé et verrouillé** : ni modification, ni annulation, ni suppression.
@@ -240,10 +266,12 @@ Deux projets qui dépendent l’un de l’autre, même indirectement, ne sont ja
 l’ordre des projets réduit au mieux les croisements. Les formes ne se chevauchent pas.
 
 Chaque lien part du bas de son projet et arrive en haut de sa dépendance, à angles droits, en passant entre les
-étages. Aucun lien ne passe sur ou sous une forme. Ces tracés suivent des **points de passage** :
+étages. Aucun lien ne passe sur ou sous une forme. Un lien ne se décale qu’une fois : il descend tout droit sous son
+projet, change de colonne entre deux étages, puis descend tout droit jusqu’à sa dépendance (deux angles au plus).
+Ces angles sont des points du lien, comme ailleurs :
 
 - déplacer les deux formes d’un lien les déplace ;
-- déplacer une seule des deux garde le tracé : un coude de plus rejoint la forme déplacée ;
+- déplacer une seule des deux laisse les angles en place ; l’angle voisin ne glisse que pour rester en face d’elle ;
 - changer le tracé du lien les efface aussi.
 
 Un diagramme qui contient une dépendance circulaire est refusé par ce moteur, avec la boucle citée.

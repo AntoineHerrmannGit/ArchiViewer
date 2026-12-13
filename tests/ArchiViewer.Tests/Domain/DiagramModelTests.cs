@@ -23,17 +23,21 @@ public sealed class DiagramModelTests
     }
 
     [Fact]
-    public void ClearRouteOffsets_EffaceTousLesDecalages()
+    public void ResetRoute_RevientAuTraceAutomatique()
     {
-        var edge = new DiagramEdge
-        {
-            Control1OffsetX = 1, Control1OffsetY = 1, Control2OffsetX = 2, Control2OffsetY = 2,
-            SplinePointOffsetX = 3, SplinePointOffsetY = 3, ManhattanPointOffsetX = 4, ManhattanPointOffsetY = 4
-        };
-        edge.ClearRouteOffsets();
-        Assert.All(
-            new[] { edge.Control1OffsetX, edge.Control1OffsetY, edge.Control2OffsetX, edge.Control2OffsetY,
-                    edge.SplinePointOffsetX, edge.SplinePointOffsetY, edge.ManhattanPointOffsetX, edge.ManhattanPointOffsetY },
-            Assert.Null);
+        var edge = new DiagramEdge { Routing = EdgeRouting.Spline, Waypoints = [new DiagramPoint(1, 2)] };
+        Assert.True(edge.HasWaypoints);
+
+        edge.ResetRoute();
+
+        Assert.Empty(edge.Waypoints);
+        Assert.False(edge.HasWaypoints);
+    }
+
+    [Fact]
+    public void LienDroit_IgnoreSesPointsDePassage()
+    {
+        var edge = new DiagramEdge { Routing = EdgeRouting.Straight, Waypoints = [new DiagramPoint(1, 2)] };
+        Assert.False(edge.HasWaypoints);
     }
 }

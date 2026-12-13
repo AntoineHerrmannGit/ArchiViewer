@@ -13,12 +13,21 @@ public interface IEdgeRouter
     /// <summary>Tracé pris en charge.</summary>
     EdgeRouting Routing { get; }
 
+    /// <summary>
+    /// Points de passage du tracé : ceux du lien s’il en a, sinon ceux du tracé automatique, calculés depuis
+    /// <see cref="SingleTargetRoute.Start"/> et <see cref="SingleTargetRoute.End"/>.
+    /// </summary>
+    IReadOnlyList<Point2D> GetWaypoints(SingleTargetRoute route);
+
     /// <summary>Segments d’un lien à cible unique, à partir de <see cref="SingleTargetRoute.Start"/>.</summary>
     IReadOnlyList<PathSegment2D> BuildSegments(SingleTargetRoute route);
 
-    /// <summary>Position de la poignée d’édition du tracé, ou null s’il n’en a pas.</summary>
-    Point2D? GetEditHandle(SingleTargetRoute route);
+    /// <summary>Poignées d’édition du tracé (aucune pour un lien droit).</summary>
+    IReadOnlyList<EdgeEditHandle> GetEditHandles(SingleTargetRoute route);
 
-    /// <summary>Réglage du tracé quand la poignée est déplacée en <paramref name="point"/>, ou null.</summary>
-    EdgeRouteAdjustment? DragEditHandle(SingleTargetRoute route, Point2D point);
+    /// <summary>
+    /// Points de passage du lien quand la poignée <paramref name="handle"/> est amenée en <paramref name="point"/>, ou
+    /// null. Leur nombre est celui du tracé actuel : déplacer une poignée n’ajoute ni ne retire de point.
+    /// </summary>
+    IReadOnlyList<Point2D>? DragEditHandle(SingleTargetRoute route, int handle, Point2D point);
 }

@@ -11,7 +11,10 @@ public static class PathFlattening
     public static List<Point2D> Flatten(PathFigure2D figure)
     {
         ArgumentNullException.ThrowIfNull(figure);
-        var points = new List<Point2D> { figure.Start };
+        var count = 1;
+        foreach (var segment in figure.Segments)
+            count += segment is LineSegment2D ? 1 : CurveSamples;
+        var points = new List<Point2D>(count) { figure.Start };
         var current = figure.Start;
         foreach (var segment in figure.Segments)
         {

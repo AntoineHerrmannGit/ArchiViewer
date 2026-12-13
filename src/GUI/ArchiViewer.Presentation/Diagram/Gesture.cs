@@ -1,3 +1,4 @@
+using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Primitives;
 
 namespace ArchiViewer.Presentation.Diagram;
@@ -8,9 +9,13 @@ internal readonly record struct Gesture(
     Point2D Start,
     IReadOnlyDictionary<Guid, Point2D>? NodeStarts = null,
     Guid EdgeId = default,
+    int Handle = 0,
     double StartAlong = 0,
     double StartPerpendicular = 0,
-    bool Moved = false)
+    bool Moved = false,
+    Guid NodeId = default,
+    EdgeAnchor? Anchor = null,
+    bool IsSource = false)
 {
     public Gesture Translate(Vector2D shift) => Kind == GestureKind.None
         ? this

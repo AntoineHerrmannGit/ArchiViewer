@@ -40,6 +40,17 @@ internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions op
     public Func<LinkRoutes>? Routes => routes;
     private int _iterationsSinceRoutes;
 
+    /// <summary>
+    /// Oublie les tracés gardés : la prochaine itération les recalcule. À appeler quand la disposition a changé sans
+    /// la simulation (essai repris d’un instantané), pour que les forces ne viennent pas des tracés d’une autre
+    /// disposition.
+    /// </summary>
+    public void ForgetRoutes()
+    {
+        _routes = null;
+        _iterationsSinceRoutes = 0;
+    }
+
     /// <summary>Exécute <paramref name="iterations"/> itérations, la température baissant linéairement.</summary>
     public void Run(int iterations, double startTemperature, double endTemperature, CancellationToken cancellationToken)
     {

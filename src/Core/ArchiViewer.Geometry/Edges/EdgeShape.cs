@@ -12,7 +12,7 @@ namespace ArchiViewer.Geometry.Edges;
 /// <param name="IsStartArrowVisible">Vrai si la flèche de départ doit être dessinée.</param>
 /// <param name="EndArrow">Flèche d’arrivée.</param>
 /// <param name="IsEndArrowVisible">Vrai si la flèche d’arrivée doit être dessinée.</param>
-/// <param name="EditHandle">Poignée d’édition du tracé (Manhattan et spline), sinon null.</param>
+/// <param name="EditHandles">Poignées d’édition du tracé (Manhattan et spline ; aucune pour un lien droit).</param>
 /// <param name="EndOffsets">Décalages des points visés qui ont servi au calcul (écartement des liens).</param>
 public sealed record EdgeShape(
     PathFigure2D Figure,
@@ -23,5 +23,5 @@ public sealed record EdgeShape(
     bool IsStartArrowVisible,
     ArrowHead EndArrow,
     bool IsEndArrowVisible,
-    Point2D? EditHandle,
+    IReadOnlyList<EdgeEditHandle> EditHandles,
     EdgeEndOffsets EndOffsets = default);

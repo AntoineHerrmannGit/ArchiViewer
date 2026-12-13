@@ -171,12 +171,14 @@ public sealed class PropertiesViewModelTests : IDisposable
         Assert.True(Properties.Edge.ShowSplineTools);
         Properties.Edge.Routing = EdgeRouting.Manhattan;
         Assert.True(Properties.Edge.ShowManhattanTools);
-        Properties.Edge.ManhattanBendCount = 2;
-        Assert.Equal(2, _fixture.Diagram.Editor.Document.Edges[0].ManhattanBendCount);
+        var routed = _fixture.Diagram.Editor.Document.Edges[0];
+        _fixture.Diagram.Editor.PreviewEditHandleDrag(routed.Id, 0, new ArchiViewer.Geometry.Primitives.Point2D(0, 0));
+        _fixture.Diagram.Editor.Commit();
+        Assert.NotEmpty(routed.Waypoints);
 
-        Properties.Edge.ResetManhattanCommand.Execute(null);
-        Assert.Equal(1, Properties.Edge.ManhattanBendCount);
-        Assert.Equal("Tracé Manhattan réinitialisé", _fixture.Status);
+        Properties.Edge.ResetRouteCommand.Execute(null);
+        Assert.Empty(edge.Waypoints);
+        Assert.Equal("Tracé du lien réinitialisé", _fixture.Status);
     }
 
     [Fact]

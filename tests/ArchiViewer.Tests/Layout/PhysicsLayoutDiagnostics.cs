@@ -36,7 +36,7 @@ public sealed class PhysicsLayoutDiagnostics(ITestOutputHelper output)
         {
             if (result.NodePositions.TryGetValue(node.Id, out var p)) { node.X = p.X; node.Y = p.Y; }
         }
-        foreach (var edge in after.Edges) edge.ClearRouteOffsets();
+        foreach (var edge in after.Edges) edge.ResetRoute();
         var model = LayoutModel.Build(after);
         output.WriteLine($"après : {new LayoutEvaluator(model, builder, new PhysicsLayoutOptions()).Evaluate()}");
         File.WriteAllText(Path.Combine(folder, "apres.svg"), Svg(after, builder));

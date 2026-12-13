@@ -2,7 +2,8 @@
 
 Ce fichier est un résumé dense, chargé à chaque session pour éviter de relire toute la solution. Il faut **le
 tenir à jour** à chaque changement structurant. Les détails sont dans `docs/` : consulter la page utile plutôt que
-de parcourir le code.
+de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; `prise-en-main.md` et
+`glossaire.md` : pour un nouveau développeur).
 
 ## En bref
 
@@ -19,7 +20,7 @@ de parcourir le code.
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 543 tests, ~18 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 626 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -49,13 +50,13 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
-| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (décalages de tracé nullables, `Waypoints`, `ClearRouteOffsets`), `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
-| `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (`Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
+| `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (`Waypoints`, `SourceAnchor` / `TargetAnchor` : `EdgeAnchor` côté + rang, `ResetRoute`), `NodeSide.cs`, `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `TraceCache` : tracés mémorisés pendant un arrangement ; `LinkFaults` : défauts mesurés partout pareil ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/EdgeEndUntangling.cs` (dénouage), `Edges/EdgeAnchorGeometry.cs` et `AnchoredRoutes.cs` (points d’attache fixés), `Edges/ManhattanPaths.cs` et `ManhattanPathChoice.cs` (chemins I, Z, L, U, détours, sortie de 24 px ; choix au dessin), `Arrange` / `EdgeLayoutMemory` (ordre et chemins figés pendant un glissement), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
+| `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (document, historique ; partielles `.Nodes`, `.Edges`, `.Dependencies`, `.Layers` ; `Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
-| `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Routing/ChannelRouter` (pistes entre étages), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
+| `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Routing/PortUntangling` (échange de points d’attache), `Routing/AutomaticRouteChoice` (tracé automatique gardé lien par lien), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
 | `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (icône : tracé SVG 24 × 24, `CreateNode`, `Matches` sans accents), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Infrastructure, Clients, Sécurité et suivi : 21 modèles), `Icons/ShapeIcons.cs` |
-| `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (7 départs en `Parallel.For`, `IsWorthApplying`), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
+| `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (étapes nommées : `LayoutBaseline`, `SearchStarts`, `Refine`, `Clear` ; `IsWorthApplying`), `Search/StartSearch.cs` (recherche d’un départ), `Search/TrialWorkers.cs` (essais en parallèle), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
 | `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `DotNetSolutionAnalyzer.cs` (id `dotnet`) ; voir `docs/technique/analyse-solutions.md` |
 | `Services/ArchiViewer.Storage` | écriture atomique | `AtomicFileStorage.cs` |
@@ -63,19 +64,19 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Services/ArchiViewer.Settings` | `UserSettings` (record, `Equals` sur le contenu des listes) | `JsonUserSettingsStore.cs`, `DocumentTabPlacement*.cs`, `RecentItem.cs` (récents, 10 au plus ; aussi `OpenTabs`, les onglets à rouvrir) |
 | `GUI/ArchiViewer.Presentation` | ViewModels **sans WPF** | voir ci-dessous |
 | `GUI/ArchiViewer.UI.Controls` | thèmes, pinceaux, convertisseurs | `Themes/ThemeResources.cs`, `Rendering/DiagramBrushes.cs` |
-| `GUI/ArchiViewer.UI.Views` | vues XAML | `Documents/DocumentHostView.xaml` (onglets, voile « occupé », page d’accueil), `Start/StartPageView`, `CodeAnalysis/AnalysisWindow`, `Diagram/DiagramSurface.xaml(.cs)`, `NodeElement`, `EdgeElement`, `Toolbox/`, `Properties/`, `Settings/` |
+| `GUI/ArchiViewer.UI.Views` | vues XAML | `Documents/DocumentHostView.xaml` (onglets, voile « occupé », page d’accueil), `Start/StartPageView`, `CodeAnalysis/AnalysisWindow`, `Diagram/DiagramSurface.xaml(.cs)` (partielles `.Mouse`, `.Panning`, `.Scrolling`, `.Export`, `.DragDrop`), `NodeElement`, `EdgeElement`, `Toolbox/`, `Properties/`, `Settings/` |
 | `GUI/ArchiViewer.App` | composition, fenêtre | `App.xaml.cs` (`AddArchiViewerApplication`), `MainWindow.xaml(.cs)` (raccourcis, `Closing` → `ConfirmShutdown`, panneaux latéraux masqués sur l’accueil), `Services/Wpf*.cs` (dont `WpfAnalysisTextMeasurer`), `PngDiagramExporter.cs` |
 
 Fichiers principaux de **Presentation** :
 
 | Fichier | Contenu |
 |---|---|
-| `Shell/MainWindowViewModel.cs` | onglets, Nouveau / Ouvrir / Enregistrer / Fermer, `ConfirmShutdown`, paramètres, raccourcis vers l’onglet actif |
+| `Shell/MainWindowViewModel.cs`, `.Tabs.cs`, `.Files.cs` | onglets, Nouveau / Ouvrir / Enregistrer / Fermer, `ConfirmShutdown`, paramètres, raccourcis vers l’onglet actif |
 | `Shell/MainWindowViewModel.Start.cs`, `.Analysis.cs` | accueil, récents, reprise d’une analyse ; dialogue et exécution d’une analyse, avertissements |
 | `Start/*` | `IStartAction` (tuiles, point d’extension), `StartPageViewModel`, `AnalysisSnapshotStore` (`Analyses\{id:N}.json`) |
 | `CodeAnalysis/*` | `AnalysisDialogViewModel` (`TryAccept`, messages exacts), options rendues génériquement |
 | `Documents/DocumentViewModel.cs`, `DocumentFactory.cs` | un document par onglet : Diagram, Properties, Toolbox ; `ShowsStartPage`, `Analysis` (origine), `IsPristine` |
-| `Diagram/DiagramViewModel*.cs` | canevas, sélection, gestes, menus contextuels ; `.Background.cs` : `RunExclusiveAsync` (avec ou sans avancement `BusyProgress`), `IsBusy` / `IsEditable`, `BusyFraction` / `BusyDetail`, annulation, `Release()` |
+| `Diagram/DiagramViewModel*.cs` | une partielle par thème : `.Canvas` (zoom), `.Nodes`, `.Gestures`, `.Connections`, `.ContextMenus`, `.TitleEditing`, `.Synchronization` (événements de l’éditeur) ; `.Background.cs` : `RunExclusiveAsync` (avec ou sans avancement `BusyProgress`), `IsBusy` / `IsEditable`, `BusyFraction` / `BusyDetail`, annulation, `Release()` |
 | `Toolbox/ToolboxSections.cs` | menus dépliants « Formes de base » et « Bibliothèques de formes », repliés au départ, état partagé par les onglets (singleton) |
 | `Toolbox/ShapeLibraryViewModel.cs` | contenu du menu « Bibliothèques de formes » : groupes (`IsExpanded`, dépliés par une recherche), recherche ; `ShapeTemplateItemViewModel.AddTo` crée une icône ; dépôt : `DiagramSurface.DragDrop.cs` |
 | `Toolbox/LayoutCommand.cs` | optimisation asynchrone (moteur conseillé, ou choisi via `ChooseCommand` → `EngineChoiceRequested`), bilan (`Describe`) |
@@ -110,10 +111,13 @@ Tests (`tests/ArchiViewer.Tests`) :
   - l’avancement est relayé vers le fil de l’interface ; il ne change jamais le résultat d’un moteur.
 - **Moteur physique** :
   - déterministe : budget compté en itérations, seul hasard = `DeterministicRandom` à graine fixe (recuit) ;
+  - essais évalués en parallèle (`TrialWorkers`) mais parcourus dans l’ordre : le résultat ne dépend pas du nombre de cœurs ;
   - longs déplacements : relocalisations, blocs, recuit, départs globaux (7 départs en tout) ;
   - recherche avec le tracé de recherche (`SearchShapes`), puis affinage et bilan avec le tracé dessiné ;
   - priorités : chevauchements (formes entre elles, et libellé de lien sur une forme), puis liens sous une forme,
-    puis coût pondéré (croisements ×100, groupes, familles, déplacement) ;
+    puis coût pondéré (croisements ×100, groupes, familles, déplacement) ; enfin dégagement des liens à moins de 12 px
+    d’une forme (`ClearanceSearch`), sans jamais ajouter de croisement visible ;
+  - bilan : croisements **visibles** (liens prolongés jusqu’au contour, `CountVisibleCrossings`) ;
   - taille des libellés : `IEdgeLabelMeasurer` (estimation par défaut, `WpfEdgeLabelMeasurer` dans l’application,
     appelé depuis plusieurs fils : pas de `TextBlock`) ;
   - un texte relié à une forme garde exactement son décalage par rapport à elle.
@@ -126,9 +130,14 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 - **Diagrammes de dépendances** : aucun cycle (validateur, éditeur, analyse, moteur « arbre »). Un lien fléché ou
   sans flèche : la source dépend de la cible ; double flèche = cycle. Seul l’arbre refuse un dessin avec cycle.
-- **Points de passage** (`DiagramEdge.Waypoints`) : posés par une mise en page. Ils sont recalculés depuis le début
-  du geste (`WaypointMove`) : intacts sans décalage (clic de sélection), suivis si les deux extrémités bougent, avec
-  un coude si une seule bouge. Tout changement de tracé les efface.
+- **Points de passage** (`DiagramEdge.Waypoints`, **0 à 4**, absolus) : vide = tracé automatique (Manhattan : d’un
+  centre à l’autre, Z, ou segment droit si la piste ferait moins de 12 px, 1 ou 2 coins ; spline : 1 point). Créés par une
+  poignée déplacée (même nombre que le tracé automatique) ou par une mise en page ; l’utilisateur ne peut ni en
+  ajouter ni en retirer. Au déplacement des formes (`WaypointMove`, depuis le début du geste ; Manhattan automatique
+  figé au début du geste) : intacts sans décalage, suivis si les deux extrémités bougent ; si une seule bouge, piste
+  Manhattan en place (repoussée à 24 px), coin voisin qui suit la forme, droit si la piste fait moins de 12 px
+  (`MoveLegs`, `ManhattanEdgeRouter.Legs`), spline en proportion ; effacés si le tracé devient impossible. Aucun saut : `ManhattanContinuityTests`. Changer de tracé, d’extrémités, « Réinitialiser » ou l’optimiseur
+  physique les efface. L’arbre n’en pose que 2 au plus (`ColumnPlacement`).
 
 - **Liens multi-cibles retirés** (2026-12-09), car ils ne respectaient pas les règles de l’optimiseur. Ne pas
   réintroduire `AdditionalTargetIds` sans revoir l’optimiseur. L’ancien code se trouve avant le commit qui les retire.
@@ -154,6 +163,72 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Croisements mémorisés (2026-12-12)** : `TraceCache` retient le croisement de deux tracés (par paire de lignes)
+  et les formes traversées ; points de contrôle en tableau, moins de LINQ sur le tracé. Résultats identiques sur
+  11 diagrammes ; physique 15 à 45 % plus rapide (analyse d’ArchiViewer 4,7 → 3,8 s ; graphe de 30 formes 97 → 69 s ;
+  splines 22 → 12 s).
+- **Essais en parallèle (2026-12-12)** : les recherches de l’optimiseur physique (relocalisations, échanges, blocs,
+  recuit par lots spéculatifs) évaluent leurs essais par lots de 6 sur plusieurs fils (`TrialWorkers` : copie du
+  modèle, simulation et évaluateur par fil), parcourus dans l’ordre : résultats identiques sur 11 diagrammes.
+  Ramasse-miettes serveur dans l’application (+20 Mo au repos ; sans lui, deux fois plus lent). Dénouage par tableau
+  des paires. Physique 2 à 4 fois plus rapide (analyse d’ArchiViewer 12 → 4,7 s ; graphe de 30 formes 276 → 97 s).
+
+- **Refactorisation et performances (2026-12-12)** : mesure commune des défauts (`LinkFaults`), poussée commune
+  (`SegmentSide`), grands types en partielles, moteur physique en étapes nommées, `docs/technique/flux.md`.
+  Arrangement des liens mémorisé (`TraceCache` : tracés essayés sans poignées, croisements hors groupe comptés une
+  fois, essais perdants arrêtés tôt) : résultats identiques sur 11 diagrammes, physique 3 à 5 fois plus rapide
+  (analyse d’ArchiViewer 41 → 12 s ; graphe de 30 formes 797 → 276 s).
+
+- **Liens trop près d’une forme (2026-12-12)** : marge de 12 px entre un lien et une forme qui n’est pas l’une de ses
+  extrémités (`PhysicsLayoutOptions.EdgeShapeClearance`, `Geometry2D.SegmentNearShape`), corrigée par une dernière
+  passe de l’optimiseur physique (`Search/ClearanceSearch`), **après les croisements** (choix de l’utilisateur) ;
+  croisements visibles (`CountVisibleCrossings`) pour cette passe et le bilan ; bilan « liens trop près d’une forme ».
+  Analyse d’ArchiViewer dans l’application : 5 → 0 lien trop près, 10 → 9 croisements visibles.
+
+- **Recette dans l’interface (2026-12-12)** : menus (barre et contextuels) redessinés aux couleurs du thème,
+  info-bulles lisibles, bouton « Relier deux formes » actif lisible en sombre, boîte à outils à 215 px, zoom − / +
+  autour du centre de la vue, liens cliquables à 6 px de leur trait (`EdgeElement.HitThickness`), canevas étendu
+  pour couvrir toute la vue (`CanvasExtent.ForView` : dézoom, recentrage, fenêtre agrandie).
+
+- **Optimiseurs et tracé à la Excalidraw (2026-12-12, étape 3/3)** : l’arbre essaie, lien par lien, le tracé
+  Manhattan automatique (`AutomaticRouteChoice`, gardé s’il n’augmente pas le coût ; solution ArchiViewer :
+  36 → 29 croisements, 29 liens sur 43 en automatique ; `PortUntangling` gardé). Le physique garde les points
+  d’attache fixés, sauf ceux qui nuisent (`AnchorPruning`, `LayoutResult.EdgeAnchors`, `EdgeAnchorPair`).
+
+- **Points d’attache à la Excalidraw (2026-12-12, étape 2/3)** : `DiagramEdge.SourceAnchor` / `TargetAnchor`
+  (`EdgeAnchor` : côté et rang, milieu puis tous les 32 px ; **format modifié** : démo et analyses de l’utilisateur
+  converties). Points proposés au survol en mode liaison, aimantés à 12 px ; lien créé par clics ou glissement ;
+  poignées carrées aux extrémités du lien sélectionné (rattachement à une autre forme, `DiagramEditor.SetEdgeEnd`).
+  Tous les tracés ; Manhattan sort par le côté fixé. « Réinitialiser » les efface.
+  `DiagramViewModel.Connections.cs`.
+
+- **Chemins Manhattan à la Excalidraw (2026-12-12, étape 1/3)** : un lien Manhattan automatique en faute (sous une
+  forme, croisements) prend un autre chemin parmi 16 (côtés de départ et d’arrivée : I, Z, L, U, 3 ou 4 coins), sortie
+  droite de 24 px, le moins de coins à défauts égaux ; tracé par défaut inchangé sinon (seuil 24 → 48 px). Chemins
+  figés pendant un glissement (`EdgeLayoutMemory`). 4 points de passage au plus. Démo physique : 9 → 0 croisement sur
+  24 variantes (125 s). Sortie droite de 24 px partout : poignées, pistes repoussées, formes très proches (chemin
+  choisi). Étapes suivantes : points d’attache proposés et enregistrés (format), puis intégration à l’arbre.
+
+- **Dénouage des liens (2026-12-12)** : deux liens écartés sur un même côté qui se croisent échangent leurs places
+  (`EdgeEndUntangling`, au dessin : édition et optimiseur physique) ; ordre figé pendant un glissement, dénoué au
+  relâchement (`EdgeEndOrders`, `DiagramEditor` : calcul des liens gardé en cache, tous les liens signalés hors
+  glissement). Arbre : `PortUntangling` (sans gain mesuré). Démo physique : 12 → 9 croisements sur 24 variantes,
+  calcul ≈ 25 % plus long.
+
+- **Points des liens uniformes (2026-12-11)** : `DiagramEdge` n’a plus que `Waypoints` (0 à 3) ; décalages de
+  spline, `ManhattanBendCount` et point Manhattan retirés (**format modifié** : démo et analyses de l’utilisateur
+  converties). Manhattan automatique vers le centre de la cible, continu (départ vertical s’il y a 24 px
+  d’espace en hauteur, d’un centre à l’autre ; droit si la piste ferait moins de 12 px ; plus de L en biais) ;
+  ses pistes restent en place quand une seule forme bouge (figées au début du geste), sans saut ; liens Manhattan
+  écartés (coins gelés écart compris ; ceux aux coins réglés sont fixes, les autres s’en écartent), pistes séparées
+  sans croisement (`ManhattanTrackSpreading`, `EdgeEndOffsets.Track`) ; pistes écartées de 28 px ; point attracteur
+  au milieu des côtés : une extrémité y est exactement, ou à 32 px au moins (`EdgeEndSpreading.Attraction`, places 0,
+  +32, −32… ; fusion exacte si le côté est court ; poignée d’une jambe attirée de même). Segments toujours horizontaux ou verticaux
+  (`ManhattanEdgeRouter.CreateRoute`, `ManhattanOrthogonalityTests`) ; une poignée s’arrête à 12 px d’une forme. Une poignée par segment Manhattan et par point de
+  spline (`EdgeEditHandle`, `IEdgeRouter.GetEditHandles` / `DragEditHandle`), « Réinitialiser le tracé » unique ;
+  « Nombre d’angles » retiré. Arbre : `ColumnPlacement`, un seul décalage par lien (solution ArchiViewer : 29 → 36
+  croisements, plus large, moins haut). Démo physique : 5 croisements sur 24 variantes (6 avant).
 
 - **Extrémités des liens sur le contour réel (2026-12-11)** : tracé de centre à centre (ou à l’aplomb des points
   de passage), coupé au contour réel + 3 px (texte : marge 4 ; icône : cadre logo + titre). Libellé et flèches sur

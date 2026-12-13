@@ -1,6 +1,5 @@
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
-using ArchiViewer.Layout.Physics.Simulation;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -16,7 +15,7 @@ namespace ArchiViewer.Layout.Physics.Search;
 /// </summary>
 internal sealed class CrossingSwapSearch(
     LayoutModel model,
-    ForceSimulation simulation,
+    TrialWorkers workers,
     LayoutEvaluator evaluator,
     PhysicsLayoutOptions options)
 {
@@ -29,46 +28,42 @@ internal sealed class CrossingSwapSearch(
     public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken)
     {
         var tried = new HashSet<(int, int, int)>();
-        var improved = true;
-        while (improved && _evaluations < options.MaximumSwapEvaluations)
+        while (_evaluations < options.MaximumSwapEvaluations)
         {
-            improved = false;
+            // Échanges à essayer depuis cette disposition, dans l’ordre des croisements, sans ceux déjà essayés depuis
+            // elle, dans la limite du budget ; le premier qui améliore est gardé.
             evaluator.Evaluate(out var crossings);
+            var fingerprint = model.Fingerprint();
+            var pairs = new List<(int A, int B)>();
             foreach (var (first, second) in crossings)
             {
-                foreach (var (a, b) in Candidates(model.Links[first], model.Links[second]))
+                foreach (var pair in Candidates(model.Links[first], model.Links[second]))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (_evaluations >= options.MaximumSwapEvaluations)
-                        return current;
-
-                    // Ne pas réessayer le même échange depuis la même disposition.
-                    var key = (a, b, model.Fingerprint());
-                    if (!tried.Add(key))
-                        continue;
-
-                    var snapshot = model.Snapshot();
-                    model.SwapBodies(a, b);
-                    Trial.Settle(model, simulation, options, cancellationToken);
-                    _evaluations++;
-                    var score = evaluator.Evaluate();
-                    if (score.IsBetterThan(current))
-                    {
-                        current = score;
-                        improved = true;
-                        break;
-                    }
-                    model.Restore(snapshot);
+                    if (!tried.Contains((pair.A, pair.B, fingerprint)) && !pairs.Contains(pair))
+                        pairs.Add(pair);
                 }
-                if (improved)
-                    break;
             }
+            if (pairs.Count > options.MaximumSwapEvaluations - _evaluations)
+                pairs.RemoveRange(options.MaximumSwapEvaluations - _evaluations, pairs.Count - (options.MaximumSwapEvaluations - _evaluations));
+            if (pairs.Count == 0)
+                return current;
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var moves = pairs.Select(pair => (Action<LayoutModel>)(trial => trial.SwapBodies(pair.A, pair.B))).ToArray();
+            var found = workers.FirstBetter(model.Snapshot(), moves, current, cancellationToken);
+            var tries = found is { } better ? better.Index + 1 : pairs.Count;
+            for (var index = 0; index < tries; index++)
+                tried.Add((pairs[index].A, pairs[index].B, fingerprint));
+            _evaluations += tries;
+            if (found is not { } kept)
+                return current;
+            model.Restore(kept.Snapshot);
+            current = kept.Score;
         }
         return current;
     }
 
-    /// <summary>Paires de corps mobiles (porteurs) à échanger, sans doublon, dans un ordre fixe.</summary>
-    private IEnumerable<(int, int)> Candidates(LayoutLink first, LayoutLink second)
+    private IEnumerable<(int A, int B)> Candidates(LayoutLink first, LayoutLink second)
     {
         var seen = new HashSet<(int, int)>();
         foreach (var x in first.Ends.Select(end => model.Owner[end]))

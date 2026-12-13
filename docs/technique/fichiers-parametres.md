@@ -31,8 +31,8 @@ Un diagramme est enregistré en JSON indenté, en UTF-8 :
   "Edges": [
     { "Id": "…", "SourceId": "…", "TargetId": "…", "Label": "HTTPS",
       "Direction": "Forward", "Routing": "Spline", "StrokeColor": "Gray", "StrokeStyle": "Solid",
-      "ManhattanBendCount": 1, "SplinePointOffsetX": null, "SplinePointOffsetY": null,
-      "Waypoints": [ { "X": 180, "Y": 240 }, { "X": 420, "Y": 240 } ] }
+      "LayerOrder": 0, "Waypoints": [ { "X": 180, "Y": 240 } ],
+      "SourceAnchor": { "Side": "Right", "Slot": -1 }, "TargetAnchor": null }
   ]
 }
 ```
@@ -70,11 +70,14 @@ La validation est **stricte** : un fichier qui viole une règle est refusé en e
 - **Liens** :
   - identifiant unique ;
   - source et cible existantes ;
-  - décalages par paires (X et Y tous deux présents ou tous deux absents, et finis) ;
   - libellé décalé d’au plus 48 px le long du lien et 24 px perpendiculairement ;
-  - `ManhattanBendCount` ∈ {1, 2} ;
-  - points de passage (`Waypoints`, liste éventuellement vide) aux coordonnées finies et ≥ 0. Ils sont calculés
-    par une mise en page ; un lien Manhattan qui en a les suit au lieu de ses angles.
+  - points de passage (`Waypoints`) : au plus 4, aux coordonnées finies et ≥ 0 ; aucun pour un lien droit ; en
+    Manhattan, deux points voisins alignés (même abscisse ou même ordonnée). Liste vide : tracé automatique.
+    Les points viennent d’une mise en page ou d’une poignée déplacée par l’utilisateur ;
+  - points d’attache (`SourceAnchor`, `TargetAnchor`) : null (extrémité automatique) ou un côté (`Top`, `Right`,
+    `Bottom`, `Left`) et un rang (`Slot`, 0 = milieu du côté, ± 1 tous les 32 px, positif vers la droite ou vers le
+    bas ; au plus 1000 en valeur absolue). Un rang qui ne tient plus sur la forme est ramené au dernier qui tient.
+    GraphML et CSV les écrivent « côté:rang » (par exemple `Right:-1`).
 
 L’enregistrement valide aussi le document avant d’écrire. Un état invalide ne peut donc jamais être écrit sur le
 disque.

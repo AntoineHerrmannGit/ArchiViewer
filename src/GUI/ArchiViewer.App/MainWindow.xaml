@@ -119,7 +119,7 @@
         </Popup>
         <Grid Grid.Row="1" Margin="14">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="ToolboxColumn" Width="190" MinWidth="155"/>
+                <ColumnDefinition x:Name="ToolboxColumn" Width="215" MinWidth="155"/>
                 <ColumnDefinition x:Name="ToolboxSplitterColumn" Width="6"/>
                 <ColumnDefinition Width="*" MinWidth="350"/>
                 <ColumnDefinition x:Name="PropertiesSplitterColumn" Width="6"/>

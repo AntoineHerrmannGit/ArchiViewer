@@ -43,8 +43,9 @@ internal sealed class LayoutModel
         AnchorX = (double[])CenterX.Clone();
         AnchorY = (double[])CenterY.Clone();
 
-        // Liens : copies dont les réglages manuels de tracé sont effacés, comme le fera l’éditeur
-        // en appliquant la mise en page. Les liens vers des formes inconnues sont ignorés.
+        // Liens : copies dont les points de passage sont effacés, comme le fera l’éditeur en appliquant la mise en
+        // page ; les points d’attache fixés restent (voir AnchorPruning). Les liens vers des formes inconnues sont
+        // ignorés.
         var links = new List<LayoutLink>();
         foreach (var edge in document.Edges)
         {
@@ -53,7 +54,7 @@ internal sealed class LayoutModel
             if (!Index.TryGetValue(edge.TargetId, out var target))
                 continue;
             var copy = edge.Clone();
-            copy.ClearRouteOffsets();
+            copy.Waypoints = [];
             links.Add(new LayoutLink(copy, source, target, labels.Measure(copy.Label)));
         }
         Links = links;
@@ -96,6 +97,37 @@ internal sealed class LayoutModel
         Movers = Enumerable.Range(0, Count).Where(index => Owner[index] == index).ToArray();
         BlockIndex = AdjacencyOrdering.FindBlocks(Neighbors);
     }
+
+    /// <summary>Copie : positions et formes copiées, structure (liens, groupes, satellites) partagée en lecture.</summary>
+    private LayoutModel(LayoutModel source)
+    {
+        Nodes = source.Nodes.Select(node => node.Clone()).ToArray();
+        Count = source.Count;
+        Index = source.Index;
+        Width = source.Width;
+        Height = source.Height;
+        CenterX = (double[])source.CenterX.Clone();
+        CenterY = (double[])source.CenterY.Clone();
+        InitialX = source.InitialX;
+        InitialY = source.InitialY;
+        AnchorX = (double[])source.AnchorX.Clone();
+        AnchorY = (double[])source.AnchorY.Clone();
+        Links = source.Links.Select(link => link with { Edge = link.Edge.Clone() }).ToArray();
+        _linked = source._linked;
+        Neighbors = source.Neighbors;
+        GroupIndex = source.GroupIndex;
+        GroupCount = source.GroupCount;
+        (Owner, OffsetX, OffsetY) = (source.Owner, source.OffsetX, source.OffsetY);
+        IsFreeText = source.IsFreeText;
+        Movers = source.Movers;
+        BlockIndex = source.BlockIndex;
+    }
+
+    /// <summary>
+    /// Copie indépendante pour un autre fil : ses positions et ses formes placées lui sont propres (les points
+    /// d’attache des liens aussi), le reste ne change pas pendant la recherche.
+    /// </summary>
+    public LayoutModel Clone() => new(this);
 
     /// <summary>
     /// Construit le modèle d’un document. Sans <paramref name="labels"/>, l’encombrement des libellés des liens
@@ -292,5 +324,26 @@ internal sealed class LayoutModel
             offsetY[index] = CenterY[index] - CenterY[carrier];
         }
         return (owner, offsetX, offsetY);
+    }
+
+    /// <summary>
+    /// Coins supérieurs gauches des formes. L’éditeur garde des coordonnées positives : si une forme est passée
+    /// en négatif, tout le diagramme est décalé du même vecteur, ce qui ne change pas la disposition.
+    /// </summary>
+    public Dictionary<Guid, Point2D> ToPositions()
+    {
+        var left = Enumerable.Range(0, Count).Min(index => CenterX[index] - Width[index] / 2);
+        var top = Enumerable.Range(0, Count).Min(index => CenterY[index] - Height[index] / 2);
+        var shiftX = Math.Max(0, -left);
+        var shiftY = Math.Max(0, -top);
+
+        var positions = new Dictionary<Guid, Point2D>(Count);
+        for (var index = 0; index < Count; index++)
+        {
+            positions[Nodes[index].Id] = new Point2D(
+                CenterX[index] - Width[index] / 2 + shiftX,
+                CenterY[index] - Height[index] / 2 + shiftY);
+        }
+        return positions;
     }
 }

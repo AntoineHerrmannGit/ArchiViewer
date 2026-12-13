@@ -17,27 +17,24 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
     private Guid _targetId;
     private EdgeDirection _direction;
     private EdgeRouting _routing;
-    private int _bendCount = 1;
     private IReadOnlyList<Option<Guid>> _nodeOptions = [];
 
     public EdgePropertiesViewModel(DiagramViewModel diagram)
     {
         _diagram = diagram;
         StrokeColor = new ColorPaletteViewModel(false, ApplyStrokeColor);
-        ResetSplineCommand = new RelayCommand(ResetSpline);
-        ResetManhattanCommand = new RelayCommand(ResetManhattan);
+        ResetRouteCommand = new RelayCommand(ResetRoute);
         DeleteCommand = new RelayCommand(() => _diagram.DeleteSelection());
     }
 
     public IReadOnlyList<Option<LineStyle>> StrokeStyleOptions => Labels.LineStyles;
     public IReadOnlyList<Option<EdgeDirection>> DirectionOptions => Labels.Directions;
     public IReadOnlyList<Option<EdgeRouting>> RoutingOptions => Labels.Routings;
-    public IReadOnlyList<Option<int>> BendCountOptions => Labels.ManhattanBends;
 
     public ColorPaletteViewModel StrokeColor { get; }
 
-    public RelayCommand ResetSplineCommand { get; }
-    public RelayCommand ResetManhattanCommand { get; }
+    /// <summary>Revient au tracé automatique (spline ou Manhattan).</summary>
+    public RelayCommand ResetRouteCommand { get; }
     public RelayCommand DeleteCommand { get; }
 
     /// <summary>Formes proposées comme source ou cible.</summary>
@@ -93,12 +90,6 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
         set => Edit(ref _routing, value, routing => Apply(() => _diagram.Editor.SetEdgeRouting(_edgeId, routing)));
     }
 
-    public int ManhattanBendCount
-    {
-        get => _bendCount;
-        set => Edit(ref _bendCount, value, count => Apply(() => _diagram.Editor.SetManhattanBendCount(_edgeId, count)));
-    }
-
     /// <summary>Outils de la spline (lien en courbe spline).</summary>
     public bool ShowSplineTools => Routing == EdgeRouting.Spline;
 
@@ -124,7 +115,6 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
         TargetId = edge.TargetId;
         Direction = edge.Direction;
         Routing = edge.Routing;
-        ManhattanBendCount = edge.ManhattanBendCount;
         OnPropertyChanged(nameof(ShowSplineTools));
         OnPropertyChanged(nameof(ShowManhattanTools));
     }
@@ -166,22 +156,13 @@ public sealed class EdgePropertiesViewModel : PanelViewModel
         Refresh();
     }
 
-    private void ResetSpline()
+    private void ResetRoute()
     {
-        if (_diagram.GetSelectedEdge() is not { } edge)
+        if (_diagram.GetSelectedEdge() is not { Routing: EdgeRouting.Manhattan or EdgeRouting.Spline } edge)
             return;
 
-        _diagram.Editor.ResetSpline(edge.Id);
-        _diagram.AfterEdit("Point milieu de la spline réinitialisé");
-    }
-
-    private void ResetManhattan()
-    {
-        if (_diagram.GetSelectedEdge() is not { Routing: EdgeRouting.Manhattan } edge)
-            return;
-
-        _diagram.Editor.ResetManhattan(edge.Id);
-        _diagram.AfterEdit("Tracé Manhattan réinitialisé");
+        _diagram.Editor.ResetEdgeRoute(edge.Id);
+        _diagram.AfterEdit("Tracé du lien réinitialisé");
         Refresh();
     }
 }

@@ -14,6 +14,7 @@ internal static class Trial
     public static void Settle(LayoutModel model, ForceSimulation simulation, PhysicsLayoutOptions options, CancellationToken cancellationToken)
     {
         model.SyncSatellites();
+        simulation.ForgetRoutes();
         simulation.Run(options.SwapRelaxationIterations, options.RefinementTemperature / 2, options.FinalTemperature, cancellationToken);
         OverlapRemover.Apply(model, options, simulation.Routes);
     }

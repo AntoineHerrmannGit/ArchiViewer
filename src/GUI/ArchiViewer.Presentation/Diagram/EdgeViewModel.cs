@@ -24,12 +24,17 @@ public sealed class EdgeViewModel(DiagramEdge edge) : CanvasItemViewModel
     /// <summary>Centre du libellé.</summary>
     public Point2D LabelCenter => Shape?.LabelCenter ?? default;
 
-    /// <summary>Vrai si la poignée d’édition du tracé doit être affichée (lien sélectionné, Manhattan ou spline).</summary>
-    public bool ShowEditHandle =>
-        IsSelected && Shape?.EditHandle is not null &&
-        Edge.Routing is EdgeRouting.Manhattan or EdgeRouting.Spline;
+    /// <summary>Poignées d’édition du tracé à afficher : celles d’un lien sélectionné, Manhattan ou spline.</summary>
+    public IReadOnlyList<EdgeEditHandle> EditHandles =>
+        IsSelected && Shape is { } shape && Edge.Routing is EdgeRouting.Manhattan or EdgeRouting.Spline
+            ? shape.EditHandles
+            : [];
 
-    public Point2D EditHandle => Shape?.EditHandle ?? default;
+    /// <summary>Poignées des deux extrémités du lien sélectionné, quel que soit son tracé.</summary>
+    public IReadOnlyList<EdgeEndHandle> EndHandles =>
+        IsSelected && Shape is { } shape
+            ? [new EdgeEndHandle(true, shape.Figure.Start), new EdgeEndHandle(false, shape.Figure.Segments is [.., var last] ? last.End : shape.Figure.Start)]
+            : [];
 
     public void Update(EdgeShape? shape)
     {
@@ -42,6 +47,7 @@ public sealed class EdgeViewModel(DiagramEdge edge) : CanvasItemViewModel
     protected override void OnSelectionChanged()
     {
         OnPropertyChanged(nameof(StrokeThickness));
-        OnPropertyChanged(nameof(ShowEditHandle));
+        OnPropertyChanged(nameof(EditHandles));
+        OnPropertyChanged(nameof(EndHandles));
     }
 }

@@ -247,6 +247,8 @@ public sealed class MainWindowViewModelTests : IDisposable
             ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 2, 2, 1, 3)));
         Assert.Equal("Diagramme optimisé (croisements de liens : 4 → 6 ; chevauchements : 2 → 0 ; liens passant sous une forme : 35 → 0) — Ctrl+Z permet d’annuler",
             ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 4, 6, 0, 0, OverlapsBefore: 2, EdgesThroughShapesBefore: 35)));
+        Assert.Equal("Diagramme optimisé (croisements de liens : 3 → 3 ; liens trop près d’une forme : 5 → 1) — Ctrl+Z permet d’annuler",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 3, 3, 0, 0, EdgesNearShapesBefore: 5, EdgesNearShapesAfter: 1)));
     }
 
     [Fact]

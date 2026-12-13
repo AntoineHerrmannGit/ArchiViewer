@@ -228,6 +228,60 @@ public sealed class DiagramEditorTests
     // ----- Liens -----
 
     [Fact]
+    public void ExtremiteRattachee_AutreFormeEtPointDAttache_UneEntreeDHistorique()
+    {
+        var (a, b, c) = (_fixture.Node(100, 100), _fixture.Node(500, 100), _fixture.Node(500, 400));
+        var edge = _fixture.Edge(a, b);
+        edge.Routing = EdgeRouting.Spline;
+        edge.Waypoints = [new DiagramPoint(400, 300)];
+        _fixture.Load([a, b, c], [edge]);
+
+        Assert.True(Editor.SetEdgeEnd(edge.Id, isSource: false, c.Id, new EdgeAnchor(NodeSide.Top, 9)));
+        Assert.Equal(c.Id, edge.TargetId);
+        // Rang ramené sur le côté (180 px de large : 2 rangs), points de passage effacés.
+        Assert.Equal(new EdgeAnchor(NodeSide.Top, 2), edge.TargetAnchor);
+        Assert.Empty(edge.Waypoints);
+        Assert.Contains(edge, Editor.Index.GetAdjacentEdges(c.Id));
+
+        Assert.True(Editor.Undo());
+        var restored = Editor.Document.Edges[0];
+        Assert.Equal((b.Id, (EdgeAnchor?)null, 1), (restored.TargetId, restored.TargetAnchor, restored.Waypoints.Count));
+    }
+
+    [Fact]
+    public void ExtremiteRattachee_SurLaFormeDeLAutreBout_Refusee()
+    {
+        var (a, b) = (_fixture.Node(100, 100), _fixture.Node(500, 100));
+        var edge = _fixture.Edge(a, b);
+        _fixture.Load([a, b], [edge]);
+        Assert.False(Editor.SetEdgeEnd(edge.Id, isSource: true, b.Id, null));
+        Assert.Equal(a.Id, edge.SourceId);
+    }
+
+    [Fact]
+    public void PointsDAttache_EffacesParReinitialiserEtParLaMiseEnPage_GardesAilleurs()
+    {
+        var (a, b, c) = (_fixture.Node(100, 100), _fixture.Node(500, 100), _fixture.Node(500, 400));
+        var edge = _fixture.Edge(a, b);
+        edge.SourceAnchor = new EdgeAnchor(NodeSide.Right, 0);
+        edge.TargetAnchor = new EdgeAnchor(NodeSide.Left, 1);
+        _fixture.Load([a, b, c], [edge]);
+
+        // Changer la cible n’efface que le point d’attache de la cible.
+        Assert.True(Editor.SetEdgeEndpoints(edge.Id, a.Id, c.Id));
+        Assert.Equal((new EdgeAnchor(NodeSide.Right, 0), (EdgeAnchor?)null), (edge.SourceAnchor, edge.TargetAnchor));
+
+        Editor.ResetEdgeRoute(edge.Id);
+        Assert.False(edge.HasAnchors);
+        Editor.Undo();
+        Assert.True(Editor.Document.Edges[0].HasAnchors);
+
+        Editor.ApplyLayout(new Dictionary<Guid, Point2D> { [a.Id] = new(0, 0) }, null);
+        Assert.False(Editor.Document.Edges[0].HasAnchors);
+    }
+
+
+    [Fact]
     public void AddEdge_RefuseUneFormeVersElleMeme()
     {
         var (a, b) = (_fixture.Node(), _fixture.Node());
@@ -254,50 +308,193 @@ public sealed class DiagramEditorTests
     }
 
     [Fact]
-    public void NombreDeCoudes_ChangerEffaceLePointMilieu()
+    public void PoigneeManhattan_DeplaceUnSegmentSansAjouterDePoint_PuisReinitialisation()
     {
-        var (a, b) = (_fixture.Node(), _fixture.Node(500));
-        var edge = _fixture.Edge(a, b);
-        edge.ManhattanPointOffsetX = 0;
-        edge.ManhattanPointOffsetY = 12;
-        _fixture.Load([a, b], [edge]);
-
-        Editor.SetManhattanBendCount(edge.Id, 1);
-        Assert.Equal(12, edge.ManhattanPointOffsetY);
-        Editor.SetManhattanBendCount(edge.Id, 2);
-        Assert.Null(edge.ManhattanPointOffsetY);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Editor.SetManhattanBendCount(edge.Id, 3));
-    }
-
-    [Fact]
-    public void PoigneeManhattan_PasseADeuxCoudesPuisReinitialisation()
-    {
-        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 200));
+        // Cible plus bas : coins en (90, 200) et (590, 200), sous les centres ; le segment 1 est la piste horizontale.
+        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 300));
         var edge = _fixture.Edge(a, b);
         edge.Routing = EdgeRouting.Manhattan;
         _fixture.Load([a, b], [edge]);
 
-        Editor.PreviewEditHandleDrag(edge.Id, new Point2D(300, 300));
-        Assert.Equal(2, edge.ManhattanBendCount);
+        Editor.PreviewEditHandleDrag(edge.Id, 1, new Point2D(400, 250));
+        Assert.Equal([new DiagramPoint(90, 250), new DiagramPoint(590, 250)], edge.Waypoints);
+
+        // Plus bas, le second coin passerait sous la cible (y à partir de 300) : la piste s’arrête à 24 px d’elle.
+        Editor.PreviewEditHandleDrag(edge.Id, 1, new Point2D(400, 400));
+        Assert.Equal([new DiagramPoint(90, 276), new DiagramPoint(590, 276)], edge.Waypoints);
         Assert.True(Editor.Commit());
 
-        Editor.ResetManhattan(edge.Id);
-        Assert.Equal(1, edge.ManhattanBendCount);
-        Assert.Null(edge.ManhattanPointOffsetX);
+        // Le segment relié à la source reste en face d’elle, à 8 px de son coin.
+        Editor.PreviewEditHandleDrag(edge.Id, 0, new Point2D(-100, 100));
+        Assert.Equal([new DiagramPoint(8, 276), new DiagramPoint(590, 276)], edge.Waypoints);
+        Assert.True(Editor.Commit());
+
+        Editor.ResetEdgeRoute(edge.Id);
+        Assert.Empty(edge.Waypoints);
+        Editor.Undo();
+        Assert.Equal(2, Editor.Document.Edges[0].Waypoints.Count);
     }
 
     [Fact]
-    public void PoigneeSpline_FixeLePointMilieuPuisReinitialisation()
+    public void PoigneeSpline_DeplaceLePointPuisReinitialisation()
     {
         var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 0));
         var edge = _fixture.Edge(a, b);
         edge.Routing = EdgeRouting.Spline;
         _fixture.Load([a, b], [edge]);
 
-        Editor.PreviewEditHandleDrag(edge.Id, new Point2D(340, 150));
-        Assert.NotNull(edge.SplinePointOffsetX);
-        Editor.ResetSpline(edge.Id);
-        Assert.Null(edge.SplinePointOffsetX);
+        Editor.PreviewEditHandleDrag(edge.Id, 0, new Point2D(340, 150));
+        Assert.Equal([new DiagramPoint(340, 150)], edge.Waypoints);
+        Editor.ResetEdgeRoute(edge.Id);
+        Assert.Empty(edge.Waypoints);
+    }
+
+    [Fact]
+    public void Spline_UneExtremiteBouge_LePointSuitAMiChemin()
+    {
+        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 0));
+        var edge = _fixture.Edge(a, b);
+        edge.Routing = EdgeRouting.Spline;
+        edge.Waypoints = [new DiagramPoint(340, 150)];
+        _fixture.Load([a, b], [edge]);
+
+        Editor.PreviewMoveNodes(new Dictionary<Guid, Point2D> { [b.Id] = new(500, 0) }, new Vector2D(100, 40));
+
+        Assert.Equal([new DiagramPoint(390, 170)], edge.Waypoints);
+    }
+
+    [Fact]
+    public void ManhattanAutomatique_FormeDeplacee_CoinsFigesEnPlace()
+    {
+        // Cible plus bas : coins en (90, 200) et (590, 200), sous les centres.
+        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 300));
+        var edge = _fixture.Edge(a, b);
+        edge.Routing = EdgeRouting.Manhattan;
+        _fixture.Load([a, b], [edge]);
+
+        // Un simple clic laisse le tracé automatique.
+        var targetOnly = new Dictionary<Guid, Point2D> { [b.Id] = new(500, 300) };
+        Editor.PreviewMoveNodes(targetOnly, new Vector2D(0, 0));
+        Assert.Empty(edge.Waypoints);
+
+        // La cible descend et glisse : la piste reste en place, le dernier coin suit la cible le long d’elle.
+        Editor.PreviewMoveNodes(targetOnly, new Vector2D(30, 40));
+        Assert.Equal([new DiagramPoint(90, 200), new DiagramPoint(620, 200)], edge.Waypoints);
+        Assert.True(Editor.Commit());
+
+        // Les deux formes ensemble : le tracé suit.
+        var both = new Dictionary<Guid, Point2D> { [a.Id] = new(0, 0), [b.Id] = new(530, 340) };
+        Editor.PreviewMoveNodes(both, new Vector2D(10, 20));
+        Assert.Equal([new DiagramPoint(100, 220), new DiagramPoint(630, 220)], edge.Waypoints);
+    }
+
+    [Fact]
+    public void ManhattanEcartes_FormeDeplacee_SansSautNiConfusion()
+    {
+        // Deux liens Manhattan partent du bas de la même source (centre x = 390) : l’un au milieu (390), l’autre à 32 px (422).
+        var (a, b, c) = (_fixture.Node(300, 0), _fixture.Node(100, 300), _fixture.Node(500, 300));
+        var (toB, toC) = (_fixture.Edge(a, b), _fixture.Edge(a, c));
+        toB.Routing = toC.Routing = EdgeRouting.Manhattan;
+        _fixture.Load([a, b, c], [toB, toC]);
+        Assert.Equal(390, Editor.GetEdgeShape(toB.Id)!.Figure.Start.X, 6);
+        Assert.Equal(422, Editor.GetEdgeShape(toC.Id)!.Figure.Start.X, 6);
+
+        // La cible de droite glisse : le lien gelé garde son départ écarté, l’autre lien ne bouge pas.
+        var targetOnly = new Dictionary<Guid, Point2D> { [c.Id] = new(500, 300) };
+        Editor.PreviewMoveNodes(targetOnly, new Vector2D(10, 0));
+        Assert.Equal(422, toC.Waypoints[0].X, 6);
+        Assert.Equal(422, Editor.GetEdgeShape(toC.Id)!.Figure.Start.X, 6);
+        Assert.Equal(390, Editor.GetEdgeShape(toB.Id)!.Figure.Start.X, 6);
+        Assert.Empty(toB.Waypoints);
+    }
+
+    [Fact]
+    public void Glissement_OrdreDesExtremitesFige_DenoueAuRelachement()
+    {
+        // A et C, à la même hauteur loin au-dessus de B, y arrivent côte à côte : A à gauche, C à droite.
+        var (a, b, c) = (_fixture.Node(200, 200), new DiagramNode { X = 300, Y = 800, Width = 200, Height = 100 }, _fixture.Node(400, 200));
+        var (fromA, fromC) = (_fixture.Edge(a, b), _fixture.Edge(c, b));
+        _fixture.Load([a, b, c], [fromA, fromC]);
+        double EndX(DiagramEdge edge) => Editor.GetEdgeShape(edge.Id)!.Figure.Segments[^1].End.X;
+        Assert.True(EndX(fromA) < EndX(fromC));
+
+        // C passe juste à gauche de A : pendant le geste, les arrivées gardent leur ordre (aucun saut), quitte à se croiser.
+        var moved = new Dictionary<Guid, Point2D> { [c.Id] = new(400, 200) };
+        Editor.PreviewMoveNodes(moved, new Vector2D(-220, 0));
+        Assert.True(EndX(fromA) < EndX(fromC));
+
+        // Au relâchement, elles sont dénouées.
+        Editor.Commit();
+        Assert.True(EndX(fromC) < EndX(fromA));
+    }
+
+    [Fact]
+    public void CheminChoisi_GlissementSansSaut_LeLGardeSonCoin()
+    {
+        // Le Z de C vers B passerait sous A : C → B prend un L (un coin, arrivée à gauche de B).
+        var a = new DiagramNode { X = 233, Y = 245, Width = 180, Height = 80 };
+        var b = new DiagramNode { X = 345, Y = 387, Width = 180, Height = 80 };
+        var c = new DiagramNode { X = 112, Y = 142, Width = 100, Height = 80 };
+        var (fromA, fromC) = (_fixture.Edge(a, b), _fixture.Edge(c, b));
+        fromA.Routing = fromC.Routing = EdgeRouting.Manhattan;
+        _fixture.Load([a, b, c], [fromA, fromC]);
+        List<Point2D> Points(DiagramEdge edge) =>
+            ArchiViewer.Geometry.Paths.PathFlattening.Flatten(Editor.GetEdgeShape(edge.Id)!.Figure);
+        var before = Points(fromC);
+        Assert.Equal(3, before.Count);
+        var otherBefore = Points(fromA);
+
+        // C glisse de 6 px à droite : le L est figé en coin réglé, sa jambe suit C, l’autre lien ne bouge pas.
+        var moved = new Dictionary<Guid, Point2D> { [c.Id] = new(112, 142) };
+        Editor.PreviewMoveNodes(moved, new Vector2D(6, 0));
+        var during = Points(fromC);
+        Assert.Single(fromC.Waypoints);
+        Assert.Equal(3, during.Count);
+        Assert.Equal(before[1].X + 6, during[1].X, 6);
+        Assert.Equal(before[1].Y, during[1].Y, 6);
+        Assert.Equal(otherBefore, Points(fromA));
+
+        Editor.Commit();
+        Assert.Equal(3, Points(fromC).Count);
+    }
+
+    [Fact]
+    public void ManhattanDroit_PisteTropCourte_SinonZ()
+    {
+        // Cible sous la source, centres décalés de 5 px (90 et 95) : la piste serait trop courte, le lien est droit.
+        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(5, 300));
+        var edge = _fixture.Edge(a, b);
+        edge.Routing = EdgeRouting.Manhattan;
+        _fixture.Load([a, b], [edge]);
+
+        // La cible glisse à droite et descend : centres décalés de 9 px, toujours droit, à mi-chemin ; la piste
+        // (y = 200) reste en place.
+        var targetOnly = new Dictionary<Guid, Point2D> { [b.Id] = new(5, 300) };
+        Editor.PreviewMoveNodes(targetOnly, new Vector2D(4, 40));
+        Assert.Equal([new DiagramPoint(94.5, 200)], edge.Waypoints);
+        Assert.True(Editor.Commit());
+
+        // La source glisse de 30 px : sa jambe la suit (124,5), celle de la cible reste (94,5) ; la piste ferait plus
+        // de 12 px, le lien devient un Z.
+        var sourceOnly = new Dictionary<Guid, Point2D> { [a.Id] = new(0, 0) };
+        Editor.PreviewMoveNodes(sourceOnly, new Vector2D(30, 0));
+        Assert.Equal([new DiagramPoint(124.5, 200), new DiagramPoint(94.5, 200)], edge.Waypoints);
+
+        Editor.PreviewMoveNodes(sourceOnly, new Vector2D(200, 0));
+        Assert.Equal([new DiagramPoint(294.5, 200), new DiagramPoint(94.5, 200)], edge.Waypoints);
+    }
+
+    [Fact]
+    public void PoigneeInconnue_RienNeChange()
+    {
+        var (a, b) = (_fixture.Node(0, 0), _fixture.Node(500, 0));
+        var edge = _fixture.Edge(a, b);
+        edge.Routing = EdgeRouting.Spline;
+        _fixture.Load([a, b], [edge]);
+
+        Editor.PreviewEditHandleDrag(edge.Id, 1, new Point2D(340, 150));
+        Assert.Empty(edge.Waypoints);
+        Assert.False(Editor.Commit());
     }
 
     [Fact]
@@ -337,12 +534,13 @@ public sealed class DiagramEditorTests
     {
         var (a, b) = (_fixture.Node(), _fixture.Node());
         var edge = _fixture.Edge(a, b);
-        edge.ManhattanPointOffsetX = edge.ManhattanPointOffsetY = 3;
+        edge.Routing = EdgeRouting.Spline;
+        edge.Waypoints = [new DiagramPoint(3, 3)];
         _fixture.Load([a, b], [edge]);
 
         Assert.True(Editor.ApplyNodePositions(new Dictionary<Guid, Point2D> { [a.Id] = new(10, 20) }));
         Assert.Equal((10, 20), (a.X, a.Y));
-        Assert.Null(edge.ManhattanPointOffsetX);
+        Assert.Empty(edge.Waypoints);
         Editor.Undo();
         Assert.Equal(100, Editor.Document.Nodes[0].X);
     }
