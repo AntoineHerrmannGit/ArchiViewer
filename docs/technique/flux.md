@@ -81,6 +81,11 @@ moteur rend une `LayoutTrace` : des *pistes* (un départ, un affinage, la finiti
 L’enregistrement ne fait que lire : le résultat est le même avec ou sans lui. Le physique note ses départs avec le
 tracé de recherche (sa propre mesure, `LayoutTrack.Measure`), le reste avec le tracé dessiné.
 
+**Courbes en direct** : `LayoutRecording.Live` reçoit, pendant le calcul et depuis plusieurs fils, la note de chaque
+image dont le moteur connaît déjà la note (`LayoutLivePoint` ; physique seulement, l’arbre ne note ses ordres qu’après
+le tracé). `LiveCostCurves` (Presentation/Replay) les accumule et refait le graphique toutes les 250 ms sur le fil de
+l’interface ; `DiagramViewModel.LiveCurves` l’expose au voile « occupé » le temps du calcul.
+
 **Relecture** (`Presentation/Replay`) :
 
 ```text

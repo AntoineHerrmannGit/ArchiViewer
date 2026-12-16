@@ -263,6 +263,9 @@ Ce qu’il faut savoir :
   - Une barre de progression montre l’avancement du calcul, et une ligne l’évolution des défauts depuis le départ,
     par exemple « Croisements de liens : 11 → 7 ; liens sous une forme : 9 → 0 ».
   - L’onglet affiche le symbole ⟳.
+  - Avec la disposition physique, les courbes de coût de chaque départ, puis de chaque affinage, se dessinent en
+    direct sous la barre (mêmes courbes que la relecture ci-dessous, une couleur par piste). Les échelles s’ajustent
+    au fil du calcul.
 
 ### Visualiser l’optimisation
 

@@ -61,6 +61,23 @@ public class ReplayIntegrationTests
     }
 
     [Fact]
+    public async Task Optimisation_CourbesEnDirectPendantLeCalculSeulement()
+    {
+        var engine = new TracingLayoutEngine();
+        using var fixture = new PresentationFixture(services =>
+            services.TryAddEnumerable(ServiceDescriptor.Singleton<ILayoutEngine>(engine)));
+        fixture.Load([PresentationFixture.Node(100, 100), PresentationFixture.Node(400, 100)]);
+        engine.LiveProbe = () => fixture.Diagram.LiveCurves is not null;
+
+        await fixture.Shell.Toolbox.OptimizeCommand.ExecuteAsync(null);
+
+        Assert.True(engine.LiveSeen);
+        Assert.Null(fixture.Diagram.LiveCurves);
+        Assert.All(fixture.Timers.Timers.Where(timer => timer.Interval == ArchiViewer.Presentation.Replay.LiveCostCurves.RefreshInterval),
+            timer => Assert.False(timer.IsRunning));
+    }
+
+    [Fact]
     public async Task NouvelleOptimisation_FermeLaRelecture()
     {
         using var fixture = Fixture();

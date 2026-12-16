@@ -14,6 +14,9 @@ internal readonly record struct LayoutScore(
     /// <summary>Écart de coût pondéré en dessous duquel deux dispositions sont jugées équivalentes.</summary>
     public const double Tolerance = 1e-6;
 
+    /// <summary>Note publiée dans l’enregistrement d’une optimisation.</summary>
+    public ArchiViewer.Layout.Recording.LayoutCost ToCost() => new(Overlaps, EdgesThroughShapes, Crossings, Weighted);
+
     public int CompareTo(LayoutScore other)
     {
         if (Overlaps != other.Overlaps)

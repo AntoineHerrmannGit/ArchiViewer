@@ -10,6 +10,14 @@ public sealed partial class DiagramViewModel
 {
     private RecordedOptimization? _lastOptimization;
     private ReplaySession? _replay;
+    private LiveCostCurves? _liveCurves;
+
+    /// <summary>Courbes en direct de l’optimisation en cours, sous le voile « occupé », ou null.</summary>
+    public LiveCostCurves? LiveCurves
+    {
+        get => _liveCurves;
+        set => SetProperty(ref _liveCurves, value);
+    }
 
     /// <summary>Dernière optimisation enregistrée, remplacée par la suivante, oubliée à la fermeture de l’onglet.</summary>
     public RecordedOptimization? LastOptimization

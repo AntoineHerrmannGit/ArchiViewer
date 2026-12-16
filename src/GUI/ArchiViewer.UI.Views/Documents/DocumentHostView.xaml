@@ -196,6 +196,15 @@
                                 <TextBlock Text="{Binding Diagram.BusyDetail}" HorizontalAlignment="Center" Margin="0,0,0,6"
                                            FontSize="12" Foreground="{DynamicResource ThemePrimaryTextBrush}"
                                            Visibility="{Binding Diagram.HasBusyDetail, Converter={StaticResource Visibility}}"/>
+                                <!-- Courbes en direct de l’optimisation : une couleur par piste. -->
+                                <StackPanel Margin="0,4,0,8"
+                                            Visibility="{Binding Diagram.LiveCurves.HasChart, Converter={StaticResource Visibility}, FallbackValue=Collapsed}">
+                                    <Border Width="560" Height="200" CornerRadius="8" ClipToBounds="True">
+                                        <replay:CostChartView Chart="{Binding Diagram.LiveCurves.Chart}"/>
+                                    </Border>
+                                    <TextBlock Text="{x:Static replay:OptimizationReplayView.LiveCaption}" Width="560" Margin="0,4,0,0"
+                                               TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
+                                </StackPanel>
                                 <TextBlock Text="Vous pouvez continuer à travailler dans les autres onglets." HorizontalAlignment="Center"
                                            FontSize="12" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
                                 <Button Content="Annuler" Command="{Binding Diagram.CancelBackgroundWorkCommand}"

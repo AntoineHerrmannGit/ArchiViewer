@@ -7,9 +7,12 @@ namespace ArchiViewer.Layout.Physics.Recording;
 /// <summary>
 /// Enregistreur d’une piste : copie la disposition du modèle aux instants choisis par la recherche et compte les
 /// itérations (pas de relaxation, essais évalués). Il ne fait que lire le modèle : le calcul ne change pas. Une piste
-/// n’est écrite que par un fil à la fois.
+/// n’est écrite que par un fil à la fois. Chaque image dont la note est connue est aussi publiée en direct
+/// (<paramref name="live"/>, facultatif), notée avec <paramref name="measure"/>.
 /// </summary>
-internal sealed class TrackRecorder(string id, string name, LayoutTrackKind kind, string? parentId, int firstIteration)
+internal sealed class TrackRecorder(
+    string id, string name, LayoutTrackKind kind, string? parentId, int firstIteration,
+    IProgress<LayoutLivePoint>? live = null, string? measure = null)
 {
     private readonly List<RecordedFrame> _frames = [];
     private int? _lastFaults;
@@ -41,5 +44,7 @@ internal sealed class TrackRecorder(string id, string name, LayoutTrackKind kind
         if (faults is not null)
             _lastFaults = faults;
         _frames.Add(new RecordedFrame(Iteration, stage, model.Snapshot(), isKey));
+        if (live is not null && score is { } note)
+            live.Report(new LayoutLivePoint(id, name, kind, measure, Iteration, note.ToCost()));
     }
 }

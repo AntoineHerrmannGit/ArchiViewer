@@ -125,11 +125,15 @@ public sealed class LayoutCommand
         _diagram.FinishTitleEdit(commit: true);
         // Le calcul travaille sur une copie : le document vivant n’est jamais lu hors du fil de l’interface.
         var snapshot = _diagram.Editor.Document.Clone();
+        // Courbes en direct sous le voile, oubliées à la fin du calcul (la relecture prend le relais).
+        using var live = new LiveCostCurves(_timers);
+        var recording = new LayoutRecording(Live: live);
+        _diagram.LiveCurves = live;
         LayoutResult result;
         try
         {
             result = await _diagram.RunExclusiveAsync(BusyTitle,
-                (token, progress) => engine.Compute(snapshot, token, new LayoutProgressReporter(progress), LayoutRecording.Default));
+                (token, progress) => engine.Compute(snapshot, token, new LayoutProgressReporter(progress), recording));
             if (_diagram.IsReleased)
                 return;
             result.EnsureValidFor(_diagram.Editor.Document);
@@ -145,6 +149,11 @@ public sealed class LayoutCommand
         {
             _dialogs.ShowError($"Impossible d’optimiser le diagramme : {exception.Message}", "ArchiViewer");
             return;
+        }
+        finally
+        {
+            if (ReferenceEquals(_diagram.LiveCurves, live))
+                _diagram.LiveCurves = null;
         }
 
         if (result.Report is { IsImproved: false })

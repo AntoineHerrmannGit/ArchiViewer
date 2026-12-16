@@ -62,6 +62,26 @@ public sealed class PhysicsLayoutRecordingTests
     }
 
     [Fact]
+    public void Direct_NotesPublieesSansChangerLeResultat()
+    {
+        var document = Crossed();
+        var live = new LivePointCollector();
+
+        var alone = Engine().Compute(document.Clone(), recording: LayoutRecording.Default);
+        var followed = Engine().Compute(document.Clone(), recording: new LayoutRecording(Live: live));
+
+        Assert.Equal(alone.NodePositions.OrderBy(pair => pair.Key), followed.NodePositions.OrderBy(pair => pair.Key));
+        var points = live.Points;
+        Assert.NotEmpty(points);
+        Assert.All(points, point => Assert.NotNull(followed.Trace!.Find(point.TrackId)));
+        Assert.All(points.Where(point => point.Kind == LayoutTrackKind.Start), point => Assert.Equal("tracé de recherche", point.Measure));
+        Assert.All(points.Where(point => point.Kind != LayoutTrackKind.Start), point => Assert.Equal("tracé dessiné", point.Measure));
+        // Dans une piste, les notes arrivent dans l’ordre du calcul.
+        Assert.All(points.GroupBy(point => point.TrackId), track =>
+            Assert.Equal(track.Select(point => point.Iteration).Order(), track.Select(point => point.Iteration)));
+    }
+
+    [Fact]
     public void Enregistrement_Deterministe()
     {
         var document = Crossed();

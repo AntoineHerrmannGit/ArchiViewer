@@ -84,6 +84,7 @@ Ils sont mesurés partout par les mêmes règles : `LinkFaults`.
 | **Piste** (relecture) | Suite d’images d’un départ, d’un affinage ou de la finition | `LayoutTrack`, `LayoutTrackKind` |
 | **Image** | Une disposition enregistrée : itération, étape, positions, note (fautes graves, croisements, coût) | `LayoutFrame`, `LayoutCost` |
 | **Fautes graves** | Chevauchements et liens sous une forme : ce que les moteurs corrigent avant tout | `LayoutCost.SeriousFaults` |
+| **Courbes en direct** | Graphique des notes publiées pendant le calcul, sous le voile « occupé » | `LayoutLivePoint`, `LiveCostCurves` |
 | **Relecture** | Animation de la dernière optimisation, avec le graphique des coûts de chaque piste | `ReplaySession`, `OptimizationReplayViewModel` |
 | **Étage** | Dans l’arbre de dépendances : une ligne de formes ; un lien va d’un étage vers un étage inférieur | `FloorAssignment` |
 

@@ -67,7 +67,7 @@ public sealed partial class PhysicsLayoutEngine(
         var tracker = new SearchProgress(
             progress, plans.Count + refinements.Count, plans.Max(plan => plan.Options.Rounds) + 1, baseline.Faults);
         // Enregistrement facultatif : des pistes qui ne font que lire le modèle, sans effet sur le résultat.
-        var tracks = recording is null ? null : new List<TrackRecorder>();
+        var tracks = recording is null ? null : new RecordedTracks(recording.Live);
 
         // 1. Recherche : plusieurs départs en parallèle, avec le tracé de recherche.
         var (found, startIndex) = SearchStarts(document, plans, tracker, tracks, cancellationToken);
@@ -108,21 +108,23 @@ public sealed partial class PhysicsLayoutEngine(
     /// meilleure disposition et le rang de son départ.
     /// </summary>
     private (LayoutSnapshot Snapshot, int Index) SearchStarts(
-        DiagramDocument document, IReadOnlyList<StartPlan> plans, SearchProgress tracker, List<TrackRecorder>? tracks,
+        DiagramDocument document, IReadOnlyList<StartPlan> plans, SearchProgress tracker, RecordedTracks? tracks,
         CancellationToken cancellationToken)
     {
         var searchShapes = edgeShapes.SearchShapes;
         var outcomes = new (LayoutSnapshot Snapshot, LayoutScore Score)[plans.Count];
         var recorders = tracks is null
             ? null
-            : plans.Select((plan, index) => new TrackRecorder(StartId(index), StartName(index, plan), LayoutTrackKind.Start, null, 0))
+            : plans.Select((plan, index) => new TrackRecorder(
+                StartId(index), StartName(index, plan), LayoutTrackKind.Start, null, 0, tracks.Live, SearchMeasure))
                 .ToArray();
         Parallel.For(0, plans.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
         {
             var model = LayoutModel.Build(document, labels);
             GlobalStarts.Apply(model, plans[index].Options, plans[index].Kind);
             var recorder = recorders?[index];
-            recorder?.Record(model, RecordedStages.Start);
+            // Notée pour les courbes en direct, qui commencent ainsi au début du départ.
+            recorder?.Record(model, RecordedStages.Start, new LayoutEvaluator(model, searchShapes, _options).Evaluate());
             StartSearch.Run(model, plans[index].Options, searchShapes, tracker, cancellationToken, recorder);
             outcomes[index] = (model.Snapshot(), new LayoutEvaluator(model, searchShapes, _options).Evaluate());
         });
@@ -137,7 +139,7 @@ public sealed partial class PhysicsLayoutEngine(
     /// </summary>
     private (LayoutSnapshot Snapshot, LayoutScore Score, int Index) Refine(
         DiagramDocument document, LayoutModel reference, LayoutSnapshot found, IReadOnlyList<StartPlan> refinements,
-        SearchProgress tracker, List<TrackRecorder>? tracks, string parentId, CancellationToken cancellationToken)
+        SearchProgress tracker, RecordedTracks? tracks, string parentId, CancellationToken cancellationToken)
     {
         var candidates = new (LayoutSnapshot Snapshot, LayoutScore Score)[refinements.Count + 1];
         reference.Restore(found);
@@ -147,7 +149,8 @@ public sealed partial class PhysicsLayoutEngine(
             ? null
             : Enumerable.Range(0, candidates.Length)
                 .Select(index => new TrackRecorder(
-                    RefinementId(index), RefinementName(index), LayoutTrackKind.Refinement, parentId, first))
+                    RefinementId(index), RefinementName(index), LayoutTrackKind.Refinement, parentId, first, tracks.Live,
+                    DrawnMeasure))
                 .ToArray();
         recorders?[0].Record(reference, RecordedStages.Found, candidates[0].Score);
         Parallel.For(0, refinements.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
@@ -155,7 +158,7 @@ public sealed partial class PhysicsLayoutEngine(
             var model = LayoutModel.Build(document, labels);
             model.Restore(found);
             var recorder = recorders?[index + 1];
-            recorder?.Record(model, RecordedStages.Found);
+            recorder?.Record(model, RecordedStages.Found, candidates[0].Score);
             StartSearch.Run(model, refinements[index].Options, edgeShapes, tracker, cancellationToken, recorder);
             candidates[index + 1] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
         });

@@ -47,12 +47,12 @@ public sealed partial class PhysicsLayoutEngine
         _ => "sans familles",
     };
 
-    private static TrackRecorder? FinishTrack(List<TrackRecorder>? tracks, string? parentId, int first) =>
-        tracks is null ? null : new TrackRecorder(FinishId, "Finition", LayoutTrackKind.Finish, parentId, first);
+    private static TrackRecorder? FinishTrack(RecordedTracks? tracks, string? parentId, int first) =>
+        tracks is null ? null : new TrackRecorder(FinishId, "Finition", LayoutTrackKind.Finish, parentId, first, tracks.Live, DrawnMeasure);
 
     /// <summary>Ajoute au résultat l’enregistrement des pistes, s’il a été demandé.</summary>
     private LayoutResult WithTrace(
-        LayoutResult result, DiagramDocument document, List<TrackRecorder>? tracks, TrackRecorder? finish,
+        LayoutResult result, DiagramDocument document, RecordedTracks? tracks, TrackRecorder? finish,
         IReadOnlyList<string> retained, LayoutRecording? recording, CancellationToken cancellationToken)
     {
         if (tracks is null || finish is null || recording is null)
@@ -93,7 +93,7 @@ public sealed partial class PhysicsLayoutEngine
                 var score = (searchFrames[index] ? local.Search : local.Drawn).Evaluate();
                 measured[index] = new LayoutFrame(
                     frame.Iteration, frame.Stage, local.Model.ToRawPositions(),
-                    new LayoutCost(score.Overlaps, score.EdgesThroughShapes, score.Crossings, score.Weighted));
+                    score.ToCost());
                 return local;
             },
             _ => { });
