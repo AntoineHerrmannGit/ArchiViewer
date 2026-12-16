@@ -5,6 +5,7 @@ using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 using ArchiViewer.Layout.Physics.Search;
 using ArchiViewer.Layout.Physics.Starts;
+using ArchiViewer.Layout.Recording;
 
 namespace ArchiViewer.Layout.Physics;
 
@@ -51,7 +52,8 @@ public sealed class PhysicsLayoutEngine(
     public LayoutResult Compute(
         DiagramDocument document,
         CancellationToken cancellationToken = default,
-        IProgress<LayoutProgress>? progress = null)
+        IProgress<LayoutProgress>? progress = null,
+        LayoutRecording? recording = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         var reference = LayoutModel.Build(document, labels);

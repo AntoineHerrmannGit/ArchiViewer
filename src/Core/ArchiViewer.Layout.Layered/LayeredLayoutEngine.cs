@@ -7,6 +7,7 @@ using ArchiViewer.Layout.Layered.Ordering;
 using ArchiViewer.Layout.Layered.Placement;
 using ArchiViewer.Layout.Layered.Ranking;
 using ArchiViewer.Layout.Layered.Routing;
+using ArchiViewer.Layout.Recording;
 
 namespace ArchiViewer.Layout.Layered;
 
@@ -33,7 +34,8 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
     public LayoutResult Compute(
         DiagramDocument document,
         CancellationToken cancellationToken = default,
-        IProgress<LayoutProgress>? progress = null)
+        IProgress<LayoutProgress>? progress = null,
+        LayoutRecording? recording = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         if (DependencyGraph.FindCycle(document) is { } cycle)

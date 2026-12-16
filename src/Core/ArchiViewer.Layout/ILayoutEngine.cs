@@ -1,4 +1,5 @@
 using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Layout.Recording;
 
 namespace ArchiViewer.Layout;
 
@@ -24,9 +25,14 @@ public interface ILayoutEngine
     /// <param name="progress">
     /// Avancement, facultatif. Il peut être publié depuis plusieurs fils ; il ne change jamais le résultat.
     /// </param>
+    /// <param name="recording">
+    /// Enregistrement demandé, facultatif : le moteur renvoie alors ses images clés dans
+    /// <see cref="LayoutResult.Trace"/> (un moteur qui ne sait pas enregistrer l’ignore). Il ne change jamais le résultat.
+    /// </param>
     /// <exception cref="LayoutException">La mise en page est impossible.</exception>
     LayoutResult Compute(
         DiagramDocument document,
         CancellationToken cancellationToken = default,
-        IProgress<LayoutProgress>? progress = null);
+        IProgress<LayoutProgress>? progress = null,
+        LayoutRecording? recording = null);
 }

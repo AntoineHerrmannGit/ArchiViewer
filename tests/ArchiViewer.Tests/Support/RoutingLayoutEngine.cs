@@ -1,6 +1,7 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Layout;
+using ArchiViewer.Layout.Recording;
 
 namespace ArchiViewer.Tests.Support;
 
@@ -18,7 +19,8 @@ internal sealed class RoutingLayoutEngine : ILayoutEngine
     public LayoutResult Compute(
         DiagramDocument document,
         CancellationToken cancellationToken = default,
-        IProgress<LayoutProgress>? progress = null) =>
+        IProgress<LayoutProgress>? progress = null,
+        LayoutRecording? recording = null) =>
         new(document.Nodes.Select((node, index) => (node.Id, Position: new Point2D(100, 100 + 200 * index)))
                 .ToDictionary(pair => pair.Id, pair => pair.Position),
             null,

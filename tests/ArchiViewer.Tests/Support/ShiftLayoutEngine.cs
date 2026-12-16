@@ -1,6 +1,7 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Layout;
+using ArchiViewer.Layout.Recording;
 
 namespace ArchiViewer.Tests.Support;
 
@@ -13,6 +14,7 @@ internal sealed class ShiftLayoutEngine : ILayoutEngine
     public LayoutResult Compute(
         DiagramDocument document,
         CancellationToken cancellationToken = default,
-        IProgress<LayoutProgress>? progress = null) =>
+        IProgress<LayoutProgress>? progress = null,
+        LayoutRecording? recording = null) =>
         new(document.Nodes.ToDictionary(node => node.Id, node => new Point2D(node.X, 500)));
 }
