@@ -25,6 +25,7 @@ public sealed partial class DiagramViewModel : ObservableObject
     private readonly IImageLoader _images;
 
     private bool _isHandMode;
+    private bool _isViewOnly;
     private bool _isConnectionMode;
     private Guid? _connectionSourceId;
     private EdgeAnchor? _connectionSourceAnchor;
@@ -99,6 +100,12 @@ public sealed partial class DiagramViewModel : ObservableObject
     /// <summary>La vue doit agrandir le canevas autour des formes puis centrer la vue sur le diagramme.</summary>
     public event EventHandler? RecenterRequested;
 
+    /// <summary>Zone à montrer en entier (voir <see cref="RequestShowArea"/>).</summary>
+    public event EventHandler<Rect2D>? ShowAreaRequested;
+
+    /// <summary>Le canevas s’est agrandi à gauche ou en haut : tout le diagramme a été décalé d’autant.</summary>
+    public event EventHandler<Vector2D>? CanvasShifted;
+
     /// <summary>La vue doit donner le focus au titre dans le panneau des propriétés.</summary>
     public event EventHandler? FocusTitleRequested;
 
@@ -131,6 +138,19 @@ public sealed partial class DiagramViewModel : ObservableObject
     }
 
     public string InteractionModeSymbol => IsHandMode ? "✋" : "↖";
+
+    /// <summary>
+    /// Diagramme seulement regardé (relecture) : mode main permanent, sans bouton de mode ni menu contextuel.
+    /// </summary>
+    public bool IsViewOnly
+    {
+        get => _isViewOnly;
+        set
+        {
+            if (SetProperty(ref _isViewOnly, value) && value)
+                IsHandMode = true;
+        }
+    }
 
     public string InteractionModeToolTip => IsHandMode
         ? "Glisser pour déplacer le diagramme; cliquer pour basculer en mode sélection"

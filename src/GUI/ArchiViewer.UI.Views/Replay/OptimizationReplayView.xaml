@@ -19,15 +19,18 @@
             <DockPanel Grid.Row="0" Margin="16,10,12,6">
                 <Button DockPanel.Dock="Right" Content="Fermer" Command="{Binding Player.CloseCommand}" Padding="14,3"
                         ToolTip="Revenir au diagramme"/>
-                <Button DockPanel.Dock="Right" Content="⌖" MinWidth="34" Padding="6,3" Margin="0,0,10,0" Command="{Binding Diagram.RecenterCommand}"
-                        ToolTip="Recentrer sur le diagramme"/>
-                <Button DockPanel.Dock="Right" Content="+" MinWidth="34" Padding="6,3" Margin="0,0,4,0" Click="ZoomIn_Click" ToolTip="Zoomer"/>
-                <Button DockPanel.Dock="Right" Content="−" MinWidth="34" Padding="6,3" Margin="0,0,4,0" Click="ZoomOut_Click" ToolTip="Dézoomer"/>
+                <CheckBox DockPanel.Dock="Right" Content="Recadrer automatiquement" Margin="0,0,14,0" VerticalAlignment="Center"
+                          IsChecked="{Binding AutoFit}" Foreground="{DynamicResource ThemePrimaryTextBrush}"
+                          ToolTip="Garder tout le diagramme visible à chaque image ; zoomer ou déplacer la vue coupe le recadrage"/>
+                <TextBlock DockPanel.Dock="Right" Text="Glisser : déplacer la vue · Ctrl + molette : zoomer" Margin="0,0,14,0"
+                           VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
                 <TextBlock Text="{Binding Player.Title}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
                            Foreground="{DynamicResource ThemePrimaryTextBrush}"/>
             </DockPanel>
 
-            <diagram:DiagramSurface Grid.Row="1" DataContext="{Binding Diagram}" IsHitTestVisible="False"/>
+            <!-- Vue libre : toucher la souris ou la molette coupe le recadrage automatique. -->
+            <diagram:DiagramSurface Grid.Row="1" DataContext="{Binding Diagram}"
+                                    PreviewMouseDown="Surface_PreviewMouseDown" PreviewMouseWheel="Surface_PreviewMouseWheel"/>
             <Border Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,12" Padding="16,8"
                     CornerRadius="10" Background="{DynamicResource ThemeSurfaceBrush}" BorderThickness="1"
                     BorderBrush="{DynamicResource Accent}"

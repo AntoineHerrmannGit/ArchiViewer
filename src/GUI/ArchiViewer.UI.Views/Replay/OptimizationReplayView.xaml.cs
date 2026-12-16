@@ -1,5 +1,5 @@
-using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using ArchiViewer.Presentation.Replay;
 
 namespace ArchiViewer.UI.Views.Replay;
@@ -16,7 +16,13 @@ public partial class OptimizationReplayView : UserControl
 
     public OptimizationReplayView() => InitializeComponent();
 
-    private void ZoomIn_Click(object sender, RoutedEventArgs e) => (DataContext as ReplaySession)?.ZoomIn();
+    private void Surface_PreviewMouseDown(object sender, MouseButtonEventArgs e) => StopAutoFit();
 
-    private void ZoomOut_Click(object sender, RoutedEventArgs e) => (DataContext as ReplaySession)?.ZoomOut();
+    private void Surface_PreviewMouseWheel(object sender, MouseWheelEventArgs e) => StopAutoFit();
+
+    private void StopAutoFit()
+    {
+        if (DataContext is ReplaySession session)
+            session.AutoFit = false;
+    }
 }

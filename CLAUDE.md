@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 751 tests, ~20 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 755 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -171,7 +171,8 @@ Tests (`tests/ArchiViewer.Tests`) :
   rejoue la dernière optimisation sur une copie : animation, graphique à deux courbes superposées (fautes graves en
   marches, coût réduit 0–1 ; choix de l’utilisateur), pistes à cocher pour comparer les départs, ★ et message sur la
   disposition retenue. Courbes en direct sous le voile (physique seulement : `LayoutRecording.Live`,
-  `LiveCostCurves`, rafraîchies toutes les 250 ms).
+  `LiveCostCurves`, rafraîchies toutes les 250 ms). Vue de la relecture recadrée à chaque image (`AutoFit`,
+  `RequestShowArea`) ou libre (glisser, Ctrl + molette ; copie `IsViewOnly`).
 
 - **Bibliothèques « Structure de code » et « Décisions et pipelines » (2026-12-13)** : objets C# en notes à logo
   (`NoteTemplate` ; logo de 16 px à gauche du titre, `NoteLayout.TitleWidth` ; format inchangé : `Icon` déjà

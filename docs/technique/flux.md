@@ -93,6 +93,8 @@ LayoutCommand.ReplayCommand → ReplaySession          copie du diagramme d’av
   → OptimizationReplayViewModel                      chemin d’images, minuterie, glissement entre deux images
       → CostChartViewModel                           échelles communes, courbes jusqu’à la position du lecteur
   → DisplayedChanged → DiagramEditor.PreviewLayout   aperçu sans historique
+      → AutoFit : DiagramViewModel.RequestShowArea → DiagramSurface.ShowArea (zoom ≤ 100 %, toutes les formes)
+  copie en lecture seule (IsViewOnly : mode main, sans menu) ; CanvasShifted décale les images suivantes
 Vue : UI.Views/Replay (OptimizationReplayView, CostChartView), par-dessus le diagramme (DocumentHostView)
 ```
 

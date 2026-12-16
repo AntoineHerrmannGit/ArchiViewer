@@ -276,6 +276,9 @@ Une nouvelle optimisation ou la fermeture de l’onglet oublie l’enregistremen
 - **Animation** : les formes glissent d’une image à la suivante. La barre de lecture permet la lecture ou la pause,
   l’image précédente ou suivante, la première ou la dernière, une vitesse de ×0,5 à ×4, et le curseur se déplace à
   la main. Au-dessus, l’étape en cours (« Départ 3 : actuelle, espacement × 1,5 · Recuit ») et sa note.
+- **Vue** : **Recadrer automatiquement** (coché à l’ouverture) garde tout le diagramme visible à chaque image, même
+  quand il s’étale. Glisser déplace la vue, Ctrl + molette zoome, comme les boutons de zoom ; toucher la vue décoche
+  le recadrage, la case le rétablit. Le diagramme rejoué ne se modifie pas.
 - **Graphique** : il se construit au fil de la lecture.
   - En haut, les **fautes graves** (chevauchements, liens sous une forme), en marches.
   - En bas, le **coût** réduit entre 0 (le plus bas de toute l’optimisation) et 1 (le plus haut).

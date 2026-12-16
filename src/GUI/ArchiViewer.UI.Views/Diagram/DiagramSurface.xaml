@@ -55,6 +55,15 @@
                     Background="{DynamicResource ThemeSurfaceBrush}"
                     BorderBrush="{DynamicResource ThemeControlBorderBrush}" BorderThickness="1"
                     CornerRadius="10" Panel.ZIndex="10">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsViewOnly}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Button Padding="9,5" Content="{Binding InteractionModeSymbol}"
                         ToolTip="{Binding InteractionModeToolTip}" Command="{Binding ToggleHandModeCommand}"/>
             </Border>
