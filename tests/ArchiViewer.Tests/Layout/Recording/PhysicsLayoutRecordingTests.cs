@@ -46,7 +46,19 @@ public sealed class PhysicsLayoutRecordingTests
 
         Assert.Equal(alone.NodePositions.OrderBy(pair => pair.Key), recorded.NodePositions.OrderBy(pair => pair.Key));
         Assert.Equal(alone.Report, recorded.Report);
-        Assert.NotNull(recorded.Trace);
+
+        // Les départs sont notés comme le moteur les a jugés : aucun ne finit mieux que le départ retenu.
+        var trace = recorded.Trace!;
+        var retained = trace.RetainedStart!.Frames[^1].Cost;
+        Assert.All(trace.Tracks.Where(track => track.Kind == LayoutTrackKind.Start), track =>
+        {
+            Assert.Equal("tracé de recherche", track.Measure);
+            var cost = track.Frames[^1].Cost;
+            Assert.False((cost.Overlaps, cost.EdgesThroughShapes).CompareTo((retained.Overlaps, retained.EdgesThroughShapes)) < 0);
+            if ((cost.Overlaps, cost.EdgesThroughShapes) == (retained.Overlaps, retained.EdgesThroughShapes))
+                Assert.True(cost.Weighted >= retained.Weighted - 1e-6);
+        });
+        Assert.All(trace.Tracks.Where(track => track.Kind != LayoutTrackKind.Start), track => Assert.Equal("tracé dessiné", track.Measure));
     }
 
     [Fact]

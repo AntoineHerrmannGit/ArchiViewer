@@ -6,9 +6,14 @@ namespace ArchiViewer.Layout.Recording;
 /// <param name="Kind">Rôle de la piste.</param>
 /// <param name="ParentId">Piste dont celle-ci reprend la fin, ou null.</param>
 /// <param name="Frames">Images clés, dans l’ordre du calcul (au moins une).</param>
+/// <param name="Measure">
+/// Mesure qui a noté les images, quand le moteur en emploie plusieurs (« tracé de recherche ») ; null sinon. Les notes
+/// de deux pistes ne se comparent exactement que si elles ont la même mesure.
+/// </param>
 public sealed record LayoutTrack(
     string Id,
     string Name,
     LayoutTrackKind Kind,
     string? ParentId,
-    IReadOnlyList<LayoutFrame> Frames);
+    IReadOnlyList<LayoutFrame> Frames,
+    string? Measure = null);

@@ -12,7 +12,7 @@ namespace ArchiViewer.Layout.Recording;
 /// Coin supérieur gauche de chaque forme. Les coordonnées peuvent être négatives : le lecteur décale toutes les images
 /// d’un même vecteur.
 /// </param>
-/// <param name="Cost">Note de la disposition, mesurée avec le tracé dessiné pour toutes les images.</param>
+/// <param name="Cost">Note de la disposition, avec la mesure de sa piste (<see cref="LayoutTrack.Measure"/>).</param>
 /// <param name="EdgeRoutes">Points de passage calculés des liens, facultatifs (même sens que <see cref="LayoutResult.EdgeRoutes"/>).</param>
 public sealed record LayoutFrame(
     int Iteration,

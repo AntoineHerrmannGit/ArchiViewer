@@ -38,11 +38,19 @@ public sealed class CostChartViewModel : ObservableObject
         foreach (var series in Series)
             series.IsChecked = series.Kind != LayoutTrackKind.Start || series.IsRetained || bestStarts.Contains(series);
 
-        Phases = new[] { LayoutTrackKind.Start, LayoutTrackKind.Refinement, LayoutTrackKind.Finish }
-            .Select(kind => Series.Where(series => series.Kind == kind).ToList())
-            .Where(group => group.Count > 0)
-            .Select(group => new ChartPhase(group.Min(series => series.FirstX), PhaseLabel(group[0].Kind)))
-            .ToList();
+        var phases = new List<ChartPhase>();
+        string? previousMeasure = null;
+        foreach (var kind in new[] { LayoutTrackKind.Start, LayoutTrackKind.Refinement, LayoutTrackKind.Finish })
+        {
+            var group = Series.Where(series => series.Kind == kind).ToList();
+            if (group.Count == 0)
+                continue;
+            var measure = group[0].Track.Measure;
+            var label = measure is null ? PhaseLabel(kind) : $"{PhaseLabel(kind)} ({measure})";
+            phases.Add(new ChartPhase(group.Min(series => series.FirstX), label, phases.Count > 0 && measure != previousMeasure));
+            previousMeasure = measure;
+        }
+        Phases = phases;
     }
 
     public LayoutTrace Trace { get; }

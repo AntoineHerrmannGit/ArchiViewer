@@ -96,6 +96,25 @@ public class CostChartViewModelTests
     }
 
     [Fact]
+    public void Phases_ChangementDeMesureMarque()
+    {
+        var trace = TraceBuilder.TwoStarts();
+        trace = trace with
+        {
+            Tracks = trace.Tracks
+                .Select(track => track with { Measure = track.Kind == LayoutTrackKind.Start ? "tracé de recherche" : "tracé dessiné" })
+                .ToList(),
+        };
+
+        var chart = new CostChartViewModel(trace);
+
+        Assert.Equal(
+            [new ChartPhase(0, "Départs (tracé de recherche)"), new ChartPhase(20 / 30.0, "Affinage (tracé dessiné)", true),
+             new ChartPhase(25 / 30.0, "Finition (tracé dessiné)")],
+            chart.Phases);
+    }
+
+    [Fact]
     public void ImageProche_ParmiCellesDejaTracees()
     {
         var series = new CostChartViewModel(TraceBuilder.TwoStarts()).Find("depart-0")!;

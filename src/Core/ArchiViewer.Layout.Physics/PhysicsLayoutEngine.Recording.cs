@@ -9,11 +9,14 @@ namespace ArchiViewer.Layout.Physics;
 
 /// <summary>
 /// Enregistrement d’une optimisation, pour la rejouer : une piste par départ, par affinage, et la finition. Les images
-/// sont notées après le calcul, toutes avec le tracé dessiné, pour que leurs notes se comparent.
+/// sont notées après le calcul avec la mesure qui a servi au choix : les départs avec le tracé de recherche (le départ
+/// retenu a la meilleure note finale), l’affinage et la finition avec le tracé dessiné.
 /// </summary>
 public sealed partial class PhysicsLayoutEngine
 {
     private const string FinishId = "finition";
+    private const string SearchMeasure = "tracé de recherche";
+    private const string DrawnMeasure = "tracé dessiné";
 
     private static string StartId(int index) => $"depart-{index}";
 
@@ -59,8 +62,8 @@ public sealed partial class PhysicsLayoutEngine
     }
 
     /// <summary>
-    /// Garde au plus <see cref="LayoutRecording.MaximumFramesPerTrack"/> images par piste, puis note chacune avec le
-    /// tracé dessiné, en parallèle (un modèle par fil) ; chaque note ne dépend que de son image.
+    /// Garde au plus <see cref="LayoutRecording.MaximumFramesPerTrack"/> images par piste, puis note chacune avec la
+    /// mesure de sa piste, en parallèle (un modèle par fil) ; chaque note ne dépend que de son image.
     /// </summary>
     private LayoutTrace BuildTrace(
         DiagramDocument document, IReadOnlyList<TrackRecorder> tracks, IReadOnlyList<string> retained,
@@ -73,19 +76,21 @@ public sealed partial class PhysicsLayoutEngine
                 .ToArray())
             .ToArray();
         var frames = kept.SelectMany(track => track).ToArray();
+        var searchFrames = tracks.Zip(kept).SelectMany(pair => pair.Second.Select(_ => pair.First.Kind == LayoutTrackKind.Start)).ToArray();
         var measured = new LayoutFrame[frames.Length];
         Parallel.For(
             0, frames.Length, new ParallelOptions { CancellationToken = cancellationToken },
             () =>
             {
                 var model = LayoutModel.Build(document, labels);
-                return (Model: model, Evaluator: new LayoutEvaluator(model, edgeShapes, _options));
+                return (Model: model, Drawn: new LayoutEvaluator(model, edgeShapes, _options),
+                    Search: new LayoutEvaluator(model, edgeShapes.SearchShapes, _options));
             },
             (index, _, local) =>
             {
                 var frame = frames[index];
                 local.Model.Restore(frame.Snapshot);
-                var score = local.Evaluator.Evaluate();
+                var score = (searchFrames[index] ? local.Search : local.Drawn).Evaluate();
                 measured[index] = new LayoutFrame(
                     frame.Iteration, frame.Stage, local.Model.ToRawPositions(),
                     new LayoutCost(score.Overlaps, score.EdgesThroughShapes, score.Crossings, score.Weighted));
@@ -99,7 +104,8 @@ public sealed partial class PhysicsLayoutEngine
         {
             var track = tracks[index];
             var count = kept[index].Length;
-            result.Add(new LayoutTrack(track.Id, track.Name, track.Kind, track.ParentId, measured[first..(first + count)]));
+            result.Add(new LayoutTrack(track.Id, track.Name, track.Kind, track.ParentId, measured[first..(first + count)],
+                track.Kind == LayoutTrackKind.Start ? SearchMeasure : DrawnMeasure));
             first += count;
         }
         return new LayoutTrace(result, retained);
