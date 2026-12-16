@@ -3,8 +3,10 @@ using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
+using ArchiViewer.Layout.Physics.Recording;
 using ArchiViewer.Layout.Physics.Search;
 using ArchiViewer.Layout.Physics.Starts;
+using ArchiViewer.Layout.Recording;
 
 namespace ArchiViewer.Layout.Physics;
 
@@ -35,7 +37,7 @@ namespace ArchiViewer.Layout.Physics;
 /// <param name="edgeShapes">Tracé des liens, le même qu’à l’écran.</param>
 /// <param name="options">Réglages ; par défaut, ceux de <see cref="PhysicsLayoutOptions"/>.</param>
 /// <param name="labels">Encombrement des libellés des liens ; par défaut, une estimation.</param>
-public sealed class PhysicsLayoutEngine(
+public sealed partial class PhysicsLayoutEngine(
     IEdgeShapeBuilder edgeShapes,
     PhysicsLayoutOptions? options = null,
     IEdgeLabelMeasurer? labels = null) : ILayoutEngine
@@ -51,7 +53,8 @@ public sealed class PhysicsLayoutEngine(
     public LayoutResult Compute(
         DiagramDocument document,
         CancellationToken cancellationToken = default,
-        IProgress<LayoutProgress>? progress = null)
+        IProgress<LayoutProgress>? progress = null,
+        LayoutRecording? recording = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         var reference = LayoutModel.Build(document, labels);
@@ -63,66 +66,105 @@ public sealed class PhysicsLayoutEngine(
         var refinements = RefinementPlans(_options);
         var tracker = new SearchProgress(
             progress, plans.Count + refinements.Count, plans.Max(plan => plan.Options.Rounds) + 1, baseline.Faults);
+        // Enregistrement facultatif : des pistes qui ne font que lire le modèle, sans effet sur le résultat.
+        var tracks = recording is null ? null : new RecordedTracks(recording.Live);
 
         // 1. Recherche : plusieurs départs en parallèle, avec le tracé de recherche.
-        var found = SearchStarts(document, plans, tracker, cancellationToken);
+        var (found, startIndex) = SearchStarts(document, plans, tracker, tracks, cancellationToken);
         // 2. Affinage : départs locaux repris depuis la disposition trouvée, avec le tracé dessiné.
-        var (refined, refinedScore) = Refine(document, reference, found, refinements, tracker, cancellationToken);
+        var (refined, refinedScore, refinementIndex) = Refine(
+            document, reference, found, refinements, tracker, tracks, StartId(startIndex), cancellationToken);
         // Points d’attache fixés : gardés, sauf ceux qui nuisent dans la disposition retenue.
         reference.Restore(refined);
         var bestScore = AnchorPruning.Apply(reference, refinedScore,
             () => new LayoutEvaluator(reference, edgeShapes, _options).Evaluate());
+        var finishStart = tracks is null ? 0 : tracks.Max(track => track.Iteration);
 
         if (IsWorthApplying(bestScore, baseline.Score))
-            return Clear(reference, bestScore, baseline, progress, cancellationToken);
+        {
+            var finish = FinishTrack(tracks, RefinementId(refinementIndex), finishStart);
+            finish?.Record(reference, RecordedStages.Retained, bestScore);
+            var applied = Clear(reference, bestScore, baseline, progress, cancellationToken, finish);
+            return WithTrace(applied, document, tracks, finish,
+                [StartId(startIndex), RefinementId(refinementIndex), FinishId], recording, cancellationToken);
+        }
 
         // Pas de meilleure disposition : la disposition de départ est seulement dégagée des liens qui frôlent une forme.
         var initial = LayoutModel.Build(document, labels);
-        var result = Clear(initial, baseline.Score, baseline, progress, cancellationToken);
-        return result.Report!.EdgesNearShapesAfter < baseline.Near
-            ? result
-            : new LayoutResult(new Dictionary<Guid, Point2D>(), baseline.Unchanged());
+        var kept = FinishTrack(tracks, null, finishStart);
+        kept?.Record(initial, RecordedStages.Unchanged, baseline.Score);
+        var result = Clear(initial, baseline.Score, baseline, progress, cancellationToken, kept);
+        if (result.Report!.EdgesNearShapesAfter >= baseline.Near)
+        {
+            result = new LayoutResult(new Dictionary<Guid, Point2D>(), baseline.Unchanged());
+            kept?.Record(LayoutModel.Build(document, labels), RecordedStages.Result, baseline.Score);
+        }
+        return WithTrace(result, document, tracks, kept, [FinishId], recording, cancellationToken);
     }
 
     /// <summary>
     /// Départs indépendants, calculés en parallèle avec le tracé de recherche, proche de la droite entre les centres
     /// (les heuristiques raisonnent sur cette droite) ; chacun est noté avec les réglages de référence. Renvoie la
-    /// meilleure disposition.
+    /// meilleure disposition et le rang de son départ.
     /// </summary>
-    private LayoutSnapshot SearchStarts(
-        DiagramDocument document, IReadOnlyList<StartPlan> plans, SearchProgress tracker, CancellationToken cancellationToken)
+    private (LayoutSnapshot Snapshot, int Index) SearchStarts(
+        DiagramDocument document, IReadOnlyList<StartPlan> plans, SearchProgress tracker, RecordedTracks? tracks,
+        CancellationToken cancellationToken)
     {
         var searchShapes = edgeShapes.SearchShapes;
         var outcomes = new (LayoutSnapshot Snapshot, LayoutScore Score)[plans.Count];
+        var recorders = tracks is null
+            ? null
+            : plans.Select((plan, index) => new TrackRecorder(
+                StartId(index), StartName(index, plan), LayoutTrackKind.Start, null, 0, tracks.Live, SearchMeasure))
+                .ToArray();
         Parallel.For(0, plans.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
         {
             var model = LayoutModel.Build(document, labels);
             GlobalStarts.Apply(model, plans[index].Options, plans[index].Kind);
-            StartSearch.Run(model, plans[index].Options, searchShapes, tracker, cancellationToken);
+            var recorder = recorders?[index];
+            // Notée pour les courbes en direct, qui commencent ainsi au début du départ.
+            recorder?.Record(model, RecordedStages.Start, new LayoutEvaluator(model, searchShapes, _options).Evaluate());
+            StartSearch.Run(model, plans[index].Options, searchShapes, tracker, cancellationToken, recorder);
             outcomes[index] = (model.Snapshot(), new LayoutEvaluator(model, searchShapes, _options).Evaluate());
         });
-        return outcomes[Best(outcomes)].Snapshot;
+        tracks?.AddRange(recorders!);
+        var best = Best(outcomes);
+        return (outcomes[best].Snapshot, best);
     }
 
     /// <summary>
     /// Affinage avec le tracé dessiné (extrémités sur le contour, liens écartés), pour juger le résultat sur ce que
     /// l’utilisateur verra : la disposition trouvée telle quelle, puis chaque départ local repris depuis elle.
     /// </summary>
-    private (LayoutSnapshot Snapshot, LayoutScore Score) Refine(
+    private (LayoutSnapshot Snapshot, LayoutScore Score, int Index) Refine(
         DiagramDocument document, LayoutModel reference, LayoutSnapshot found, IReadOnlyList<StartPlan> refinements,
-        SearchProgress tracker, CancellationToken cancellationToken)
+        SearchProgress tracker, RecordedTracks? tracks, string parentId, CancellationToken cancellationToken)
     {
         var candidates = new (LayoutSnapshot Snapshot, LayoutScore Score)[refinements.Count + 1];
         reference.Restore(found);
         candidates[0] = (found, new LayoutEvaluator(reference, edgeShapes, _options).Evaluate());
+        var first = tracks is null ? 0 : tracks.Max(track => track.Iteration);
+        var recorders = tracks is null
+            ? null
+            : Enumerable.Range(0, candidates.Length)
+                .Select(index => new TrackRecorder(
+                    RefinementId(index), RefinementName(index), LayoutTrackKind.Refinement, parentId, first, tracks.Live,
+                    DrawnMeasure))
+                .ToArray();
+        recorders?[0].Record(reference, RecordedStages.Found, candidates[0].Score);
         Parallel.For(0, refinements.Count, new ParallelOptions { CancellationToken = cancellationToken }, index =>
         {
             var model = LayoutModel.Build(document, labels);
             model.Restore(found);
-            StartSearch.Run(model, refinements[index].Options, edgeShapes, tracker, cancellationToken);
+            var recorder = recorders?[index + 1];
+            recorder?.Record(model, RecordedStages.Found, candidates[0].Score);
+            StartSearch.Run(model, refinements[index].Options, edgeShapes, tracker, cancellationToken, recorder);
             candidates[index + 1] = (model.Snapshot(), new LayoutEvaluator(model, edgeShapes, _options).Evaluate());
         });
-        return candidates[Best(candidates)];
+        tracks?.AddRange(recorders!);
+        var best = Best(candidates);
+        return (candidates[best].Snapshot, candidates[best].Score, best);
     }
 
     /// <summary>
@@ -131,10 +173,11 @@ public sealed class PhysicsLayoutEngine(
     /// </summary>
     private LayoutResult Clear(
         LayoutModel model, LayoutScore score, LayoutBaseline baseline, IProgress<LayoutProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, TrackRecorder? recorder)
     {
         var (cleared, near, visible) = ClearanceSearch.Apply(model, score,
-            () => new LayoutEvaluator(model, edgeShapes, _options), _options, cancellationToken);
+            () => new LayoutEvaluator(model, edgeShapes, _options), _options, cancellationToken, recorder);
+        recorder?.Record(model, RecordedStages.Result, cleared);
         progress?.Report(new LayoutProgress(1, baseline.Faults, SearchProgress.Faults(cleared)));
         return new LayoutResult(
             model.ToPositions(),

@@ -1,6 +1,7 @@
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 using ArchiViewer.Layout.Physics.Simulation;
+using ArchiViewer.Layout.Physics.Recording;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -18,7 +19,7 @@ internal sealed class ObstacleSearch(
 {
     private int _evaluations;
 
-    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken)
+    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken, TrackRecorder? recorder = null)
     {
         var improved = true;
         while (improved && _evaluations < options.MaximumObstacleEvaluations)
@@ -50,12 +51,14 @@ internal sealed class ObstacleSearch(
                     simulation.Run(options.SwapRelaxationIterations, options.RefinementTemperature / 3, options.FinalTemperature, cancellationToken);
                     OverlapRemover.Apply(model, options, simulation.Routes);
                     _evaluations++;
+                    recorder?.Advance(1);
 
                     var score = evaluator.Evaluate();
                     if (score.IsBetterThan(current))
                     {
                         current = score;
                         improved = true;
+                        recorder?.Record(model, RecordedStages.Obstacles, current);
                         break;
                     }
                     model.Restore(snapshot);

@@ -1,7 +1,9 @@
 using ArchiViewer.Layout;
+using ArchiViewer.Layout.Recording;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.Presentation.Infrastructure;
 using ArchiViewer.Presentation.Menus;
+using ArchiViewer.Presentation.Replay;
 using CommunityToolkit.Mvvm.Input;
 
 namespace ArchiViewer.Presentation.Toolbox;
@@ -14,20 +16,31 @@ namespace ArchiViewer.Presentation.Toolbox;
 /// <see cref="Command"/> utilise le moteur conseillé pour la nature du diagramme ; <see cref="ChooseCommand"/>
 /// (le bouton) propose le choix du moteur dès qu’il y en a plusieurs.
 /// </para>
+/// <para>
+/// Chaque optimisation est enregistrée (<see cref="DiagramViewModel.LastOptimization"/>), même sans meilleure
+/// disposition ; <see cref="ReplayCommand"/> la rejoue.
+/// </para>
 /// </summary>
 public sealed class LayoutCommand
 {
     private readonly DiagramViewModel _diagram;
     private readonly ILayoutEngineCatalog _engines;
     private readonly IDialogService _dialogs;
+    private readonly IReplayDiagramFactory _replays;
+    private readonly IUiTimerFactory _timers;
 
-    public LayoutCommand(DiagramViewModel diagram, ILayoutEngineCatalog engines, IDialogService dialogs)
+    public LayoutCommand(
+        DiagramViewModel diagram, ILayoutEngineCatalog engines, IDialogService dialogs, IReplayDiagramFactory replays,
+        IUiTimerFactory timers)
     {
         _diagram = diagram;
         _engines = engines;
         _dialogs = dialogs;
+        _replays = replays;
+        _timers = timers;
         Command = new AsyncRelayCommand(OptimizeAsync, CanOptimize);
         ChooseCommand = new RelayCommand(Choose, CanOptimize);
+        ReplayCommand = new RelayCommand(Replay, CanReplay);
         diagram.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(DiagramViewModel.IsBusy))
@@ -35,8 +48,15 @@ public sealed class LayoutCommand
                 Command.NotifyCanExecuteChanged();
                 ChooseCommand.NotifyCanExecuteChanged();
             }
+            if (e.PropertyName is nameof(DiagramViewModel.IsBusy) or nameof(DiagramViewModel.LastOptimization))
+                ReplayCommand.NotifyCanExecuteChanged();
         };
     }
+
+    /// <summary>« Visualiser l’optimisation » : rejoue la dernière optimisation de l’onglet.</summary>
+    public RelayCommand ReplayCommand { get; }
+
+    public const string ReplayToolTip = "Rejouer la dernière optimisation : ses étapes, et l’évolution du coût de chaque départ";
 
     /// <summary>Nom du traitement, affiché sous l’animation d’attente.</summary>
     public const string BusyTitle = "Optimisation du diagramme…";
@@ -69,6 +89,14 @@ public sealed class LayoutCommand
 
     private bool CanOptimize() => _engines.Default is not null && !_diagram.IsBusy;
 
+    private bool CanReplay() => _diagram.LastOptimization is not null && !_diagram.IsBusy;
+
+    private void Replay()
+    {
+        if (_diagram.LastOptimization is { } recorded)
+            _diagram.OpenReplay(new ReplaySession(recorded, _replays.Create(), _timers));
+    }
+
     private void Choose()
     {
         if (_engines.Engines.Count > 1 && EngineChoiceRequested is not null)
@@ -93,17 +121,23 @@ public sealed class LayoutCommand
             return;
         }
 
+        _diagram.CloseReplay();
         _diagram.FinishTitleEdit(commit: true);
         // Le calcul travaille sur une copie : le document vivant n’est jamais lu hors du fil de l’interface.
         var snapshot = _diagram.Editor.Document.Clone();
+        // Courbes en direct sous le voile, oubliées à la fin du calcul (la relecture prend le relais).
+        using var live = new LiveCostCurves(_timers);
+        var recording = new LayoutRecording(Live: live);
+        _diagram.LiveCurves = live;
         LayoutResult result;
         try
         {
             result = await _diagram.RunExclusiveAsync(BusyTitle,
-                (token, progress) => engine.Compute(snapshot, token, new LayoutProgressReporter(progress)));
+                (token, progress) => engine.Compute(snapshot, token, new LayoutProgressReporter(progress), recording));
             if (_diagram.IsReleased)
                 return;
             result.EnsureValidFor(_diagram.Editor.Document);
+            _diagram.LastOptimization = result.Trace is { } trace ? new RecordedOptimization(trace, snapshot, engine.DisplayName) : null;
         }
         catch (OperationCanceledException)
         {
@@ -115,6 +149,11 @@ public sealed class LayoutCommand
         {
             _dialogs.ShowError($"Impossible d’optimiser le diagramme : {exception.Message}", "ArchiViewer");
             return;
+        }
+        finally
+        {
+            if (ReferenceEquals(_diagram.LiveCurves, live))
+                _diagram.LiveCurves = null;
         }
 
         if (result.Report is { IsImproved: false })

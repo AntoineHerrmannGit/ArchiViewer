@@ -1,5 +1,6 @@
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
+using ArchiViewer.Layout.Physics.Recording;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -26,7 +27,7 @@ internal sealed class RelocationSearch(
     private readonly HashSet<(int Body, int State)> _tried = [];
     private int _evaluations;
 
-    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken)
+    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken, TrackRecorder? recorder = null)
     {
         // Les formes pénalisées sont essayées dans l’ordre ; la première dont un essai améliore la note prend le
         // meilleur de ses essais, puis on recommence depuis la nouvelle disposition. Une forme qui échoue ne change
@@ -37,14 +38,16 @@ internal sealed class RelocationSearch(
             var penalties = Trial.Penalties(model, evaluator);
             var fingerprint = model.Fingerprint();
             var bodies = new Queue<int>(Trial.PenalizedMovers(model, penalties).Where(body => !_tried.Contains((body, fingerprint))));
-            if (!TryBodies(bodies, fingerprint, ref current, cancellationToken))
+            if (!TryBodies(bodies, fingerprint, ref current, cancellationToken, recorder))
                 return current;
+            recorder?.Record(model, RecordedStages.Relocations, current);
         }
         return current;
     }
 
     /// <summary>Essaie les formes de la file par lots ; vrai si l’une d’elles a été déplacée.</summary>
-    private bool TryBodies(Queue<int> bodies, int fingerprint, ref LayoutScore current, CancellationToken cancellationToken)
+    private bool TryBodies(
+        Queue<int> bodies, int fingerprint, ref LayoutScore current, CancellationToken cancellationToken, TrackRecorder? recorder)
     {
         var start = model.Snapshot();
         while (bodies.Count > 0)
@@ -69,6 +72,7 @@ internal sealed class RelocationSearch(
             {
                 _tried.Add((body, fingerprint));
                 _evaluations += count;
+                recorder?.Advance(count);
                 var bestScore = current;
                 LayoutSnapshot? best = null;
                 for (var index = first; index < first + count; index++)

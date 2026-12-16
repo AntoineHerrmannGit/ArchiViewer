@@ -10,14 +10,14 @@ public sealed class ClientsLibrary : IShapeLibrary
 
     public string Name => "Clients";
 
-    public int Order => 1;
+    public int Order => 2;
 
     public IReadOnlyList<ShapeTemplate> Templates { get; } =
     [
-        new("clients.utilisateur", "Utilisateur", ShapeIcons.User, ColorEnum.Sage400, "personne acteur"),
-        new("clients.equipe", "Équipe", ShapeIcons.Team, ColorEnum.Sage400, "groupe personnes"),
-        new("clients.navigateur", "Navigateur", ShapeIcons.Browser, ColorEnum.Graphite400, "web site page"),
-        new("clients.mobile", "Mobile", ShapeIcons.Mobile, ColorEnum.Graphite400, "téléphone application"),
-        new("clients.poste-de-travail", "Poste de travail", ShapeIcons.Workstation, ColorEnum.Graphite400, "ordinateur bureau pc")
+        new IconTemplate("clients.utilisateur", "Utilisateur", ShapeIcons.User, ColorEnum.Sage400, "personne acteur"),
+        new IconTemplate("clients.equipe", "Équipe", ShapeIcons.Team, ColorEnum.Sage400, "groupe personnes"),
+        new IconTemplate("clients.navigateur", "Navigateur", ShapeIcons.Browser, ColorEnum.Graphite400, "web site page"),
+        new IconTemplate("clients.mobile", "Mobile", ShapeIcons.Mobile, ColorEnum.Graphite400, "téléphone application"),
+        new IconTemplate("clients.poste-de-travail", "Poste de travail", ShapeIcons.Workstation, ColorEnum.Graphite400, "ordinateur bureau pc")
     ];
 }

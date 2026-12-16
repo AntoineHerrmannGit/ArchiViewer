@@ -8,7 +8,7 @@ namespace ArchiViewer.Tests.ShapeLibrary;
 public sealed class ShapeTemplateTests
 {
     private static readonly ShapeTemplate Database =
-        new("infrastructure.base-de-donnees", "Base de données", ShapeIcons.Database, ColorEnum.Teal500, "bdd sql");
+        new IconTemplate("infrastructure.base-de-donnees", "Base de données", ShapeIcons.Database, ColorEnum.Teal500, "bdd sql");
 
     [Fact]
     public void CreateNode_IconeSansCadre()
@@ -29,13 +29,13 @@ public sealed class ShapeTemplateTests
     [InlineData("DONNEES")]
     [InlineData("données base")]
     [InlineData("sql")]
-    [InlineData("infra")]
-    public void Matches_NomMotsClesEtBibliotheque(string search) =>
-        Assert.True(Database.Matches(search, "Infrastructure"));
+    public void Matches_NomEtMotsCles(string search) =>
+        Assert.True(Database.Matches(search));
 
     [Theory]
     [InlineData("cache")]
     [InlineData("base cache")]
+    [InlineData("infra")]
     public void Matches_ChaqueMotDoitFigurer(string search) =>
-        Assert.False(Database.Matches(search, "Infrastructure"));
+        Assert.False(Database.Matches(search));
 }

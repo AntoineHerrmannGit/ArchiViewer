@@ -73,6 +73,7 @@ public sealed partial class DiagramViewModel
 
         var shift = new Vector2D(growth.PrependX, growth.PrependY);
         Editor.TranslateAll(shift.X, shift.Y);
+        CanvasShifted?.Invoke(this, shift);
         _gesture = _gesture.Translate(shift);
         if (MarqueeBounds is { } marquee)
             MarqueeBounds = marquee with { X = marquee.X + shift.X, Y = marquee.Y + shift.Y };
@@ -99,4 +100,7 @@ public sealed partial class DiagramViewModel
     }
 
     public void RequestRecenter() => RecenterRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Demande à la vue de montrer toute la zone <paramref name="area"/> (relecture recadrée en continu).</summary>
+    public void RequestShowArea(Rect2D area) => ShowAreaRequested?.Invoke(this, area);
 }

@@ -16,7 +16,7 @@ Ce sont de simples classes mutables, clonables (`Clone()`) et sérialisées tell
 | Catégorie | Propriétés |
 |---|---|
 | Identité et position | `Id`, `Title`, `X`, `Y`, `Width`, `Height` (coin supérieur gauche, en pixels du canevas) |
-| Type | `Shape` : `Rectangle`, `Ellipse`, `Diamond`, `Text`, `Note`, `Icon` |
+| Type | `Shape` : `Rectangle`, `Ellipse`, `Diamond`, `Text`, `Note`, `Icon`, `Triangle`, `Hexagon`, `Octagon`, `Parallelogram`, `Cylinder`, `Document`, `Cloud` |
 | Note | `Body` (zone de texte, conservée si la forme change), `ShowBodySeparator` (trait entre le titre et le texte) |
 | Style | `FillColor`, `Filling`, `TextColor` (null = couleur du thème), `BorderColor`, `BorderStyle`, `BorderThickness`, `TextAlignment` |
 | Icône | `Icon` : tracé vectoriel du logo dans un carré de 24 × 24 (null pour les autres formes) ; « Couleur du logo » = `BorderColor` |

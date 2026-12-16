@@ -13,39 +13,6 @@ public sealed partial class DiagramEditor
     // ----- Formes -----
 
     /// <summary>
-    /// Ajoute une forme centrée sur <paramref name="center"/>, décalée en cascade de 35 en 35
-    /// selon le nombre de formes, et maintenue dans le canevas.
-    /// </summary>
-    public DiagramNode AddNode(DiagramShapeKind shape, Point2D center, Size2D canvasSize)
-    {
-        var isText = shape == DiagramShapeKind.Text;
-        var isNote = shape == DiagramShapeKind.Note;
-        var offset = Document.Nodes.Count % 6 * 35;
-        var node = new DiagramNode
-        {
-            Shape = shape,
-            LayerOrder = LayerOrdering.GetFrontLayerOrder(Document),
-            Title = shape switch
-            {
-                DiagramShapeKind.Ellipse => "Étape",
-                DiagramShapeKind.Diamond => "Décision",
-                DiagramShapeKind.Text => "Texte",
-                DiagramShapeKind.Note => "Note",
-                _ => "Nouvelle forme"
-            },
-            Body = isNote ? "Texte de la note" : string.Empty,
-            Width = isNote ? NoteLayout.DefaultWidth : new DiagramNode().Width,
-            Height = isText ? TextNodeSizing.InitialHeight : DiagramNode.DefaultHeight,
-            BorderStyle = isText ? LineStyle.Transparent : LineStyle.Solid,
-            BorderColor = isText ? ColorEnum.Transparent : ColorEnum.Blue
-        };
-        TextNodeSizing.UpdateHeight(node, _textMeasurer);
-        node.X = Clamp(center.X - node.Width / 2 + offset, canvasSize.Width - node.Width);
-        node.Y = Clamp(center.Y - node.Height / 2 + offset, canvasSize.Height - node.Height);
-        return Insert(node);
-    }
-
-    /// <summary>
     /// Ajoute une forme préparée par l’appelant (un modèle de bibliothèque), au premier plan, centrée sur
     /// <paramref name="center"/> et maintenue dans le canevas. Avec <paramref name="cascade"/>, elle est décalée en
     /// cascade comme une forme ajoutée par la boîte à outils ; sinon elle est posée exactement (glisser-déposer).
@@ -345,6 +312,25 @@ public sealed partial class DiagramEditor
         IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes,
         IReadOnlyDictionary<Guid, EdgeAnchorPair>? edgeAnchors = null)
     {
+        PlaceLayout(positions, edgeRoutes, edgeAnchors);
+        return Record();
+    }
+
+    /// <summary>
+    /// Aperçu d’une mise en page, sans entrée d’historique (relecture d’une optimisation) : mêmes règles que
+    /// <see cref="ApplyLayout"/>.
+    /// </summary>
+    public void PreviewLayout(
+        IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes)
+    {
+        PlaceLayout(positions, edgeRoutes, null);
+        Flush();
+    }
+
+    private void PlaceLayout(
+        IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes,
+        IReadOnlyDictionary<Guid, EdgeAnchorPair>? edgeAnchors)
+    {
         ArgumentNullException.ThrowIfNull(positions);
         foreach (var node in Document.Nodes)
         {
@@ -368,7 +354,6 @@ public sealed partial class DiagramEditor
                 (edge.SourceAnchor, edge.TargetAnchor) = (anchors.Source, anchors.Target);
             _pending.Edges.Add(edge.Id);
         }
-        return Record();
     }
 
     /// <summary>Remesure les formes « Texte » et les notes (police du diagramme changée), sans entrée d’historique.</summary>

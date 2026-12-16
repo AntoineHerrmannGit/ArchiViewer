@@ -5,8 +5,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace ArchiViewer.Presentation.Toolbox;
 
 /// <summary>
-/// Menu « Bibliothèques de formes » de la boîte à outils : modèles de formes regroupés par bibliothèque, avec recherche.
-/// Chaque bibliothèque est repliée par défaut ; le menu lui-même est décrit par <see cref="ToolboxSections"/>.
+/// Menu « Formes » de la boîte à outils : modèles de formes regroupés par bibliothèque, avec recherche. La première
+/// bibliothèque (« Formes de base ») est dépliée au départ, les autres repliées ; le menu lui-même est décrit par
+/// <see cref="ToolboxSections"/>.
 /// </summary>
 public sealed class ShapeLibraryViewModel : ObservableObject
 {
@@ -17,10 +18,11 @@ public sealed class ShapeLibraryViewModel : ObservableObject
     public ShapeLibraryViewModel(IShapeLibraryCatalog catalog, DiagramViewModel diagram)
     {
         _all = catalog.Libraries
-            .Select(library => new ShapeLibraryGroupViewModel(
+            .Where(library => library.Templates.Count > 0)
+            .Select((library, index) => new ShapeLibraryGroupViewModel(
                 library.Name,
-                library.Templates.Select(template => new ShapeTemplateItemViewModel(template, library.Name, diagram)).ToArray()))
-            .Where(group => group.Items.Count > 0)
+                library.Templates.Select(template => new ShapeTemplateItemViewModel(template, library.Name, diagram)).ToArray(),
+                isExpanded: index == 0))
             .ToArray();
         _groups = _all;
     }
@@ -59,7 +61,7 @@ public sealed class ShapeLibraryViewModel : ObservableObject
 
         return _all
             .Select(group => new ShapeLibraryGroupViewModel(
-                group.Name, group.Items.Where(item => item.Template.Matches(search, item.LibraryName)).ToArray(), isExpanded: true))
+                group.Name, LibrarySearch.Filter(group.Items, item => item.Template, group.Name, search), isExpanded: true))
             .Where(group => group.Items.Count > 0)
             .ToArray();
     }

@@ -12,7 +12,7 @@ Toute la géométrie est calculée dans ce projet, avec ses propres primitives :
 | Dossier | Contenu |
 |---|---|
 | `Primitives/` | points, vecteurs, tailles, rectangles |
-| `Shapes/` | contour des formes (`NodeGeometry`, `ShapeOutlines`, `NodeOutline`), tests géométriques (`Geometry2D`) |
+| `Shapes/` | contour des formes (`NodeGeometry`, catalogue `ShapeOutlines`, `NodeOutline`), tests géométriques (`Geometry2D`) ; `Shapes/Outlines/` : un contour par type de forme (`ShapeOutline`) |
 | `Paths/` | figures (segments droits et Bézier), aplatissement en ligne brisée, calculs sur les lignes brisées |
 | `Edges/` | tracé des liens : routeurs, découpe, assemblage, arrangement, mesure des défauts |
 
@@ -29,11 +29,44 @@ l’utilisateur voit.
 
 ## Formes
 
-`NodeGeometry` et `ShapeOutlines` calculent le contour dessiné de chaque type de forme : rectangle arrondi, ellipse,
-losange arrondi.
+### Un contour par type de forme
+
+Tout ce que la géométrie et le rendu savent d’un type de forme est rassemblé dans **une classe**, dérivée de
+`ShapeOutline` (dossier `Shapes/Outlines/`). Le catalogue `ShapeOutlines.For(type)` donne le contour d’un type ;
+c’est le seul endroit qui associe un `DiagramShapeKind` à sa géométrie.
+
+| Classe | Types de forme | Dessin |
+|---|---|---|
+| `RoundedRectangleOutline` | rectangle, note | `Box`, coins de rayon 14 |
+| `EllipseOutline` | ellipse | `Ellipse` |
+| `DiamondOutline` | losange | `Path` : losange aux coins arrondis |
+| `TextOutline` | texte | `Box` sans arrondi, sans trait visible |
+| `IconOutline` | icône | `Box` (cadre pointillé de la sélection) |
+| `TriangleOutline`, `HexagonOutline`, `OctagonOutline`, `ParallelogramOutline`, `CylinderOutline`, `DocumentOutline`, `CloudOutline` | triangle, hexagone, octogone, parallélogramme, cylindre, document, nuage | `Path`, tracé proportionnel (`ProportionalOutline`) |
+
+**Contour proportionnel.** Les sept dernières formes dérivent de `ProportionalOutline` : la classe ne donne que
+son tracé (`CreateRawFigure`, et pour le cylindre un trait intérieur, `CreateRawDetails`), dans un repère
+quelconque. Le tracé est ramené au rectangle de la forme, qu’il touche sur ses quatre côtés, puis aplati en
+polygone (12 points par courbe). Tout en découle : appartenance (pair-impair, plus l’écart de 3 px), entrée d’un
+segment (coupé par les arêtes, milieu de chaque morceau testé : une droite qui passe par deux sommets est bien vue),
+marge (forme agrandie autour de son centre jusqu’à ce que le bord le plus proche recule de la marge). Il n’y a pas de
+sortie exacte d’une droite : la coupe des liens procède par dichotomie.
+
+Un contour répond à cinq questions :
+
+| Membre | Question | Utilisé par |
+|---|---|---|
+| `Drawing`, `CornerRadius`, `CreateFigure` | comment le dessiner ? | rendu WPF (`OutlineVisuals`) |
+| `Contains` | ce point est-il dans le contour où s’arrêtent les liens ? | `NodeOutline.Contains` (coupe des liens) |
+| `LineExit` | où cette droite sort-elle de ce contour (calcul exact, ou null) ? | `NodeOutline.LineExit` |
+| `SegmentEntersUnit` | ce segment entre-t-il dans la forme pleine, ramenée au carré [-1, 1]² ? | `Geometry2D.SegmentEntersShape` (lien sous une forme) |
+| `Growth`, `NearReach` | comment repousser le contour d’une marge ? | `Geometry2D.SegmentNearShape`, `LinkFaults` (lien trop près) |
+
+### Le contour où s’arrêtent les liens
 
 `NodeOutline` dit si un point est à l’intérieur du **contour où s’arrêtent les liens**, c’est-à-dire le contour réel
-élargi d’un petit écart (`ArrowGap` = 3 px) pour que la pointe de flèche ne touche pas le trait :
+élargi d’un petit écart (`ArrowGap` = 3 px) pour que la pointe de flèche ne touche pas le trait. Il place la forme
+(centre, demi-taille) puis interroge son contour :
 
 | Forme | Contour des liens |
 |---|---|
@@ -43,8 +76,21 @@ losange arrondi.
 | texte | cadre du texte, plus une marge de 4 px (`TextMargin`) |
 | icône | cadre du logo et du titre |
 
-Pour une droite, `NodeOutline.LineExit` calcule la sortie exactement (ellipse, cadres, arrondis), ce qui garde
-l’optimiseur rapide.
+Pour une droite, `LineExit` calcule la sortie exactement (ellipse, cadres, arrondis), ce qui garde l’optimiseur
+rapide. Un contour sans calcul exact rend null : la coupe du lien cherche alors la sortie par dichotomie avec
+`Contains` (c’est le cas du losange).
+
+### Ajouter un type de forme
+
+1. ajouter une valeur à `DiagramShapeKind` (Domain). Les fichiers existants restent valides : les types sont
+   enregistrés par leur nom ;
+2. écrire son contour dans `Shapes/Outlines/`. Le plus simple : dériver de `ProportionalOutline` et donner le
+   tracé (voir `HexagonOutline`, quelques lignes) ; le rendu WPF n’a alors rien à ajouter. Pour des calculs exacts
+   ou des longueurs fixes en pixels, dériver de `ShapeOutline` ;
+3. l’associer au type dans `ShapeOutlines.For` ;
+4. compléter l’export et l’import DOT, le libellé du type (`Labels.Shapes`), et ajouter sa tuile à
+   `BasicShapesLibrary` avec sa vignette (`ShapeIcons`) : un test vérifie qu’aucun type n’est oublié ;
+5. tester la coupe des liens et les défauts (lien sous la forme, lien trop près).
 
 ## Le tracé d’un lien seul
 
@@ -381,6 +427,8 @@ ligne que se font tous les tests de croisement.
   - les vues utilisent `DynamicResource` et suivent donc le thème sans rechargement ;
   - les couleurs de texte « automatiques » suivent le thème.
 - **`ImageCache`** : décode une fois chaque image personnalisée et la fige.
+- **`OutlineVisuals`** : crée le fond, le trait et le découpage d’image d’une forme à partir de son contour
+  (`ShapeOutline.Drawing`) ; `NodeElement` n’a aucun cas particulier par type de forme pour le dessin.
 
 ## Export PNG
 

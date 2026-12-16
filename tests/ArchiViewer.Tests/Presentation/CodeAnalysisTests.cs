@@ -173,7 +173,7 @@ public sealed class CodeAnalysisTests : IDisposable
     public async Task OngletOccupeParUnDiagramme_LAnalyseOuvreUnNouvelOnglet()
     {
         _fixture.Shell.StartDrawing();
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
 
         await AnalyzeAsync();
 

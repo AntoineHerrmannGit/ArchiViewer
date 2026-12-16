@@ -14,9 +14,7 @@ using ArchiViewer.UI.Controls.Rendering;
 using ArchiViewer.UI.Controls.Themes;
 using ArchiViewer.UI.Views.Rendering;
 using ShapeElement = System.Windows.Shapes.Shape;
-using WpfEllipse = System.Windows.Shapes.Ellipse;
 using WpfPath = System.Windows.Shapes.Path;
-using WpfRectangle = System.Windows.Shapes.Rectangle;
 
 namespace ArchiViewer.UI.Views.Diagram;
 
@@ -35,7 +33,7 @@ public sealed class NodeElement : Grid
     private const double SelectedIconFrameThickness = 1.5;
 
     private NodeViewModel? _node;
-    private (DiagramShapeKind Shape, bool HasImage, double Width, double Height)? _structure;
+    private (DiagramShapeKind Shape, bool HasImage, bool HasNoteLogo, double Width, double Height)? _structure;
     private FrameworkElement? _shape;
     private System.Windows.Controls.Image? _image;
     private ShapeElement? _outline;
@@ -102,7 +100,7 @@ public sealed class NodeElement : Grid
 
         Width = node.Width;
         Height = node.Height;
-        var structure = (node.Shape, node.ImageData is not null, node.Width, node.Height);
+        var structure = (node.Shape, node.ImageData is not null, HasNoteLogo(node), node.Width, node.Height);
         if (_structure != structure)
         {
             _structure = structure;
@@ -142,19 +140,14 @@ public sealed class NodeElement : Grid
         var layer = 0;
         var width = node.Width;
         var height = node.Height;
-        _shape = node.Shape switch
-        {
-            DiagramShapeKind.Ellipse => new WpfEllipse(),
-            DiagramShapeKind.Diamond => new WpfPath { Data = WpfGeometry.CreateDiamond(width, height), Stretch = Stretch.Fill },
-            DiagramShapeKind.Text => new Border { Background = Brushes.Transparent },
-            _ => new Border { CornerRadius = new CornerRadius(ShapeOutlines.RectangleCornerRadius) }
-        };
+        var outline = ShapeOutlines.For(node.Shape);
+        _shape = OutlineVisuals.CreateFill(outline, width, height);
         _shape.Width = width;
         _shape.Height = height;
         Children.Insert(layer++, _shape);
 
         _logo = null;
-        if (node.IsIcon)
+        if (node.IsIcon || HasNoteLogo(node))
         {
             _logo = new WpfPath
             {
@@ -176,35 +169,12 @@ public sealed class NodeElement : Grid
                 Source = ImageCache.Get(data),
                 Stretch = Stretch.UniformToFill,
                 IsHitTestVisible = false,
-                Clip = node.Shape switch
-                {
-                    DiagramShapeKind.Ellipse => new EllipseGeometry(new Rect(0, 0, width, height)),
-                    DiagramShapeKind.Diamond => WpfGeometry.CreateDiamond(width, height),
-                    _ => new RectangleGeometry(new Rect(0, 0, width, height), ShapeOutlines.RectangleCornerRadius, ShapeOutlines.RectangleCornerRadius)
-                }
+                Clip = OutlineVisuals.CreateClip(outline, width, height)
             };
             Children.Insert(layer++, _image);
         }
 
-        _outline = node.Shape switch
-        {
-            DiagramShapeKind.Ellipse => new WpfEllipse { Fill = Brushes.Transparent },
-            DiagramShapeKind.Diamond => new WpfPath
-            {
-                Data = WpfGeometry.CreateDiamond(width, height),
-                Fill = Brushes.Transparent,
-                Stretch = Stretch.Fill,
-                IsHitTestVisible = false
-            },
-            DiagramShapeKind.Text => new WpfRectangle { Fill = Brushes.Transparent, IsHitTestVisible = false },
-            _ => new WpfRectangle
-            {
-                RadiusX = ShapeOutlines.RectangleCornerRadius,
-                RadiusY = ShapeOutlines.RectangleCornerRadius,
-                Fill = Brushes.Transparent,
-                IsHitTestVisible = false
-            }
-        };
+        _outline = OutlineVisuals.CreateStroke(outline, width, height);
         _outline.StrokeDashCap = PenLineCap.Round;
         Children.Insert(layer, _outline);
     }
@@ -241,23 +211,31 @@ public sealed class NodeElement : Grid
         _outline.StrokeDashArray = DiagramBrushes.DashArray(node.BorderStyle);
     }
 
-    /// <summary>Logo d’une icône : tracé 24 × 24 agrandi au côté du logo, trait proportionnel, couleur du contour.</summary>
+    /// <summary>
+    /// Logo d’une icône (tracé 24 × 24 agrandi au côté du logo, centré en haut) ou d’une note (petit, à gauche du
+    /// titre) : trait proportionnel, couleur du contour.
+    /// </summary>
     private void UpdateLogo(NodeViewModel node)
     {
         if (_logo is null)
             return;
 
-        var size = IconLayout.LogoSize(node.Width);
+        var size = node.IsNote ? NoteLayout.LogoSize : IconLayout.LogoSize(node.Width);
         var scale = size / IconPath.BoxSize;
         _logo.Data = TryParseIcon(node.Icon);
         _logo.RenderTransform = new ScaleTransform(scale, scale);
         _logo.Width = IconPath.BoxSize;
         _logo.Height = IconPath.BoxSize;
         _logo.HorizontalAlignment = HorizontalAlignment.Left;
-        _logo.Margin = new Thickness((node.Width - size) / 2, IconLayout.Padding, 0, 0);
+        _logo.Margin = node.IsNote
+            ? new Thickness(NoteLayout.Padding, NoteLayout.LogoTop, 0, 0)
+            : new Thickness((node.Width - size) / 2, IconLayout.Padding, 0, 0);
         _logo.Stroke = DiagramBrushes.Solid(node.BorderColor);
-        _logo.StrokeThickness = IconLayout.StrokeThickness;
+        _logo.StrokeThickness = node.IsNote ? NoteLogoStrokeThickness : IconLayout.StrokeThickness;
     }
+
+    /// <summary>Trait du logo d’une note, dans la boîte de 24 : plus épais pour rester lisible une fois réduit.</summary>
+    private const double NoteLogoStrokeThickness = 2.2;
 
     private static System.Windows.Media.Geometry? TryParseIcon(string? icon)
     {
@@ -337,7 +315,7 @@ public sealed class NodeElement : Grid
         _title.VerticalAlignment = VerticalAlignment.Top;
         _title.HorizontalAlignment = HorizontalAlignment.Stretch;
         _title.Width = double.NaN;
-        _title.MaxWidth = NoteLayout.ContentWidth(node.Width);
+        _title.MaxWidth = NoteLayout.TitleWidth(node.Width, HasNoteLogo(node));
 
         _titleSurface.Background = node.LabelSurfaceHex is { } surface ? DiagramBrushes.Solid(surface) : Brushes.Transparent;
         _titleSurface.CornerRadius = new CornerRadius(0);
@@ -345,8 +323,11 @@ public sealed class NodeElement : Grid
         _titleSurface.Width = double.NaN;
         _titleSurface.HorizontalAlignment = HorizontalAlignment.Stretch;
         _titleSurface.VerticalAlignment = VerticalAlignment.Top;
-        _titleSurface.Margin = new Thickness(0);
+        _titleSurface.Margin = new Thickness(NoteLayout.TitleIndent(HasNoteLogo(node)), 0, 0, 0);
     }
+
+    /// <summary>Vrai pour une note qui porte un logo (modèles « Structure de code ») : dessiné à gauche du titre.</summary>
+    private static bool HasNoteLogo(NodeViewModel node) => node.IsNote && node.Icon is not null;
 
     /// <summary>Séparation et zone de texte d’une note.</summary>
     private void UpdateBody(NodeViewModel node)
@@ -473,7 +454,7 @@ public sealed class NodeElement : Grid
         _editor.TextAlignment = isText ? ToTextAlignment(node.TextAlignment) : TextAlignment.Center;
         _editor.VerticalContentAlignment = isText || node.IsIcon ? VerticalAlignment.Top : VerticalAlignment.Center;
         _editor.Width = node.IsText ? Math.Max(1, node.Width - 8) : node.IsIcon ? Math.Max(1, node.Width) : double.NaN;
-        _editor.MaxWidth = node.IsNote ? NoteLayout.ContentWidth(node.Width)
+        _editor.MaxWidth = node.IsNote ? NoteLayout.TitleWidth(node.Width, HasNoteLogo(node))
             : node.IsIcon ? Math.Max(1, node.Width)
             : Math.Max(1, node.Width - (isText ? 8 : 48));
     }

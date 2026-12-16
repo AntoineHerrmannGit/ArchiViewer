@@ -176,6 +176,24 @@ public sealed class PhysicsLayoutEngineTests
     }
 
     [Fact]
+    public void Optimiser_AvecLesNouvellesFormes_SansChevauchementNiLienSousUneForme()
+    {
+        var shapes = new[]
+        {
+            DiagramShapeKind.Triangle, DiagramShapeKind.Hexagon, DiagramShapeKind.Octagon, DiagramShapeKind.Parallelogram,
+            DiagramShapeKind.Cylinder, DiagramShapeKind.Document, DiagramShapeKind.Cloud
+        };
+        var nodes = shapes.Select((shape, index) => Node(100 + index * 60, 100 + index % 2 * 40, shape)).ToArray();
+        var document = Document(nodes, [.. nodes.Skip(1).Select((node, index) => Edge(nodes[index], node)), Edge(nodes[0], nodes[^1])]);
+
+        var result = Engine().Compute(document);
+
+        Assert.Equal(0, result.Report!.OverlapsAfter);
+        Assert.Equal(0, result.Report.EdgesThroughShapesAfter);
+        Assert.Equal(result.NodePositions, Engine().Compute(document).NodePositions);
+    }
+
+    [Fact]
     public void Optimiser_GardeLesPointsDAttacheQuiNeNuisentPas()
     {
         var nodes = new[] { Node(100, 100), Node(150, 120), Node(130, 90) };

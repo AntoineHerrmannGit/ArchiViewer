@@ -9,7 +9,7 @@
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                    # toute la solution (les avertissements sont des erreurs)
-dotnet test  .\ArchiViewer.slnx                    # tous les tests (≈ 626, une quinzaine de secondes)
+dotnet test  .\ArchiViewer.slnx                    # tous les tests (≈ 705, une quinzaine de secondes)
 dotnet test  .\ArchiViewer.slnx --filter "FullyQualifiedName~DocumentTabs"   # un sous-ensemble
 dotnet run   --project .\src\GUI\ArchiViewer.App  # lancer l’application
 ```

@@ -137,7 +137,7 @@ les écrit sans perte (culture invariante, `R` pour les nombres, énumérations 
 | Importateur | Ordre | Contenu |
 |---|---|---|
 | `JsonDiagramImporter` | 0 | Le JSON d’ArchiViewer, comme Ouvrir, mais sans lien avec le fichier |
-| `DotDiagramImporter` | 10 | Sous-ensemble de DOT (`Import/Dot/` : `DotTokenizer`, `DotReader`) : nœuds, chaînes `a -> b -> c`, attributs par défaut (portée des sous-graphes), `label` (`\n`, `\N`, enregistrements, HTML simple), `shape`, `color` / `fillcolor` / `fontcolor` (`ColorMatcher` : couleur la plus proche de la palette), `style`, `penwidth`, `width` / `height`, `pos`, `dir`, `cluster` → groupe (2 formes au moins) |
+| `DotDiagramImporter` | 10 | Sous-ensemble de DOT (`Import/Dot/` : `DotTokenizer`, `DotReader`) : nœuds, chaînes `a -> b -> c`, attributs par défaut (portée des sous-graphes), `label` (`\n`, `\N`, enregistrements, HTML simple), `shape` (dont `triangle`, `hexagon`, `octagon`, `parallelogram`, `cylinder`, `tab` → document ; le nuage n’a pas d’équivalent DOT et s’exporte en `ellipse`), `color` / `fillcolor` / `fontcolor` (`ColorMatcher` : couleur la plus proche de la palette), `style`, `penwidth`, `width` / `height`, `pos`, `dir`, `cluster` → groupe (2 formes au moins) |
 | `GraphMlDiagramImporter` | 20 | Clés reconnues par leur nom, sans casse ; clés inconnues ignorées ; `edgedefault` et `directed` |
 | `CsvDiagramImporter` | 30 | Séparateur « ; », « , » ou tabulation ; en-têtes sans casse ni accents, alias français (`Titre`, `Cible`, `Libellé`…) ; sans colonne `type`, une ligne avec source et cible est un lien ; extrémités par identifiant puis par titre, formes créées au besoin |
 

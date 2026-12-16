@@ -1,0 +1,114 @@
+<UserControl x:Class="ArchiViewer.UI.Views.Replay.OptimizationReplayView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:diagram="clr-namespace:ArchiViewer.UI.Views.Diagram"
+             xmlns:local="clr-namespace:ArchiViewer.UI.Views.Replay">
+    <!-- Relecture d’une optimisation : le diagramme rejoué (une copie, en lecture seule), le graphique des coûts,
+         la barre de lecture et la légende des pistes. DataContext : ReplaySession. -->
+    <UserControl.Resources>
+        <local:ReplayColorConverter x:Key="ReplayColor"/>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource ThemeCanvasSurfaceBrush}" CornerRadius="14">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="16,10,12,6">
+                <Button DockPanel.Dock="Right" Content="Fermer" Command="{Binding Player.CloseCommand}" Padding="14,3"
+                        ToolTip="Revenir au diagramme"/>
+                <CheckBox DockPanel.Dock="Right" Content="Recadrer automatiquement" Margin="0,0,14,0" VerticalAlignment="Center"
+                          IsChecked="{Binding AutoFit}" Foreground="{DynamicResource ThemePrimaryTextBrush}"
+                          ToolTip="Garder tout le diagramme visible à chaque image ; zoomer ou déplacer la vue coupe le recadrage"/>
+                <TextBlock DockPanel.Dock="Right" Text="Glisser : déplacer la vue · Ctrl + molette : zoomer" Margin="0,0,14,0"
+                           VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
+                <TextBlock Text="{Binding Player.Title}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                           Foreground="{DynamicResource ThemePrimaryTextBrush}"/>
+            </DockPanel>
+
+            <!-- Vue libre : toucher la souris ou la molette coupe le recadrage automatique. -->
+            <diagram:DiagramSurface Grid.Row="1" DataContext="{Binding Diagram}"
+                                    PreviewMouseDown="Surface_PreviewMouseDown" PreviewMouseWheel="Surface_PreviewMouseWheel"/>
+            <Border Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,12" Padding="16,8"
+                    CornerRadius="10" Background="{DynamicResource ThemeSurfaceBrush}" BorderThickness="1"
+                    BorderBrush="{DynamicResource Accent}"
+                    Visibility="{Binding Player.IsAtEnd, Converter={StaticResource Visibility}}">
+                <TextBlock Text="{Binding Player.EndMessage}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="760"
+                           Foreground="{DynamicResource ThemePrimaryTextBrush}"/>
+            </Border>
+
+            <Grid Grid.Row="2" Height="270" Margin="12,0,12,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="300"/>
+                </Grid.ColumnDefinitions>
+
+                <DockPanel Grid.Column="0" Margin="0,0,10,0">
+                    <DockPanel DockPanel.Dock="Top" Margin="2,0,0,4">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Player.CostText}" FontSize="12"
+                                   Foreground="{DynamicResource ThemePrimaryTextBrush}"/>
+                        <TextBlock Text="{Binding Player.StageText}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource ThemePrimaryTextBrush}"/>
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                        <Button Content="⏮" MinWidth="34" Padding="6,3" Command="{Binding Player.FirstCommand}" ToolTip="Première image"/>
+                        <Button Content="◀" FontSize="11" MinWidth="34" Padding="6,3" Margin="4,0,0,0" Command="{Binding Player.PreviousCommand}" ToolTip="Image précédente"/>
+                        <Button Content="{Binding Player.PlayPauseLabel}" MinWidth="34" Padding="6,3" Margin="4,0,0,0" Command="{Binding Player.PlayPauseCommand}"
+                                ToolTip="Lecture ou pause"/>
+                        <Button Content="▶" FontSize="11" MinWidth="34" Padding="6,3" Margin="4,0,0,0" Command="{Binding Player.NextCommand}" ToolTip="Image suivante"/>
+                        <Button Content="⏭" MinWidth="34" Padding="6,3" Margin="4,0,0,0" Command="{Binding Player.LastCommand}" ToolTip="Dernière image"/>
+                        <ComboBox DockPanel.Dock="Right" Width="64" Margin="8,0,0,0" ItemsSource="{Binding Player.Speeds}"
+                                  SelectedItem="{Binding Player.Speed}" ItemStringFormat="×{0}" ToolTip="Vitesse"/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Player.PositionText}" Margin="10,0,0,0" FontSize="12"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
+                        <Slider Margin="10,0,0,0" VerticalAlignment="Center" Minimum="0" Maximum="{Binding Player.MaximumPosition}"
+                                Value="{Binding Player.Position}" SmallChange="1" LargeChange="5"/>
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="{x:Static local:OptimizationReplayView.Rule}" FontSize="11" Margin="2,4,0,0"
+                               TextWrapping="Wrap" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
+                    <Border CornerRadius="8" ClipToBounds="True">
+                        <local:CostChartView Chart="{Binding Player.Chart}" Animated="{Binding Player.Animated}"/>
+                    </Border>
+                </DockPanel>
+
+                <DockPanel Grid.Column="1">
+                    <TextBlock DockPanel.Dock="Top" Text="Pistes : cochez pour comparer, cliquez un nom pour l’animer" FontSize="11"
+                               TextWrapping="Wrap" Margin="2,0,0,4" Foreground="{DynamicResource ThemeSecondaryTextBrush}"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Player.Chart.Series}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,1">
+                                        <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsChecked}" VerticalAlignment="Center"
+                                                  ToolTip="Afficher les courbes de cette piste"/>
+                                        <Rectangle DockPanel.Dock="Left" Width="12" Height="12" RadiusX="3" RadiusY="3" Margin="4,0,6,0"
+                                                   VerticalAlignment="Center" Fill="{Binding ColorIndex, Converter={StaticResource ReplayColor}}"/>
+                                        <Button Command="{Binding DataContext.Player.AnimateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" HorizontalContentAlignment="Left" Padding="4,2"
+                                                Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="{Binding Summary}">
+                                            <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ThemePrimaryTextBrush}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsAnimated}" Value="True">
+                                                                <Setter Property="FontWeight" Value="Bold"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Button>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

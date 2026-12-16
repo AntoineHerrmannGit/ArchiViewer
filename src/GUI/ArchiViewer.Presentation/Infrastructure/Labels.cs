@@ -12,7 +12,14 @@ public static class Labels
         new(DiagramShapeKind.Ellipse, "Ellipse"),
         new(DiagramShapeKind.Diamond, "Losange"),
         new(DiagramShapeKind.Text, "Texte"),
-        new(DiagramShapeKind.Note, "Note")
+        new(DiagramShapeKind.Note, "Note"),
+        new(DiagramShapeKind.Triangle, "Triangle"),
+        new(DiagramShapeKind.Hexagon, "Hexagone"),
+        new(DiagramShapeKind.Octagon, "Octogone"),
+        new(DiagramShapeKind.Parallelogram, "Parallélogramme"),
+        new(DiagramShapeKind.Cylinder, "Cylindre"),
+        new(DiagramShapeKind.Document, "Document"),
+        new(DiagramShapeKind.Cloud, "Nuage")
     ];
 
     /// <summary>Formes proposées pour une forme qui a un logo : les mêmes, plus l’icône.</summary>

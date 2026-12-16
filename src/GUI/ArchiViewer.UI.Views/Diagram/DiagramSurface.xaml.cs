@@ -29,6 +29,9 @@ public partial class DiagramSurface : UserControl
     private bool _navigationReady;
     private bool _isExpanding;
     private bool _recenterPending;
+
+    /// <summary>Zone demandée avant que la vue ait une taille : montrée à la place du recentrage.</summary>
+    private Rect2D? _pendingArea;
     private bool _isPanning;
     private Point _panLastPosition;
     private Point _lastPointerPosition;
@@ -66,6 +69,7 @@ public partial class DiagramSurface : UserControl
         {
             _diagram.PropertyChanged -= Diagram_PropertyChanged;
             _diagram.RecenterRequested -= Diagram_RecenterRequested;
+            _diagram.ShowAreaRequested -= Diagram_ShowAreaRequested;
             _diagram.SelectionChanged -= Diagram_ContentChanged;
             _diagram.DocumentChanged -= Diagram_ContentChanged;
         }
@@ -81,6 +85,7 @@ public partial class DiagramSurface : UserControl
 
         _diagram.PropertyChanged += Diagram_PropertyChanged;
         _diagram.RecenterRequested += Diagram_RecenterRequested;
+        _diagram.ShowAreaRequested += Diagram_ShowAreaRequested;
         _diagram.SelectionChanged += Diagram_ContentChanged;
         _diagram.DocumentChanged += Diagram_ContentChanged;
         UpdateCursors();
@@ -113,7 +118,15 @@ public partial class DiagramSurface : UserControl
                 return;
             }
             Scroller.UpdateLayout();
-            Recenter();
+            if (_pendingArea is { } area)
+            {
+                _pendingArea = null;
+                ShowArea(area);
+            }
+            else
+            {
+                Recenter();
+            }
             _navigationReady = true;
         });
     }

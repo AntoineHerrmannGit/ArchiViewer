@@ -58,8 +58,8 @@ public sealed class LayoutChoiceTests
         fixture.Shell.Toolbox.Layout.EngineChoiceRequested += (_, _) => raised = true;
 
         fixture.Shell.Toolbox.ChooseOptimizerCommand.Execute(null);
-        while (fixture.Diagram.IsBusy)
-            await Task.Delay(10);
+        // Attendre la tâche lancée, pas « IsBusy » : l’optimisation peut ne pas avoir encore commencé ici.
+        await Assert.IsType<Task>(fixture.Shell.Toolbox.Layout.Command.ExecutionTask, exactMatch: false);
 
         Assert.False(raised);
         Assert.All(fixture.Diagram.Editor.Document.Nodes, node => Assert.Equal(500, node.Y));

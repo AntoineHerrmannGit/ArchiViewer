@@ -18,8 +18,8 @@ public sealed class ShapeLibraryCatalogTests
     public void BibliothequesFournies_DansLOrdre()
     {
         var catalog = BuiltIn();
-        Assert.Equal(["Infrastructure", "Clients", "Sécurité et suivi"], catalog.Libraries.Select(library => library.Name));
-        Assert.Equal(21, catalog.Libraries.Sum(library => library.Templates.Count));
+        Assert.Equal(["Formes de base", "Infrastructure", "Clients", "Sécurité et suivi", "Structure de code", "Décisions et pipelines"], catalog.Libraries.Select(library => library.Name));
+        Assert.Equal(12 + 21 + 15 + 19, catalog.Libraries.Sum(library => library.Templates.Count));
     }
 
     [Fact]
@@ -29,8 +29,21 @@ public sealed class ShapeLibraryCatalogTests
         {
             Assert.False(string.IsNullOrWhiteSpace(template.Name));
             Assert.True(IconPath.IsValid(template.IconData), template.Id);
-            Assert.Equal(DiagramShapeKind.Icon, template.CreateNode().Shape);
+            var expected = template switch
+            {
+                BasicShapeTemplate basic => basic.Shape,
+                NoteTemplate => DiagramShapeKind.Note,
+                _ => DiagramShapeKind.Icon
+            };
+            Assert.Equal(expected, template.CreateNode().Shape);
         }
+    }
+
+    [Fact]
+    public void BibliothequesFournies_NomsDeTuilesUniques()
+    {
+        var names = BuiltIn().Libraries.SelectMany(library => library.Templates).Select(template => template.Name).ToArray();
+        Assert.Equal(names.Length, names.Distinct(StringComparer.CurrentCultureIgnoreCase).Count());
     }
 
     [Fact]

@@ -25,7 +25,7 @@ public sealed class AddPreparedNodeTests
     [Fact]
     public void SansCascade_CentreExactementSurLePoint()
     {
-        Editor.AddNode(DiagramShapeKind.Rectangle, new Point2D(500, 500), new Size2D(1800, 1100));
+        Editor.AddShape(DiagramShapeKind.Rectangle, new Point2D(500, 500), new Size2D(1800, 1100));
         var node = Editor.AddNode(Prepared(), new Point2D(400, 300), new Size2D(1800, 1100), cascade: false);
 
         Assert.Equal((400 - 90d, 300 - 65d), (node.X, node.Y));
@@ -39,7 +39,7 @@ public sealed class AddPreparedNodeTests
     [Fact]
     public void AvecCascade_DecaleCommeLaBoiteAOutils()
     {
-        Editor.AddNode(DiagramShapeKind.Rectangle, new Point2D(500, 500), new Size2D(1800, 1100));
+        Editor.AddShape(DiagramShapeKind.Rectangle, new Point2D(500, 500), new Size2D(1800, 1100));
         var node = Editor.AddNode(Prepared(), new Point2D(400, 300), new Size2D(1800, 1100), cascade: true);
         Assert.Equal((400 - 90d + 35, 300 - 65d + 35), (node.X, node.Y));
     }

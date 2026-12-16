@@ -46,7 +46,7 @@ public sealed class ImportTests : IDisposable
     [Fact]
     public async Task Import_AvecPositions_NOptimisePas_EtGardeLOngletModifie()
     {
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         _fixture.Dialogs.OpenResults.Enqueue(Write("t.csv", "type;id;title;x;y\nforme;a;A;10;10\nforme;b;B;300;10\n"));
 
         await _fixture.Shell.ImportAsync(GetImporter("csv"));

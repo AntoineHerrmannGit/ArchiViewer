@@ -50,6 +50,7 @@ LayoutCommand (Presentation/Toolbox) : moteur conseillé pour la nature du diagr
     → copie du document → ILayoutEngine.Compute (fil d’arrière-plan)
   → DiagramEditor.ApplyLayout              une entrée d’historique : un Ctrl+Z annule tout
   → LayoutCommand.Describe → barre d’état  bilan : croisements, liens sous une forme, liens trop près…
+  → DiagramViewModel.LastOptimization      enregistrement gardé pour « Visualiser l’optimisation »
 ```
 
 Le moteur travaille sur une **copie** : le document vivant ne change qu’à la fin, dans le fil de l’interface. Un
@@ -73,6 +74,29 @@ réduction des croisements, placement horizontal, tracé des liens entre étages
 **Une seule mesure des défauts.** Croisements, liens sous une forme et liens trop près sont mesurés partout par
 `LinkFaults` (`Geometry/Edges`) : au dessin, dans l’arbre (`LayoutQuality`) et dans le physique
 (`LayoutEvaluator`). Un défaut compté par l’optimiseur est donc un défaut visible à l’écran.
+
+**Enregistrement du calcul** (`Layout/Recording`) : `LayoutCommand` passe `LayoutRecording.Default` à `Compute`. Le
+moteur rend une `LayoutTrace` : des *pistes* (un départ, un affinage, la finition), chacune faite d’*images*
+(itération, étape, positions, note `LayoutCost`), au plus 60 par piste (`FrameThinning`), et le chemin retenu.
+L’enregistrement ne fait que lire : le résultat est le même avec ou sans lui. Le physique note ses départs avec le
+tracé de recherche (sa propre mesure, `LayoutTrack.Measure`), le reste avec le tracé dessiné.
+
+**Courbes en direct** : `LayoutRecording.Live` reçoit, pendant le calcul et depuis plusieurs fils, la note de chaque
+image dont le moteur connaît déjà la note (`LayoutLivePoint` ; physique seulement, l’arbre ne note ses ordres qu’après
+le tracé). `LiveCostCurves` (Presentation/Replay) les accumule et refait le graphique toutes les 250 ms sur le fil de
+l’interface ; `DiagramViewModel.LiveCurves` l’expose au voile « occupé » le temps du calcul.
+
+**Relecture** (`Presentation/Replay`) :
+
+```text
+LayoutCommand.ReplayCommand → ReplaySession          copie du diagramme d’avant, dans un DiagramViewModel à part
+  → OptimizationReplayViewModel                      chemin d’images, minuterie, glissement entre deux images
+      → CostChartViewModel                           échelles communes, courbes jusqu’à la position du lecteur
+  → DisplayedChanged → DiagramEditor.PreviewLayout   aperçu sans historique
+      → AutoFit : DiagramViewModel.RequestShowArea → DiagramSurface.ShowArea (zoom ≤ 100 %, toutes les formes)
+  copie en lecture seule (IsViewOnly : mode main, sans menu) ; CanvasShifted décale les images suivantes
+Vue : UI.Views/Replay (OptimizationReplayView, CostChartView), par-dessus le diagramme (DocumentHostView)
+```
 
 À lire ensuite : [Moteur physique](mise-en-page-physique.md), [Moteur « Arbre »](mise-en-page-arbre.md).
 

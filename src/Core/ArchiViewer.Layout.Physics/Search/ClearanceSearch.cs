@@ -1,6 +1,7 @@
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
+using ArchiViewer.Layout.Physics.Recording;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -25,7 +26,7 @@ internal static class ClearanceSearch
     /// </summary>
     public static (LayoutScore Score, int Near, int VisibleCrossings) Apply(
         LayoutModel model, LayoutScore current, Func<LayoutEvaluator> evaluator, PhysicsLayoutOptions options,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, TrackRecorder? recorder = null)
     {
         var start = evaluator();
         var startRoutes = start.BuildRoutes();
@@ -49,6 +50,7 @@ internal static class ClearanceSearch
                         model.MoveBody(body, shift.X, shift.Y);
                     model.SyncSatellites();
                     evaluations++;
+                    recorder?.Advance(1);
 
                     // Un seul calcul des tracés pour les trois mesures de la disposition essayée.
                     var trial = evaluator();
@@ -62,6 +64,7 @@ internal static class ClearanceSearch
                         near = trialNear;
                         visible = trialVisible;
                         improved = true;
+                        recorder?.Record(model, RecordedStages.Clearance, current);
                         break;
                     }
                     model.Restore(snapshot);

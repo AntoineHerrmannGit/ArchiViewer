@@ -334,9 +334,14 @@ internal sealed class LayoutModel
     {
         var left = Enumerable.Range(0, Count).Min(index => CenterX[index] - Width[index] / 2);
         var top = Enumerable.Range(0, Count).Min(index => CenterY[index] - Height[index] / 2);
-        var shiftX = Math.Max(0, -left);
-        var shiftY = Math.Max(0, -top);
+        return Positions(Math.Max(0, -left), Math.Max(0, -top));
+    }
 
+    /// <summary>Coins supérieurs gauches des formes, sans décalage (coordonnées éventuellement négatives).</summary>
+    public Dictionary<Guid, Point2D> ToRawPositions() => Positions(0, 0);
+
+    private Dictionary<Guid, Point2D> Positions(double shiftX, double shiftY)
+    {
         var positions = new Dictionary<Guid, Point2D>(Count);
         for (var index = 0; index < Count; index++)
         {

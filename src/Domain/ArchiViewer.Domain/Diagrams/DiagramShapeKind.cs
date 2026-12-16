@@ -15,5 +15,26 @@ public enum DiagramShapeKind
     /// Icône : le logo (<see cref="DiagramNode.Icon"/>) est la forme elle-même, sans fond ni contour, avec le titre
     /// dessous. Le logo prend la couleur du contour.
     /// </summary>
-    Icon
+    Icon,
+
+    /// <summary>Triangle, pointe en haut.</summary>
+    Triangle,
+
+    /// <summary>Hexagone, côtés plats en haut et en bas.</summary>
+    Hexagon,
+
+    /// <summary>Octogone, comme le panneau « STOP ».</summary>
+    Octagon,
+
+    /// <summary>Parallélogramme : données, entrée et sortie.</summary>
+    Parallelogram,
+
+    /// <summary>Cylindre : base de données, stockage.</summary>
+    Cylinder,
+
+    /// <summary>Document : bord inférieur ondulé.</summary>
+    Document,
+
+    /// <summary>Nuage : Internet, service externe.</summary>
+    Cloud
 }

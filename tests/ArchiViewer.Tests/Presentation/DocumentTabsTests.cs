@@ -35,7 +35,7 @@ public sealed class DocumentTabsTests : IDisposable
     public void Nouveau_OuvreUnOngletSansToucherAuxAutres()
     {
         var first = _fixture.Shell.ActiveDocument;
-        first.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        first.Diagram.AddShape(DiagramShapeKind.Rectangle);
 
         _fixture.Shell.NewCommand.Execute(null);
 
@@ -67,7 +67,7 @@ public sealed class DocumentTabsTests : IDisposable
     public void Ouvrir_AjouteUnOngletApresLOngletActifSiCeluiCiEstModifie()
     {
         var first = _fixture.Shell.ActiveDocument;
-        first.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        first.Diagram.AddShape(DiagramShapeKind.Rectangle);
         _fixture.Dialogs.OpenResults.Enqueue(TestServices.DemoPath);
 
         _fixture.Shell.OpenCommand.Execute(null);
@@ -103,7 +103,7 @@ public sealed class DocumentTabsTests : IDisposable
         var notified = new List<string?>();
         document.PropertyChanged += (_, e) => notified.Add(e.PropertyName);
 
-        document.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        document.Diagram.AddShape(DiagramShapeKind.Rectangle);
 
         Assert.True(document.IsDirty);
         Assert.Equal("Diagramme sans titre*", document.TabTitle);
@@ -115,7 +115,7 @@ public sealed class DocumentTabsTests : IDisposable
     {
         var shell = _fixture.Shell;
         var first = shell.ActiveDocument;
-        first.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        first.Diagram.AddShape(DiagramShapeKind.Rectangle);
         shell.NewCommand.Execute(null);
 
         Assert.False(shell.UndoCommand.CanExecute(null));
@@ -165,7 +165,7 @@ public sealed class DocumentTabsTests : IDisposable
     public void Fermer_DemandeConfirmationSiModifie()
     {
         var shell = _fixture.Shell;
-        shell.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        shell.Diagram.AddShape(DiagramShapeKind.Rectangle);
         shell.NewCommand.Execute(null);
         var modified = shell.Documents[0];
         _fixture.Dialogs.ConfirmResult = false;
@@ -217,7 +217,7 @@ public sealed class DocumentTabsTests : IDisposable
         var shell = _fixture.Shell;
         shell.NewCommand.Execute(null);
         var closed = shell.ActiveDocument;
-        closed.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        closed.Diagram.AddShape(DiagramShapeKind.Rectangle);
         var node = closed.Diagram.Nodes.Single();
         _fixture.Dialogs.ConfirmResult = true;
         shell.CloseCommand.Execute(null);
@@ -326,7 +326,7 @@ public sealed class DocumentTabsTests : IDisposable
         var path = CopyOfDemo("Source.json");
         _fixture.Dialogs.OpenResults.Enqueue(path);
         _fixture.Shell.OpenCommand.Execute(null);
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         var nodes = _fixture.Diagram.Editor.Document.Nodes.Count;
 
         _fixture.Shell.SaveCommand.Execute(null);

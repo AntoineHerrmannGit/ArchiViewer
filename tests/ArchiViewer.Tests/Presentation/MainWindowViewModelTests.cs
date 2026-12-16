@@ -27,7 +27,7 @@ public sealed class MainWindowViewModelTests : IDisposable
     public void Enregistrer_DemandeUnFichier_NommeLeDocument_EtLeMemorise()
     {
         var shell = _fixture.Shell;
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         var path = _fixture.Directory.File("Mon schéma.json");
         _fixture.Dialogs.SaveResults.Enqueue(path);
 
@@ -93,7 +93,7 @@ public sealed class MainWindowViewModelTests : IDisposable
     public void ExportDot_EcritLeFichier()
     {
         var shell = _fixture.Shell;
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         var path = _fixture.Directory.File("schema.dot");
         _fixture.Dialogs.SaveResults.Enqueue(path);
 
@@ -110,7 +110,7 @@ public sealed class MainWindowViewModelTests : IDisposable
         var shell = _fixture.Shell;
         Assert.False(shell.UndoCommand.CanExecute(null));
 
-        _fixture.Diagram.AddNode(DiagramShapeKind.Rectangle);
+        _fixture.Diagram.AddShape(DiagramShapeKind.Rectangle);
         Assert.True(shell.UndoCommand.CanExecute(null));
 
         shell.UndoCommand.Execute(null);

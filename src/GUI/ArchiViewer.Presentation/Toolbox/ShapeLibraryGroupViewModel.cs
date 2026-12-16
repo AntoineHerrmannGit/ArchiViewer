@@ -3,8 +3,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace ArchiViewer.Presentation.Toolbox;
 
 /// <summary>
-/// Bibliothèque affichée dans la boîte à outils, réduite aux modèles qui répondent à la recherche. Repliée par défaut ;
-/// dépliée d’office pendant une recherche, pour montrer les modèles trouvés.
+/// Bibliothèque affichée dans la boîte à outils, réduite aux modèles qui répondent à la recherche. Repliée par défaut
+/// (sauf la première) ; dépliée d’office pendant une recherche, pour montrer les modèles trouvés.
 /// </summary>
 public sealed class ShapeLibraryGroupViewModel(string name, IReadOnlyList<ShapeTemplateItemViewModel> items, bool isExpanded = false)
     : ObservableObject

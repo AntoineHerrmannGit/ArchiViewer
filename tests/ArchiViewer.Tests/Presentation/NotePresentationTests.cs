@@ -21,7 +21,7 @@ public sealed class NotePresentationTests : IDisposable
     [Fact]
     public void AjouterUneNote_SelectionneeAvecSesProprietes()
     {
-        Diagram.AddNoteCommand.Execute(null);
+        Diagram.AddShape(DiagramShapeKind.Note);
 
         var node = Assert.Single(Diagram.Nodes).Node;
         Assert.True(node.IsNote);

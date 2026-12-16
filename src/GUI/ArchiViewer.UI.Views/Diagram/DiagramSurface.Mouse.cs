@@ -101,6 +101,11 @@ public partial class DiagramSurface
     {
         if (Diagram is not { } diagram)
             return;
+        if (diagram.IsViewOnly)
+        {
+            e.Handled = true;
+            return;
+        }
 
         var items = FindAncestor<NodeElement>(e.OriginalSource) is { Node: { } node }
             ? diagram.OpenNodeContextMenu(node.Id)

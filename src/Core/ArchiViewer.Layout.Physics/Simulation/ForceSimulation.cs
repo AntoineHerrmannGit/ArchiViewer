@@ -51,14 +51,20 @@ internal sealed class ForceSimulation(LayoutModel model, PhysicsLayoutOptions op
         _iterationsSinceRoutes = 0;
     }
 
-    /// <summary>Exécute <paramref name="iterations"/> itérations, la température baissant linéairement.</summary>
-    public void Run(int iterations, double startTemperature, double endTemperature, CancellationToken cancellationToken)
+    /// <summary>
+    /// Exécute <paramref name="iterations"/> itérations, la température baissant linéairement ;
+    /// <paramref name="stepped"/>, facultatif, est appelé après chacune avec son rang.
+    /// </summary>
+    public void Run(
+        int iterations, double startTemperature, double endTemperature, CancellationToken cancellationToken,
+        Action<int>? stepped = null)
     {
         for (var iteration = 0; iteration < iterations; iteration++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var progress = iterations <= 1 ? 1 : (double)iteration / (iterations - 1);
             Step(startTemperature + (endTemperature - startTemperature) * progress);
+            stepped?.Invoke(iteration);
         }
     }
 

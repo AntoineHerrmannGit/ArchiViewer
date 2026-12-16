@@ -9,7 +9,7 @@ namespace ArchiViewer.Editing.Text;
 public static class TextNodeSizing
 {
     /// <summary>Hauteur initiale d’une forme « Texte » avant mesure.</summary>
-    public const double InitialHeight = 24;
+    public const double InitialHeight = DiagramNodeFactory.TextHeight;
 
     /// <summary>Marge intérieure de chaque côté d’une forme « Texte ».</summary>
     public const double Padding = 4;
@@ -51,7 +51,7 @@ public static class TextNodeSizing
     public static double GetNoteBodyTop(DiagramNode node, INodeTextMeasurer measurer)
     {
         var title = Math.Max(NoteLayout.MinimumTitleHeight,
-            measurer.MeasureHeight(node.Title, NoteLayout.ContentWidth(node.Width)));
+            measurer.MeasureHeight(node.Title, NoteLayout.TitleWidth(node.Width, node.Icon is not null)));
         return NoteLayout.Padding + title + NoteLayout.SeparatorSpacing;
     }
 }

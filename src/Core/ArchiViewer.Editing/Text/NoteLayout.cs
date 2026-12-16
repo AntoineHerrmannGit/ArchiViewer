@@ -1,3 +1,5 @@
+using ArchiViewer.Domain.Diagrams;
+
 namespace ArchiViewer.Editing.Text;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace ArchiViewer.Editing.Text;
 public static class NoteLayout
 {
     /// <summary>Largeur d’une nouvelle note.</summary>
-    public const double DefaultWidth = 220;
+    public const double DefaultWidth = DiagramNodeFactory.NoteWidth;
 
     /// <summary>Marge intérieure de chaque côté.</summary>
     public const double Padding = 10;
@@ -28,6 +30,21 @@ public static class NoteLayout
     public const double MinimumTitleHeight = 19;
     public const double MinimumBodyHeight = 16;
 
+    /// <summary>Côté du logo facultatif d’une note (<see cref="DiagramNode.Icon"/>), à gauche du titre.</summary>
+    public const double LogoSize = 16;
+
+    /// <summary>Espace entre le logo et le titre.</summary>
+    public const double LogoGap = 6;
+
     /// <summary>Largeur disponible pour le texte.</summary>
     public static double ContentWidth(double nodeWidth) => Math.Max(1, nodeWidth - 2 * Padding);
+
+    /// <summary>Retrait du titre : la place du logo, s’il y en a un.</summary>
+    public static double TitleIndent(bool hasLogo) => hasLogo ? LogoSize + LogoGap : 0;
+
+    /// <summary>Largeur disponible pour le titre, logo déduit.</summary>
+    public static double TitleWidth(double nodeWidth, bool hasLogo) => Math.Max(1, ContentWidth(nodeWidth) - TitleIndent(hasLogo));
+
+    /// <summary>Haut du logo : centré sur la première ligne du titre.</summary>
+    public const double LogoTop = Padding + (MinimumTitleHeight - LogoSize) / 2;
 }

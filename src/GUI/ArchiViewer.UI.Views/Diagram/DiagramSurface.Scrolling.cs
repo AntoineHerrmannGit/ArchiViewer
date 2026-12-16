@@ -57,11 +57,58 @@ public partial class DiagramSurface
         Recenter();
     }
 
-    /// <summary>Agrandit le canevas autour des formes, puis centre la vue sur leur centre moyen.</summary>
+    /// <summary>Marge laissée autour d’une zone montrée en entier, en pixels de la vue.</summary>
+    private const double ShowAreaMargin = 40;
+
+    /// <summary>
+    /// Montre toute la zone demandée, centrée : zoom ajusté (jamais au-delà de 100 %), canevas agrandi s’il le faut.
+    /// </summary>
+    private void Diagram_ShowAreaRequested(object? sender, Rect2D area)
+    {
+        if (!IsVisible || !_navigationReady || Scroller.ViewportWidth <= 0 || Scroller.ViewportHeight <= 0)
+        {
+            _pendingArea = area;
+            _recenterPending = true;
+            return;
+        }
+        ShowArea(area);
+    }
+
+    private void ShowArea(Rect2D area)
+    {
+        if (Diagram is not { } diagram || Scroller.ViewportWidth <= 0 || Scroller.ViewportHeight <= 0)
+            return;
+
+        var viewport = new Size2D(Scroller.ViewportWidth, Scroller.ViewportHeight);
+        var fit = Math.Min(
+            (viewport.Width - 2 * ShowAreaMargin) / Math.Max(1, area.Width),
+            (viewport.Height - 2 * ShowAreaMargin) / Math.Max(1, area.Height));
+        RunExpanding(() =>
+        {
+            var zoom = diagram.SetZoom(Math.Min(1, fit));
+            var center = new Point2D(area.X + area.Width / 2, area.Y + area.Height / 2);
+            var growth = CanvasExtent.ForView(
+                center, new Point2D(viewport.Width / 2, viewport.Height / 2), viewport, zoom, diagram.CanvasSize);
+            diagram.ExpandCanvas(growth);
+            Scroller.UpdateLayout();
+            Scroller.ScrollToHorizontalOffset((center.X + growth.PrependX) * zoom - viewport.Width / 2);
+            Scroller.ScrollToVerticalOffset((center.Y + growth.PrependY) * zoom - viewport.Height / 2);
+        });
+    }
+
+    /// <summary>
+    /// Agrandit le canevas autour des formes, puis centre la vue sur leur centre moyen. Un diagramme seulement regardé
+    /// (relecture) est montré en entier.
+    /// </summary>
     private void Recenter()
     {
         if (Diagram is not { } diagram)
             return;
+        if (diagram.IsViewOnly && CanvasExtent.GetContentBounds(diagram.Editor.Document.Nodes) is { } content)
+        {
+            ShowArea(content);
+            return;
+        }
 
         var viewport = new Size2D(Scroller.ViewportWidth, Scroller.ViewportHeight);
         var growth = CanvasExtent.ForContent(CanvasExtent.GetContentBounds(diagram.Editor.Document.Nodes), viewport, diagram.Zoom, diagram.CanvasSize);

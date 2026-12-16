@@ -1,6 +1,7 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Primitives;
 using ArchiViewer.Layout;
+using ArchiViewer.Layout.Recording;
 
 namespace ArchiViewer.Tests.Support;
 
@@ -24,7 +25,8 @@ internal sealed class GatedLayoutEngine : ILayoutEngine, IDisposable
     public LayoutResult Compute(
         DiagramDocument document,
         CancellationToken cancellationToken = default,
-        IProgress<LayoutProgress>? progress = null)
+        IProgress<LayoutProgress>? progress = null,
+        LayoutRecording? recording = null)
     {
         if (ProgressToReport is { } update)
             progress?.Report(update);

@@ -9,7 +9,9 @@ puis le type ou le fichier où il vit.
 |---|---|---|
 | **Diagramme** | Le document d’un onglet : titre, nature, formes, liens | `DiagramDocument` |
 | **Nature** | « Dessin » (libre) ou « Dépendances » (aucun cycle permis) | `DiagramKind` |
-| **Forme** | Rectangle, ellipse, losange, texte, note ou icône du canevas | `DiagramNode`, `DiagramShapeKind` |
+| **Forme** | Élément du canevas : rectangle, ellipse, losange, triangle, hexagone, octogone, parallélogramme, cylindre, document, nuage, texte, note ou icône | `DiagramNode`, `DiagramShapeKind` |
+| **Contour** | Tout ce que la géométrie et le rendu savent d’un type de forme : dessin, contour où s’arrêtent les liens, défauts | `ShapeOutline`, `ShapeOutlines.For` |
+| **Contour proportionnel** | Contour défini par son seul tracé, qui suit la taille de la forme | `ProportionalOutline` |
 | **Note** | Forme à deux zones : un titre et un texte, séparés par un trait facultatif | `Body`, `ShowBodySeparator`, `NoteLayout` |
 | **Icône** | Forme sans cadre : un logo vectoriel (tracé dans un carré de 24 × 24) et un titre dessous | `DiagramNode.Icon`, `IconLayout` |
 | **Lien** | Relation dessinée d’**une** source vers **une** cible | `DiagramEdge` |
@@ -78,6 +80,12 @@ Ils sont mesurés partout par les mêmes règles : `LinkFaults`.
 | **Recuit** | Recherche qui accepte parfois un mouvement moins bon, de moins en moins souvent, pour sortir d’un minimum local | `AnnealingSearch` |
 | **Affinage** | Seconde phase : reprise de la meilleure disposition avec le tracé dessiné | `PhysicsLayoutEngine.Refine` |
 | **Dégagement** | Dernière passe : éloigner les liens trop près d’une forme | `ClearanceSearch` |
+| **Enregistrement** | Ce que le moteur garde de son calcul pour la relecture : pistes, images, chemin retenu | `LayoutRecording`, `LayoutTrace` |
+| **Piste** (relecture) | Suite d’images d’un départ, d’un affinage ou de la finition | `LayoutTrack`, `LayoutTrackKind` |
+| **Image** | Une disposition enregistrée : itération, étape, positions, note (fautes graves, croisements, coût) | `LayoutFrame`, `LayoutCost` |
+| **Fautes graves** | Chevauchements et liens sous une forme : ce que les moteurs corrigent avant tout | `LayoutCost.SeriousFaults` |
+| **Courbes en direct** | Graphique des notes publiées pendant le calcul, sous le voile « occupé » | `LayoutLivePoint`, `LiveCostCurves` |
+| **Relecture** | Animation de la dernière optimisation, avec le graphique des coûts de chaque piste | `ReplaySession`, `OptimizationReplayViewModel` |
 | **Étage** | Dans l’arbre de dépendances : une ligne de formes ; un lien va d’un étage vers un étage inférieur | `FloorAssignment` |
 
 ## Édition et interface
@@ -91,4 +99,6 @@ Ils sont mesurés partout par les mêmes règles : `LinkFaults`.
 | **Onglet vierge** | Onglet sans contenu ni historique, remplacé par le prochain fichier ouvert | `DocumentViewModel.IsPristine` |
 | **Page d’accueil** | Contenu d’un nouvel onglet : tuiles et fichiers récents | `StartPageViewModel`, `IStartAction` |
 | **Analyse** | Diagramme produit à partir d’une source extérieure (une solution .NET) | `ICodeAnalyzer`, `AnalysisResult` |
-| **Bibliothèque de formes** | Liste de modèles (icônes) à ajouter au diagramme | `IShapeLibrary`, `ShapeTemplate` |
+| **Bibliothèque de formes** | Groupe de tuiles de la section « Formes » : « Formes de base » (un modèle par type de forme) ou icônes | `IShapeLibrary`, `ShapeTemplate`, `BasicShapesLibrary` |
+| **Modèle** | Tuile d’une bibliothèque : une vignette, un nom, et la forme qu’elle crée | `ShapeTemplate`, `IconTemplate`, `BasicShapeTemplate` |
+| **Valeurs par défaut** | Taille, contour et texte d’une nouvelle forme selon son type | `DiagramNodeFactory` |

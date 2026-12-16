@@ -67,16 +67,26 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 
 ## Formes et textes
 
-- **Ajouter** : choisissez un rectangle, une ellipse, un losange, un texte ou une note dans le menu « Formes de base »
-  de la boîte à outils. Les menus de la boîte à outils sont repliés au départ : un clic sur leur titre les déplie ou
-  les replie, et cet état est commun à tous les onglets.
-- **Bibliothèques** (boîte à outils, menu « Bibliothèques de formes », replié au départ) :
-  - trois bibliothèques, repliées elles aussi : Infrastructure, Clients, Sécurité et suivi ;
-  - une recherche déplie les bibliothèques qui ont des modèles trouvés ;
-  - la zone de recherche filtre les modèles (casse et accents ignorés, par exemple « donnees ») ;
+- **Ajouter** : le menu « Formes » de la boîte à outils (ouvert au départ ; un clic sur son titre le replie ou le
+  déplie, et cet état est commun à tous les onglets) présente toutes les formes de la même manière, par
+  bibliothèque :
+  - « Formes de base », dépliée au départ : rectangle, ellipse, losange, texte, note, triangle, hexagone, octogone,
+    parallélogramme, cylindre, document, nuage ;
+  - Infrastructure, Clients, Sécurité et suivi, Structure de code, Décisions et pipelines, repliées au départ ;
+  - la zone de recherche filtre les modèles par leur nom et leurs mots-clés (casse et accents ignorés, par exemple
+    « donnees », « decision » ou « stop ») et déplie les bibliothèques qui ont des modèles trouvés ; le début du nom
+    d’une bibliothèque (« infra ») la montre en entier si aucun de ses modèles ne correspond directement ;
   - un clic ajoute la forme au centre de la vue ; un glisser-déposer la pose sur le canevas ;
-  - la forme créée est une **icône** : le logo vectoriel est la forme elle-même, sans cadre, et son titre est écrit
-    dessous ;
+  - la forme créée porte le nom de sa tuile pour titre (« Losange », « Base de données »…).
+- **Structure de code** : chaque élément C# (espace de noms, classe, classe abstraite, interface, struct, record,
+  énumération, délégué, attribut, exception, constructeur, méthode, propriété, champ, événement) crée une **note**
+  à la manière d’une classe UML : le logo du genre à gauche du titre, des membres d’exemple dans la zone de texte, le
+  contour (logo compris) à la couleur du genre. On remplace le titre par le nom du type et le texte par ses membres.
+- **Décisions et pipelines** : les formes d’un logigramme, prêtes à l’emploi (Début / Fin, Étape, Décision,
+  Entrée / Sortie, Arrêt), puis les étapes d’un pipeline en icônes (Sous-processus, Déclencheur, Compilation, Tests,
+  Porte de qualité, Approbation, Rejet, Artefact, Déploiement, Attente, Parallèle, Fusion, Boucle, Notification).
+- **Icônes** : les formes d’Infrastructure, Clients, Sécurité et suivi, et les étapes de pipeline, sont des
+  **icônes** : le logo vectoriel est la forme elle-même, sans cadre, et son titre est écrit dessous :
   - le titre se modifie comme celui de toute forme (double-clic, ou panneau des propriétés) ;
   - le panneau des propriétés règle la **couleur du logo** ; une icône sélectionnée est entourée d’un cadre pointillé ;
   - une icône peut devenir un rectangle, une ellipse… puis redevenir une icône : son logo est conservé.
@@ -253,6 +263,32 @@ Ce qu’il faut savoir :
   - Une barre de progression montre l’avancement du calcul, et une ligne l’évolution des défauts depuis le départ,
     par exemple « Croisements de liens : 11 → 7 ; liens sous une forme : 9 → 0 ».
   - L’onglet affiche le symbole ⟳.
+  - Avec la disposition physique, les courbes de coût de chaque départ, puis de chaque affinage, se dessinent en
+    direct sous la barre (mêmes courbes que la relecture ci-dessous, une couleur par piste). Les échelles s’ajustent
+    au fil du calcul.
+
+### Visualiser l’optimisation
+
+Après une optimisation, même sans meilleure disposition trouvée, le bouton **▶ Visualiser l’optimisation** rejoue
+les étapes suivies par le moteur, par-dessus le diagramme. Le diagramme n’est pas modifié ; **Fermer** y revient.
+Une nouvelle optimisation ou la fermeture de l’onglet oublie l’enregistrement précédent.
+
+- **Animation** : les formes glissent d’une image à la suivante. La barre de lecture permet la lecture ou la pause,
+  l’image précédente ou suivante, la première ou la dernière, une vitesse de ×0,5 à ×4, et le curseur se déplace à
+  la main. Au-dessus, l’étape en cours (« Départ 3 : actuelle, espacement × 1,5 · Recuit ») et sa note.
+- **Vue** : **Recadrer automatiquement** (coché à l’ouverture) garde tout le diagramme visible à chaque image, même
+  quand il s’étale. Glisser déplace la vue, Ctrl + molette zoome, comme les boutons de zoom ; toucher la vue décoche
+  le recadrage, la case le rétablit. Le diagramme rejoué ne se modifie pas.
+- **Graphique** : il se construit au fil de la lecture.
+  - En haut, les **fautes graves** (chevauchements, liens sous une forme), en marches.
+  - En bas, le **coût** réduit entre 0 (le plus bas de toute l’optimisation) et 1 (le plus haut).
+  - Le meilleur est celui qui a le moins de fautes graves ; à égalité, le coût le plus bas.
+  - Les traits verticaux marquent les phases : départs, affinage, finition. Un trait plein signale un changement de
+    mesure (le moteur physique choisit son départ avec un tracé simplifié, puis affine avec le tracé dessiné).
+- **Comparer les départs** : à droite, une piste par départ. Cocher une piste affiche ses courbes ; cliquer son nom
+  l’anime. Le départ retenu porte une ★, sur la liste et au bout de sa courbe.
+- **Fin de la lecture** : un message nomme la disposition retenue, ou explique pourquoi la piste animée ne l’a pas
+  été (« Non retenu : 0 faute grave, 0 croisement, coût 1212, contre … pour Départ 3 … »).
 
 ### Arbre de dépendances
 

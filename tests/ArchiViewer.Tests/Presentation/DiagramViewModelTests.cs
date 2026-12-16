@@ -36,14 +36,15 @@ public sealed class DiagramViewModelTests : IDisposable
     {
         Diagram.ViewportCenter = new Point2D(500, 400);
 
-        Diagram.AddNode(DiagramShapeKind.Ellipse);
+        _fixture.Shell.Toolbox.Libraries.Groups[0].Items.Single(item => item.Name == "Ellipse").AddCommand.Execute(null);
 
         var node = Assert.Single(Diagram.Editor.Document.Nodes);
-        Assert.Equal("Étape", node.Title);
+        Assert.Equal(DiagramShapeKind.Ellipse, node.Shape);
+        Assert.Equal("Ellipse", node.Title);
         Assert.Equal(500 - node.Width / 2, node.X);
         Assert.Equal(new[] { node.Id }, Diagram.Selection.NodeIds);
         Assert.True(Diagram.Nodes.Single().IsSelected);
-        Assert.Equal("Forme ajoutée", _fixture.Status);
+        Assert.Equal("Forme ajoutée : Ellipse", _fixture.Status);
     }
 
     [Fact]

@@ -35,4 +35,9 @@ public sealed class ToolboxViewModel(
     public LayoutCommand Layout => layout;
 
     public string OptimizeToolTip => layout.ToolTip;
+
+    /// <summary>« Visualiser l’optimisation » : active après une optimisation de l’onglet.</summary>
+    public RelayCommand ReplayOptimizationCommand => layout.ReplayCommand;
+
+    public string ReplayToolTip => LayoutCommand.ReplayToolTip;
 }

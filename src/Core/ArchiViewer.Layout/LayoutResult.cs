@@ -1,5 +1,6 @@
 using ArchiViewer.Domain.Diagrams;
 using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Layout.Recording;
 
 namespace ArchiViewer.Layout;
 
@@ -13,11 +14,13 @@ namespace ArchiViewer.Layout;
 /// <param name="EdgeAnchors">
 /// Points d’attache gardés, facultatifs : ceux des autres liens sont effacés, comme leurs points de passage.
 /// </param>
+/// <param name="Trace">Enregistrement du calcul, s’il a été demandé et si le moteur sait le faire.</param>
 public sealed record LayoutResult(
     IReadOnlyDictionary<Guid, Point2D> NodePositions,
     LayoutReport? Report = null,
     IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? EdgeRoutes = null,
-    IReadOnlyDictionary<Guid, EdgeAnchorPair>? EdgeAnchors = null)
+    IReadOnlyDictionary<Guid, EdgeAnchorPair>? EdgeAnchors = null,
+    LayoutTrace? Trace = null)
 {
     /// <summary>
     /// Vérifie que les positions et les tracés concernent des formes et des liens du document, et que leurs points

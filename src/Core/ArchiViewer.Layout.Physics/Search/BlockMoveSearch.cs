@@ -1,5 +1,6 @@
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
+using ArchiViewer.Layout.Physics.Recording;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -23,7 +24,7 @@ internal sealed class BlockMoveSearch(
 
     public static IReadOnlyList<BlockTransform> Transforms { get; } = Enum.GetValues<BlockTransform>();
 
-    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken)
+    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken, TrackRecorder? recorder = null)
     {
         while (_evaluations < options.MaximumBlockEvaluations)
         {
@@ -45,10 +46,12 @@ internal sealed class BlockMoveSearch(
             for (var index = 0; index < tries; index++)
                 _tried.Add((moves[index].Block, moves[index].Move, fingerprint));
             _evaluations += tries;
+            recorder?.Advance(tries);
             if (found is not { } kept)
                 return current;
             model.Restore(kept.Snapshot);
             current = kept.Score;
+            recorder?.Record(model, RecordedStages.Blocks, current);
         }
         return current;
     }

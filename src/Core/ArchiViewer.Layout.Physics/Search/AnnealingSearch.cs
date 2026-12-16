@@ -1,5 +1,6 @@
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
+using ArchiViewer.Layout.Physics.Recording;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -31,7 +32,7 @@ internal sealed class AnnealingSearch(
     private readonly DeterministicRandom _random = new(options.AnnealingSeed);
 
     /// <summary>Lance le recuit ; le modèle finit sur la meilleure disposition rencontrée, dont la note est renvoyée.</summary>
-    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken)
+    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken, TrackRecorder? recorder = null)
     {
         var steps = options.AnnealingSteps;
         var best = current;
@@ -64,6 +65,7 @@ internal sealed class AnnealingSearch(
 
             var results = workers.Try(model.Snapshot(), moves, cancellationToken);
             var taken = count;
+            var accepted = false;
             for (var index = 0; index < count; index++)
             {
                 var progress = steps <= 1 ? 1 : (double)(step + index) / (steps - 1);
@@ -84,8 +86,13 @@ internal sealed class AnnealingSearch(
                 }
                 _random.State = states[index];
                 taken = index + 1;
+                accepted = true;
+                recorder?.Advance(taken);
+                recorder?.Record(model, RecordedStages.Annealing, score);
                 break;
             }
+            if (!accepted)
+                recorder?.Advance(count);
             step += taken;
         }
 
