@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 705 tests, ~15 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 746 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -52,8 +52,8 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 |---|---|---|
 | `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNodeFactory.cs` (valeurs par défaut d’une nouvelle forme), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (`Waypoints`, `SourceAnchor` / `TargetAnchor` : `EdgeAnchor` côté + rang, `ResetRoute`), `NodeSide.cs`, `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
 | `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `TraceCache` : tracés mémorisés pendant un arrangement ; `LinkFaults` : défauts mesurés partout pareil ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/EdgeEndUntangling.cs` (dénouage), `Edges/EdgeAnchorGeometry.cs` et `AnchoredRoutes.cs` (points d’attache fixés), `Edges/ManhattanPaths.cs` et `ManhattanPathChoice.cs` (chemins I, Z, L, U, détours, sortie de 24 px ; choix au dessin), `Arrange` / `EdgeLayoutMemory` (ordre et chemins figés pendant un glissement), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/ShapeOutlines.cs` (catalogue : `For(type)`) et `Shapes/Outlines/` (un `ShapeOutline` par type : dessin, contour, sortie d’une droite, défauts ; `ProportionalOutline` : forme définie par son seul tracé), `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
-| `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (document, historique ; partielles `.Nodes`, `.Edges`, `.Dependencies`, `.Layers` ; `Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
-| `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
+| `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (document, historique ; partielles `.Nodes`, `.Edges`, `.Dependencies`, `.Layers` ; `Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `PreviewLayout` (relecture, sans historique), `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
+| `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs, `Trace`) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `Recording/` (`LayoutRecording` demandé à `Compute`, `LayoutTrace` : pistes, images, chemin retenu ; `FrameThinning` : 60 images par piste), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Routing/PortUntangling` (échange de points d’attache), `Routing/AutomaticRouteChoice` (tracé automatique gardé lien par lien), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
 | `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (abstrait : vignette SVG 24 × 24, `CreateNode`, `Matches` sans accents ; `IconTemplate` crée une icône, `NoteTemplate` une note à logo (éléments de code), `BasicShapeTemplate` une forme de base via `DiagramNodeFactory`), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Formes de base : 12 types ; Infrastructure, Clients, Sécurité et suivi : 21 icônes ; Structure de code : 15 notes C# ; Décisions et pipelines : 5 formes de logigramme, 14 icônes), `LibrarySearch` (recherche : modèles, sinon début du nom de la bibliothèque), `Icons/ShapeIcons.cs` |
 | `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (étapes nommées : `LayoutBaseline`, `SearchStarts`, `Refine`, `Clear` ; `IsWorthApplying`), `Search/StartSearch.cs` (recherche d’un départ), `Search/TrialWorkers.cs` (essais en parallèle), `PhysicsLayoutOptions.cs`, `Simulation/`, `Search/` (dont longs déplacements, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
@@ -79,7 +79,8 @@ Fichiers principaux de **Presentation** :
 | `Diagram/DiagramViewModel*.cs` | une partielle par thème : `.Canvas` (zoom), `.Nodes`, `.Gestures`, `.Connections`, `.ContextMenus`, `.TitleEditing`, `.Synchronization` (événements de l’éditeur) ; `.Background.cs` : `RunExclusiveAsync` (avec ou sans avancement `BusyProgress`), `IsBusy` / `IsEditable`, `BusyFraction` / `BusyDetail`, annulation, `Release()` |
 | `Toolbox/ToolboxSections.cs` | menu dépliant « Formes » (`AreShapesOpen`, ouvert au départ), état partagé par les onglets (singleton) |
 | `Toolbox/ShapeLibraryViewModel.cs` | contenu du menu « Formes » : une tuile par modèle, groupes par bibliothèque (`IsExpanded` : la première dépliée, dépliés par une recherche), recherche ; `ShapeTemplateItemViewModel.AddTo` crée la forme du modèle ; dépôt : `DiagramSurface.DragDrop.cs` |
-| `Toolbox/LayoutCommand.cs` | optimisation asynchrone (moteur conseillé, ou choisi via `ChooseCommand` → `EngineChoiceRequested`), bilan (`Describe`) |
+| `Toolbox/LayoutCommand.cs` | optimisation asynchrone (moteur conseillé, ou choisi via `ChooseCommand` → `EngineChoiceRequested`), bilan (`Describe`), enregistrement (`DiagramViewModel.LastOptimization`) et `ReplayCommand` |
+| `Replay/*` | relecture : `ReplaySession` (copie du diagramme, `PreviewLayout`), `OptimizationReplayViewModel` (lecteur), `CostChartViewModel` (deux courbes : fautes graves en marches, coût 0–1) ; vues dans `UI.Views/Replay` |
 | `Properties/*` | panneaux forme / lien / groupe / plans / nature du diagramme (`DiagramPropertiesViewModel`) |
 | `Infrastructure/*` | interfaces des services d’interface (`IDialogService`…), `StatusBarViewModel`, `Labels` |
 
@@ -163,6 +164,13 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Relecture de l’optimisation (2026-12-16)** : les deux moteurs enregistrent leur calcul (`LayoutRecording` →
+  `LayoutTrace`, sans changer le résultat ; physique : image toutes les 25 étapes et à chaque mouvement gardé,
+  départs notés avec le tracé de recherche ; arbre : 26 départs, chaque balayage). « ▶ Visualiser l’optimisation »
+  rejoue la dernière optimisation sur une copie : animation, graphique à deux courbes superposées (fautes graves en
+  marches, coût réduit 0–1 ; choix de l’utilisateur), pistes à cocher pour comparer les départs, ★ et message sur la
+  disposition retenue. Pas de courbes en direct pendant le calcul.
 
 - **Bibliothèques « Structure de code » et « Décisions et pipelines » (2026-12-13)** : objets C# en notes à logo
   (`NoteTemplate` ; logo de 16 px à gauche du titre, `NoteLayout.TitleWidth` ; format inchangé : `Icon` déjà

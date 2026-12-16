@@ -80,6 +80,11 @@ Ils sont mesurés partout par les mêmes règles : `LinkFaults`.
 | **Recuit** | Recherche qui accepte parfois un mouvement moins bon, de moins en moins souvent, pour sortir d’un minimum local | `AnnealingSearch` |
 | **Affinage** | Seconde phase : reprise de la meilleure disposition avec le tracé dessiné | `PhysicsLayoutEngine.Refine` |
 | **Dégagement** | Dernière passe : éloigner les liens trop près d’une forme | `ClearanceSearch` |
+| **Enregistrement** | Ce que le moteur garde de son calcul pour la relecture : pistes, images, chemin retenu | `LayoutRecording`, `LayoutTrace` |
+| **Piste** (relecture) | Suite d’images d’un départ, d’un affinage ou de la finition | `LayoutTrack`, `LayoutTrackKind` |
+| **Image** | Une disposition enregistrée : itération, étape, positions, note (fautes graves, croisements, coût) | `LayoutFrame`, `LayoutCost` |
+| **Fautes graves** | Chevauchements et liens sous une forme : ce que les moteurs corrigent avant tout | `LayoutCost.SeriousFaults` |
+| **Relecture** | Animation de la dernière optimisation, avec le graphique des coûts de chaque piste | `ReplaySession`, `OptimizationReplayViewModel` |
 | **Étage** | Dans l’arbre de dépendances : une ligne de formes ; un lien va d’un étage vers un étage inférieur | `FloorAssignment` |
 
 ## Édition et interface

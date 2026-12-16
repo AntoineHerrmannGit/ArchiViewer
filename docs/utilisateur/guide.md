@@ -264,6 +264,26 @@ Ce qu’il faut savoir :
     par exemple « Croisements de liens : 11 → 7 ; liens sous une forme : 9 → 0 ».
   - L’onglet affiche le symbole ⟳.
 
+### Visualiser l’optimisation
+
+Après une optimisation, même sans meilleure disposition trouvée, le bouton **▶ Visualiser l’optimisation** rejoue
+les étapes suivies par le moteur, par-dessus le diagramme. Le diagramme n’est pas modifié ; **Fermer** y revient.
+Une nouvelle optimisation ou la fermeture de l’onglet oublie l’enregistrement précédent.
+
+- **Animation** : les formes glissent d’une image à la suivante. La barre de lecture permet la lecture ou la pause,
+  l’image précédente ou suivante, la première ou la dernière, une vitesse de ×0,5 à ×4, et le curseur se déplace à
+  la main. Au-dessus, l’étape en cours (« Départ 3 : actuelle, espacement × 1,5 · Recuit ») et sa note.
+- **Graphique** : il se construit au fil de la lecture.
+  - En haut, les **fautes graves** (chevauchements, liens sous une forme), en marches.
+  - En bas, le **coût** réduit entre 0 (le plus bas de toute l’optimisation) et 1 (le plus haut).
+  - Le meilleur est celui qui a le moins de fautes graves ; à égalité, le coût le plus bas.
+  - Les traits verticaux marquent les phases : départs, affinage, finition. Un trait plein signale un changement de
+    mesure (le moteur physique choisit son départ avec un tracé simplifié, puis affine avec le tracé dessiné).
+- **Comparer les départs** : à droite, une piste par départ. Cocher une piste affiche ses courbes ; cliquer son nom
+  l’anime. Le départ retenu porte une ★, sur la liste et au bout de sa courbe.
+- **Fin de la lecture** : un message nomme la disposition retenue, ou explique pourquoi la piste animée ne l’a pas
+  été (« Non retenu : 0 faute grave, 0 croisement, coût 1212, contre … pour Départ 3 … »).
+
 ### Arbre de dépendances
 
 Il range les projets par **étages** :
