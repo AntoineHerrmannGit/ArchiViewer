@@ -1,5 +1,6 @@
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
+using ArchiViewer.Layout.Physics.Recording;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -25,7 +26,7 @@ internal sealed class CrossingSwapSearch(
     public int Evaluations => _evaluations;
 
     /// <summary>Applique les échanges bénéfiques et renvoie la note de la disposition obtenue.</summary>
-    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken)
+    public LayoutScore Run(LayoutScore current, CancellationToken cancellationToken, TrackRecorder? recorder = null)
     {
         var tried = new HashSet<(int, int, int)>();
         while (_evaluations < options.MaximumSwapEvaluations)
@@ -55,10 +56,12 @@ internal sealed class CrossingSwapSearch(
             for (var index = 0; index < tries; index++)
                 tried.Add((pairs[index].A, pairs[index].B, fingerprint));
             _evaluations += tries;
+            recorder?.Advance(tries);
             if (found is not { } kept)
                 return current;
             model.Restore(kept.Snapshot);
             current = kept.Score;
+            recorder?.Record(model, RecordedStages.Swaps, current);
         }
         return current;
     }

@@ -2,6 +2,7 @@ using ArchiViewer.Geometry.Edges;
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 using ArchiViewer.Layout.Physics.Simulation;
+using ArchiViewer.Layout.Physics.Recording;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
@@ -14,14 +15,15 @@ internal static class StartSearch
     /// <summary>
     /// Recherche complète depuis la disposition actuelle du modèle, avec le tracé <paramref name="shapes"/> ; le modèle
     /// finit sur la meilleure disposition trouvée. Chaque tour, puis le recuit, compte pour une étape de
-    /// <paramref name="tracker"/>.
+    /// <paramref name="tracker"/>. <paramref name="recorder"/>, facultatif, enregistre les étapes sans les changer.
     /// </summary>
     public static void Run(
         LayoutModel model,
         PhysicsLayoutOptions options,
         IEdgeShapeBuilder shapes,
         SearchProgress tracker,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        TrackRecorder? recorder = null)
     {
         var evaluator = new LayoutEvaluator(model, shapes, options);
         var simulation = new ForceSimulation(model, options, evaluator.BuildRoutes);
@@ -33,10 +35,10 @@ internal static class StartSearch
 
         LayoutScore Local(LayoutScore score)
         {
-            score = obstacles.Run(score, cancellationToken);
-            score = relocations.Run(score, cancellationToken);
-            score = blocks.Run(score, cancellationToken);
-            return swaps.Run(score, cancellationToken);
+            score = obstacles.Run(score, cancellationToken, recorder);
+            score = relocations.Run(score, cancellationToken, recorder);
+            score = blocks.Run(score, cancellationToken, recorder);
+            return swaps.Run(score, cancellationToken, recorder);
         }
 
         var bestScore = evaluator.Evaluate();
@@ -45,8 +47,10 @@ internal static class StartSearch
         {
             var temperature = round == 0 ? options.InitialTemperature : options.RefinementTemperature;
             simulation.ForgetRoutes();
-            simulation.Run(options.RelaxationIterations, temperature, options.FinalTemperature, cancellationToken);
+            simulation.Run(options.RelaxationIterations, temperature, options.FinalTemperature, cancellationToken,
+                recorder is null ? null : Relaxed);
             OverlapRemover.Apply(model, options, simulation.Routes);
+            recorder?.Record(model, RecordedStages.Overlaps);
             var score = Local(evaluator.Evaluate());
 
             if (!score.IsBetterThan(bestScore))
@@ -65,7 +69,17 @@ internal static class StartSearch
             tracker.Advance(1, bestScore);
         }
         model.Restore(best);
-        tracker.Advance(1, Anneal());
+        recorder?.Record(model, RecordedStages.BestOfStart, bestScore);
+        var final = Anneal();
+        tracker.Advance(1, final);
+        recorder?.Record(model, RecordedStages.EndOfStart, final);
+
+        void Relaxed(int iteration)
+        {
+            recorder!.Advance(1);
+            if ((iteration + 1) % RecordedStages.RelaxationInterval == 0)
+                recorder.Record(model, RecordedStages.Relaxation);
+        }
 
         // Recuit depuis la meilleure disposition, s’il reste des fautes ou des croisements à corriger ; renvoie la
         // note de la disposition sur laquelle le modèle finit.
@@ -73,7 +87,7 @@ internal static class StartSearch
         {
             if (options.AnnealingSteps <= 0 || bestScore is { Overlaps: 0, EdgesThroughShapes: 0, Crossings: 0 })
                 return bestScore;
-            var annealed = new AnnealingSearch(model, workers, evaluator, options).Run(bestScore, cancellationToken);
+            var annealed = new AnnealingSearch(model, workers, evaluator, options).Run(bestScore, cancellationToken, recorder);
             if (!annealed.IsBetterThan(bestScore))
             {
                 model.Restore(best);
