@@ -4,6 +4,7 @@
              xmlns:settings="clr-namespace:ArchiViewer.Settings;assembly=ArchiViewer.Settings"
              xmlns:diagram="clr-namespace:ArchiViewer.UI.Views.Diagram"
              xmlns:start="clr-namespace:ArchiViewer.UI.Views.Start"
+             xmlns:replay="clr-namespace:ArchiViewer.UI.Views.Replay"
              xmlns:local="clr-namespace:ArchiViewer.UI.Views.Documents">
     <!-- Onglets des documents (en haut, à gauche ou à droite) et canevas de l’onglet actif. -->
     <DockPanel LastChildFill="True">
@@ -149,6 +150,10 @@
                     <Grid Visibility="{Binding IsActive, Converter={StaticResource Visibility}}">
                         <Grid Visibility="{Binding ShowsStartPage, Converter={StaticResource Visibility}, ConverterParameter=Inverse}">
                             <diagram:DiagramSurface DataContext="{Binding Diagram}" IsEnabled="{Binding IsEditable}"/>
+                        </Grid>
+                        <!-- Relecture de la dernière optimisation, par-dessus le diagramme. -->
+                        <Grid Visibility="{Binding Diagram.IsReplaying, Converter={StaticResource Visibility}}">
+                            <replay:OptimizationReplayView DataContext="{Binding Diagram.Replay}"/>
                         </Grid>
                         <!-- Page d’accueil d’un onglet neuf, partagée par les onglets. -->
                         <Grid Visibility="{Binding ShowsStartPage, Converter={StaticResource Visibility}}">

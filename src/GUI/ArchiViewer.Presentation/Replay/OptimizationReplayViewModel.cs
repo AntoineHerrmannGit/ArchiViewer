@@ -52,6 +52,11 @@ public sealed class OptimizationReplayViewModel : ObservableObject, IDisposable
         NextCommand = new RelayCommand(() => MoveTo(Math.Floor(_position) + 1));
         LastCommand = new RelayCommand(() => MoveTo(_steps.Count - 1));
         CloseCommand = new RelayCommand(() => Closed?.Invoke(this, EventArgs.Empty));
+        AnimateCommand = new RelayCommand<CostSeriesViewModel>(series =>
+        {
+            if (series is not null)
+                Animated = series;
+        });
 
         var first = trace.RetainedStart?.Id ?? trace.RetainedPath.LastOrDefault() ?? trace.Tracks[0].Id;
         _animated = Chart.Find(first)!;
@@ -145,6 +150,9 @@ public sealed class OptimizationReplayViewModel : ObservableObject, IDisposable
     public RelayCommand NextCommand { get; }
 
     public RelayCommand LastCommand { get; }
+
+    /// <summary>Joue la piste donnée (clic sur son nom dans la légende).</summary>
+    public RelayCommand<CostSeriesViewModel> AnimateCommand { get; }
 
     /// <summary>Ferme le lecteur : la vue revient au diagramme.</summary>
     public RelayCommand CloseCommand { get; }

@@ -312,6 +312,25 @@ public sealed partial class DiagramEditor
         IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes,
         IReadOnlyDictionary<Guid, EdgeAnchorPair>? edgeAnchors = null)
     {
+        PlaceLayout(positions, edgeRoutes, edgeAnchors);
+        return Record();
+    }
+
+    /// <summary>
+    /// Aperçu d’une mise en page, sans entrée d’historique (relecture d’une optimisation) : mêmes règles que
+    /// <see cref="ApplyLayout"/>.
+    /// </summary>
+    public void PreviewLayout(
+        IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes)
+    {
+        PlaceLayout(positions, edgeRoutes, null);
+        Flush();
+    }
+
+    private void PlaceLayout(
+        IReadOnlyDictionary<Guid, Point2D> positions, IReadOnlyDictionary<Guid, IReadOnlyList<Point2D>>? edgeRoutes,
+        IReadOnlyDictionary<Guid, EdgeAnchorPair>? edgeAnchors)
+    {
         ArgumentNullException.ThrowIfNull(positions);
         foreach (var node in Document.Nodes)
         {
@@ -335,7 +354,6 @@ public sealed partial class DiagramEditor
                 (edge.SourceAnchor, edge.TargetAnchor) = (anchors.Source, anchors.Target);
             _pending.Edges.Add(edge.Id);
         }
-        return Record();
     }
 
     /// <summary>Remesure les formes « Texte » et les notes (police du diagramme changée), sans entrée d’historique.</summary>

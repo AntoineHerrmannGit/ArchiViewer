@@ -5,6 +5,7 @@ using ArchiViewer.Persistence;
 using ArchiViewer.Presentation.Diagram;
 using ArchiViewer.Presentation.Documents;
 using ArchiViewer.Presentation.Infrastructure;
+using ArchiViewer.Presentation.Replay;
 using ArchiViewer.Presentation.Shell;
 using ArchiViewer.Presentation.Start;
 using ArchiViewer.Presentation.Toolbox;
@@ -38,6 +39,7 @@ public static class PresentationServiceCollectionExtensions
         services.TryAddSingleton<StatusBarViewModel>();
         services.TryAddSingleton<ToolboxSections>();
         services.TryAddTransient<DiagramViewModel>();
+        services.TryAddSingleton<IReplayDiagramFactory, ReplayDiagramFactory>();
         services.TryAddSingleton<IDocumentFactory, DocumentFactory>();
         services.TryAddSingleton<IAnalysisSnapshotStore, AnalysisSnapshotStore>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStartAction, DrawStartAction>());

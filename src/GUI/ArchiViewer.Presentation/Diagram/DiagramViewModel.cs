@@ -227,6 +227,8 @@ public sealed partial class DiagramViewModel : ObservableObject
     public void Release()
     {
         IsReleased = true;
+        CloseReplay();
+        LastOptimization = null;
         CancelBackgroundWork();
         CancelTitleEditWithoutHistory();
         TextInput.Stop();

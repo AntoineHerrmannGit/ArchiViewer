@@ -96,6 +96,9 @@
                 <Button x:Name="OptimizeButton" Style="{StaticResource ToolButton}" Content="✣   Optimiser le diagramme"
                         Command="{Binding ChooseOptimizerCommand}" ToolTip="{Binding OptimizeToolTip}"
                         ToolTipService.ShowOnDisabled="True"/>
+                <Button Style="{StaticResource ToolButton}" Content="▶   Visualiser l’optimisation"
+                        Command="{Binding ReplayOptimizationCommand}" ToolTip="{Binding ReplayToolTip}"
+                        ToolTipService.ShowOnDisabled="True"/>
                 <Button Content="Supprimer la sélection" Margin="0,18,0,0" Command="{Binding Diagram.DeleteSelectionCommand}"/>
             </StackPanel>
         </ScrollViewer>
