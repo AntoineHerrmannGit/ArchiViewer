@@ -1,4 +1,5 @@
 using ArchiViewer.Layout.Layered.Model;
+using ArchiViewer.Layout.Layered.Recording;
 
 namespace ArchiViewer.Layout.Layered.Ordering;
 
@@ -16,10 +17,12 @@ internal sealed class CrossingReduction(LayeredGraph graph, LayeredLayoutOptions
     /// <summary>
     /// Meilleur ordre trouvé depuis chaque départ, sans doublon, du moins au plus croisé (compté entre étages). Le
     /// moteur les compare ensuite sur le tracé final. <paramref name="onStartDone"/> reçoit la part des départs
-    /// traités.
+    /// traités ; <paramref name="recorder"/>, facultatif, les ordres essayés par chaque départ. Chaque candidat donne le
+    /// rang du premier départ qui l’a trouvé.
     /// </summary>
-    public IReadOnlyList<List<List<int>>> Candidates(
-        IReadOnlyList<double> initialX, CancellationToken cancellationToken, Action<double>? onStartDone = null)
+    public IReadOnlyList<(List<List<int>> Order, int Start)> Candidates(
+        IReadOnlyList<double> initialX, CancellationToken cancellationToken, Action<double>? onStartDone = null,
+        OrderRecorder? recorder = null)
     {
         var starts = new List<Func<int, double>> { vertex => graph.Vertices[vertex].Order, vertex => initialX[vertex] };
         for (var seed = 1; seed <= options.ShuffledStarts; seed++)
@@ -28,17 +31,19 @@ internal sealed class CrossingReduction(LayeredGraph graph, LayeredLayoutOptions
             starts.Add(vertex => Scramble(vertex, copy));
         }
 
-        var candidates = new List<(List<List<int>> Order, int Count)>();
-        foreach (var start in starts)
+        var candidates = new List<(List<List<int>> Order, int Count, int Start)>();
+        for (var index = 0; index < starts.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            InitialOrder(start);
-            var (order, count) = Sweep(cancellationToken);
+            recorder?.BeginStart();
+            InitialOrder(starts[index]);
+            recorder?.Record(OrderRecorder.Initial, Snapshot());
+            var (order, count) = Sweep(cancellationToken, recorder);
             if (!candidates.Any(candidate => candidate.Order.Zip(order).All(pair => pair.First.SequenceEqual(pair.Second))))
-                candidates.Add((order, count));
-            onStartDone?.Invoke((double)(starts.IndexOf(start) + 1) / starts.Count);
+                candidates.Add((order, count, index));
+            onStartDone?.Invoke((double)(index + 1) / starts.Count);
         }
-        return candidates.OrderBy(candidate => candidate.Count).Select(candidate => candidate.Order).ToList();
+        return candidates.OrderBy(candidate => candidate.Count).Select(candidate => (candidate.Order, candidate.Start)).ToList();
     }
 
     /// <summary>Applique un ordre des étages au graphe.</summary>
@@ -79,12 +84,13 @@ internal sealed class CrossingReduction(LayeredGraph graph, LayeredLayoutOptions
         graph.Ranks[rank].AddRange(order);
     }
 
-    private (List<List<int>> Order, int Count) Sweep(CancellationToken cancellationToken)
+    private (List<List<int>> Order, int Count) Sweep(CancellationToken cancellationToken, OrderRecorder? recorder)
     {
         Transpose();
         Sift();
         Transpose();
         var best = Snapshot();
+        recorder?.Record(OrderRecorder.Transposed, best);
         var bestCount = CountCrossings();
         var stale = 0;
         for (var sweep = 0; sweep < options.MaxSweeps && bestCount > 0 && stale < options.PatienceSweeps; sweep++)
@@ -110,6 +116,7 @@ internal sealed class CrossingReduction(LayeredGraph graph, LayeredLayoutOptions
                 best = Snapshot();
                 bestCount = count;
                 stale = 0;
+                recorder?.Record(OrderRecorder.Sweep, best);
             }
             else
             {

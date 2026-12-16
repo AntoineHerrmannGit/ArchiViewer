@@ -5,6 +5,7 @@ using ArchiViewer.Layout.Layered.Evaluation;
 using ArchiViewer.Layout.Layered.Model;
 using ArchiViewer.Layout.Layered.Ordering;
 using ArchiViewer.Layout.Layered.Placement;
+using ArchiViewer.Layout.Layered.Recording;
 using ArchiViewer.Layout.Layered.Ranking;
 using ArchiViewer.Layout.Layered.Routing;
 using ArchiViewer.Layout.Recording;
@@ -18,7 +19,7 @@ namespace ArchiViewer.Layout.Layered;
 /// chevauchent pas, et chaque lien suit un tracé orthogonal calculé, entre les étages, sans passer sous une forme.
 /// Un diagramme qui contient une dépendance circulaire est refusé.
 /// </summary>
-public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLayoutOptions options) : ILayoutEngine
+public sealed partial class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLayoutOptions options) : ILayoutEngine
 {
     public const string EngineId = "arbre";
 
@@ -51,20 +52,23 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
         var initialFaults = Faults(before);
 
         // Avancement : la recherche des ordres compte pour la première moitié, le tracé des candidats pour la seconde.
+        // Enregistrement facultatif : des copies des ordres essayés, sans effet sur le résultat.
+        var recorder = recording is null ? null : new OrderRecorder();
         var candidates = reduction.Candidates(initialX, cancellationToken,
-            fraction => progress?.Report(new LayoutProgress(fraction / 2, initialFaults)));
+            fraction => progress?.Report(new LayoutProgress(fraction / 2, initialFaults)), recorder);
 
         // Chaque ordre candidat est disposé et tracé ; le tracé final qui croise le moins l’emporte (à égalité, le
         // premier, donc le moins croisé entre étages).
-        (List<List<int>> Order, LayerPlacement Placement, QualityMeasure Quality)? best = null;
+        (List<List<int>> Order, LayerPlacement Placement, QualityMeasure Quality, int Start, RoutedLayout Routed)? best = null;
         for (var index = 0; index < candidates.Count; index++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            reduction.Use(candidates[index]);
+            reduction.Use(candidates[index].Order);
             var placement = ColumnPlacement.Compute(graph, HorizontalPlacement.Compute(graph, options), options);
-            var quality = Route(document, graph, placement).Quality;
-            if (best is null || IsBetter(quality, best.Value.Quality))
-                best = (candidates[index], placement, quality);
+            var routed = Route(document, graph, placement);
+            if (best is null || IsBetter(routed.Quality, best.Value.Quality))
+                best = (candidates[index].Order, placement, routed.Quality, candidates[index].Start,
+                    new RoutedLayout(RetainedStage, routed.Positions, routed.Routes, routed.Quality));
             progress?.Report(new LayoutProgress(0.5 + 0.5 * (index + 1) / candidates.Count, initialFaults, Faults(best.Value.Quality)));
         }
 
@@ -83,7 +87,19 @@ public sealed class LayeredLayoutEngine(IEdgeShapeBuilder edgeShapes, LayeredLay
             !SameLayout(document, bestArranged),
             before.Crossings, after.Crossings, after.Overlaps, after.EdgesThroughShapes,
             before.Overlaps, before.EdgesThroughShapes);
-        return new LayoutResult(bestPositions, report, bestRoutes);
+        var result = new LayoutResult(bestPositions, report, bestRoutes);
+        if (recorder is null)
+            return result;
+        RoutedLayout[] finish =
+        [
+            best.Value.Routed,
+            new(UntangledStage, bestPositions, treeRoutes, treeQuality),
+            new(ResultStage, bestPositions, bestRoutes, after),
+        ];
+        return result with
+        {
+            Trace = BuildTrace(document, graph, reduction, recorder, before, best.Value.Start, finish, recording!, cancellationToken),
+        };
     }
 
     /// <summary>
