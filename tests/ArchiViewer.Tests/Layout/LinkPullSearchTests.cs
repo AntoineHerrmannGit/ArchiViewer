@@ -10,8 +10,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ArchiViewer.Tests.Layout;
 
-/// <summary>Passe de finition de l’optimiseur physique : les formes reliées à une seule autre sont rapprochées.</summary>
-public sealed class LeafPullSearchTests
+/// <summary>Passe de finition de l’optimiseur physique : les liens trop longs sont raccourcis.</summary>
+public sealed class LinkPullSearchTests
 {
     private static readonly IEdgeShapeBuilder EdgeShapes =
         new ServiceCollection().AddArchiViewerGeometry().BuildServiceProvider().GetRequiredService<IEdgeShapeBuilder>();
@@ -23,19 +23,19 @@ public sealed class LeafPullSearchTests
     private static DiagramEdge Edge(DiagramNode source, DiagramNode target) => new() { SourceId = source.Id, TargetId = target.Id };
 
     private static LayoutScore Pull(LayoutModel model) =>
-        LeafPullSearch.Apply(model, new LayoutEvaluator(model, EdgeShapes, Options).Evaluate(),
+        LinkPullSearch.Apply(model, new LayoutEvaluator(model, EdgeShapes, Options).Evaluate(),
             options => new LayoutEvaluator(model, EdgeShapes, options), Options, CancellationToken.None);
 
     [Fact]
-    public void Feuilles_SeulementLesFormesAUnLienEloignees()
+    public void Candidats_LiensLongsSeulement_DesMoinsReliesAuxPlusRelies()
     {
-        // A – B – C en chaîne : A et C sont des feuilles, mais seule C est loin de B.
+        // A – B – C en chaîne : seul le lien B – C est long ; C (un lien) passe avant B (deux liens), A n’est pas tirée.
         var a = Node(0, 0);
         var b = Node(300, 0);
         var c = Node(1000, 0);
         var model = LayoutModel.Build(new DiagramDocument { Nodes = [a, b, c], Edges = [Edge(a, b), Edge(b, c)] });
 
-        Assert.Equal([(2, 1)], LeafPullSearch.Leaves(model, Options).ToArray());
+        Assert.Equal([2, 1], LinkPullSearch.Candidates(model, Options));
     }
 
     [Fact]
@@ -49,11 +49,46 @@ public sealed class LeafPullSearchTests
 
         var score = Pull(model);
 
-        Assert.InRange(LeafPullSearch.Gap(model, 2, 1), 79, 81);
+        Assert.InRange(LinkPullSearch.Gap(model, 2, 1), 79, 81);
         Assert.Equal(model.CenterY[1], model.CenterY[2], 3);
         Assert.Equal((0, 0, 0), (score.Overlaps, score.EdgesThroughShapes, score.Crossings));
         Assert.Equal((ax, bx), (model.CenterX[0], model.CenterX[1]));
         Assert.Empty(new LayoutEvaluator(model, EdgeShapes, Options).FindEdgesNearShapes());
+    }
+
+    [Fact]
+    public void FormeADeuxLiens_TireeParSesLiens_SansAutreDefaut()
+    {
+        // A et C sont proches et reliées à D ; B, reliée à A et à C, est loin en dessous. B remonte entre A et C.
+        var a = Node(0, 0);
+        var c = Node(400, 0);
+        var d = Node(200, -250);
+        var b = Node(200, 900);
+        var model = LayoutModel.Build(new DiagramDocument
+        {
+            Nodes = [a, c, d, b],
+            Edges = [Edge(a, d), Edge(c, d), Edge(b, a), Edge(b, c)],
+        });
+        var (excess, by) = (LinkPullSearch.TotalExcess(model, Options), model.CenterY[3]);
+
+        var score = Pull(model);
+
+        Assert.True(model.CenterY[3] < by - Options.PullMinimumGain, "B est remontée");
+        Assert.True(LinkPullSearch.TotalExcess(model, Options) < excess - Options.PullMinimumGain);
+        Assert.Equal((0, 0, 0), (score.Overlaps, score.EdgesThroughShapes, score.Crossings));
+        Assert.Empty(new LayoutEvaluator(model, EdgeShapes, Options).FindEdgesNearShapes());
+    }
+
+    [Fact]
+    public void TotalExcess_SommeDesLongueursAuDelaDeLEcartVise()
+    {
+        // Écarts de bord à bord : A – B 120 px (40 de trop), B – C 50 px (rien).
+        var a = Node(0, 0);
+        var b = Node(300, 0);
+        var c = Node(530, 0);
+        var model = LayoutModel.Build(new DiagramDocument { Nodes = [a, b, c], Edges = [Edge(a, b), Edge(b, c)] });
+
+        Assert.Equal(40, LinkPullSearch.TotalExcess(model, Options), 3);
     }
 
     [Fact]
@@ -67,13 +102,13 @@ public sealed class LeafPullSearchTests
         var e = Node(550, 1000);
         var model = LayoutModel.Build(new DiagramDocument { Nodes = [b, c, d, e], Edges = [Edge(b, c), Edge(d, e)] });
         var before = new LayoutEvaluator(model, EdgeShapes, Options).Evaluate();
-        var gap = LeafPullSearch.Gap(model, 1, 0);
+        var gap = LinkPullSearch.Gap(model, 1, 0);
 
         var score = Pull(model);
 
         Assert.True(score.Crossings <= before.Crossings);
         Assert.Equal((0, 0), (score.Overlaps, score.EdgesThroughShapes));
-        Assert.True(LeafPullSearch.Gap(model, 1, 0) < gap - Options.LeafMinimumGain, "C s’est rapprochée de B");
+        Assert.True(LinkPullSearch.Gap(model, 1, 0) < gap - Options.PullMinimumGain, "C s’est rapprochée de B");
     }
 
     [Fact]
@@ -92,14 +127,14 @@ public sealed class LeafPullSearchTests
 
         Assert.Equal(0, before.Crossings);
         Assert.Equal((0, 0, 0), (score.Overlaps, score.EdgesThroughShapes, score.Crossings));
-        Assert.True(LeafPullSearch.Gap(model, 1, 0) < 700, "C s’est rapprochée de B");
+        Assert.True(LinkPullSearch.Gap(model, 1, 0) < 700, "C s’est rapprochée de B");
     }
 
     [Fact]
     public void Optimiser_Demo_FeuillesPlusProches_SansAutreDefaut()
     {
         var shortened = Measure(new PhysicsLayoutOptions());
-        var untouched = Measure(new PhysicsLayoutOptions { PullLeaves = false });
+        var untouched = Measure(new PhysicsLayoutOptions { PullLinks = false });
 
         Assert.True(shortened.Total < untouched.Total, $"{shortened.Total} ≥ {untouched.Total}");
         Assert.True(shortened.Longest < untouched.Longest, $"{shortened.Longest} ≥ {untouched.Longest}");
@@ -132,7 +167,7 @@ public sealed class LeafPullSearchTests
         var model = LayoutModel.Build(document);
         var gaps = model.Movers
             .Where(body => model.MoverNeighbors(body).Count == 1)
-            .Select(body => LeafPullSearch.Gap(model, body, model.MoverNeighbors(body)[0]))
+            .Select(body => LinkPullSearch.Gap(model, body, model.MoverNeighbors(body)[0]))
             .ToList();
         return (gaps.Sum(), gaps.Max(), result.Report!);
     }

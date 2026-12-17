@@ -61,7 +61,7 @@ Compute(document)
  ├─ garder le meilleur parmi la disposition trouvée et les 4 affinages, notés avec le tracé dessiné
  ├─ AnchorPruning      points d’attache fixés gardés s’ils ne nuisent pas
  ├─ IsWorthApplying ?  sinon : dégagement seul de la disposition de départ (résultat vide s’il n’apporte rien)
- └─ Clear              LeafPullSearch (nouvelle disposition seulement), ClearanceSearch, puis
+ └─ Clear              ClearanceSearch, LinkPullSearch (nouvelle disposition seulement), puis
                        LayoutModel.ToPositions (décalage d’ensemble si coordonnée < 0) et bilan
 ```
 
@@ -395,52 +395,65 @@ d’ArchiViewer : le lien `Geometry → Domain` passait à 0,2 px du bas de `Lay
 Mesures (2026-12-12) : démo, 2 → 0 lien trop près, 0 croisement, 3 s ; analyse d’ArchiViewer, 3 → 1 lien trop près et
 7 → 5 croisements visibles (dans l’application, textes mesurés par WPF : 5 → 0 et 10 → 9).
 
-## Finition : formes reliées à une seule autre rapprochées
+## Finition : raccourcissement des liens
 
-La recherche ne regarde pas la longueur des liens : une forme reliée à une seule autre (une **feuille**) peut rester
-loin d’elle, avec un long lien qui traverse le diagramme. Une passe de finition (`Search/LeafPullSearch`), juste avant
-le dégagement, la **tire par son lien**, comme une sphère molle qui pousse les formes sur son passage
-(`Simulation/PullSimulation`, 2026-12-17) :
+La recherche ne regarde pas la longueur des liens : une forme peut rester loin de ses voisines, avec de longs liens
+qui traversent le diagramme. Une passe de finition (`Search/LinkPullSearch`), juste après le dégagement, **tire chaque
+forme par ses liens**, comme une sphère molle qui pousse les formes sur son passage (`Simulation/PullSimulation` ;
+feuilles seules le 2026-12-17, puis toutes les formes) :
 
-- **Feuilles** : corps mobiles reliés à un seul autre corps (satellites compris), à plus de `LinkRestLength` (160 px)
-  de bord à bord. Une feuille d’un groupe n’est tirée que vers une voisine du même groupe. Les plus éloignées d’abord,
-  sur `LeafPullRounds` (3) tours au plus, tant qu’un lien raccourcit.
-- **Tirage** : un ressort borné (`LeafPullForce` 4, vitesse `LeafPullMobility` 1,5, pas de `LeafPullStep` 6 px au
-  plus, `LeafPullIterations` 200 pas au plus) amène la feuille à `LeafTargetGap` (80 px) de sa voisine.
-  - **Poussée** : une forme touchée (à moins de `LeafContactGap`, 30 px, ou de son écart de départ s’il est plus
-    petit) est poussée et peut en pousser d’autres jusqu’à la profondeur `LeafPushDepth` (illimitée par défaut) ; au-delà, c’est un mur.
-    Une forme poussée est retenue par un ancrage faible (`LeafPushAnchorStiffness`) vers sa place au début du tirage.
-  - **Balayage** : les formes du couloir de la feuille, à moins de `LeafSweepReach` (60 px) devant elle, s’écartent
-    sur le côté avant qu’elle les touche ; au-delà, le lien seul écarte les formes qu’il frôle et contourne l’obstacle
-    (la feuille reçoit la moitié de la réaction).
-  - La voisine et les formes jamais touchées ne bougent pas : le reste du diagramme est intact.
-- **Là où ça coince** : le tirage est noté tous les `LeafPullFrameInterval` (5) pas ; on garde l’image la plus avancée
+- **Formes tirées** : corps mobiles dont un lien dépasse `LinkRestLength` (160 px) de bord à bord (satellites
+  compris). Une forme d’un groupe n’est tirée que par ses voisines du même groupe. Ordre : des **moins reliées aux plus
+  reliées** (les plus reliées sont d’ordinaire au centre), puis de la plus éloignée à la plus proche ; `PullRounds` (3)
+  tours au plus, tant qu’un lien raccourcit.
+- **Tirage** : chaque lien plus long que `PullTargetGap` (80 px) est un ressort borné (`PullForce` 4, vitesse
+  `PullMobility` 1,5, pas de `PullStep` 6 px au plus, `PullIterations` 200 pas au plus) ; la forme glisse vers
+  l’équilibre de ses ressorts (une feuille va jusqu’à 80 px de sa voisine).
+  - **Poussée** : une forme touchée (à moins de `PullContactGap`, 30 px, ou de son écart de départ s’il est plus
+    petit) est poussée et peut en pousser d’autres jusqu’à la profondeur `PullPushDepth` (illimitée par défaut) ; au-delà, c’est un mur.
+    Une forme poussée est retenue par un ancrage faible (`PullAnchorStiffness`) vers sa place au début du tirage.
+  - **Balayage**, pour chaque lien qui tire : les formes du couloir, à moins de `PullSweepReach` (60 px) devant la
+    forme tirée, s’écartent sur le côté avant qu’elle les touche ; au-delà, le lien seul écarte les formes qu’il frôle
+    et contourne l’obstacle (la forme tirée reçoit la moitié de la réaction).
+  - Les voisines et les formes jamais touchées ne bougent pas : le reste du diagramme est intact.
+- **Gain mesuré sur tout le diagramme** : l’*excès total* (`TotalExcess`) est la somme, sur tous les liens, de leur
+  écart au-delà de 80 px. Une forme poussée qui éloigne ses propres liens réduit donc le gain ; un lien peut s’allonger
+  si l’ensemble raccourcit (choix de l’utilisateur).
+- **Là où ça coince** : le tirage est noté tous les `PullFrameInterval` (5) pas ; on garde l’image la plus avancée
   qui n’ajoute ni chevauchement (formes ou libellés), ni lien sous une forme, ni croisement (compté par la recherche ou
-  visible), ni lien trop près d’une forme, et raccourcit le lien d’au moins `LeafMinimumGain` (24 px). Le coût pondéré
-  hors déplacement peut monter de `LeafCostPerPixel` (0,5) par pixel gagné, `LeafMaximumCostRise` (100) au plus :
+  visible), ni lien trop près d’une forme, et réduit l’excès total d’au moins `PullMinimumGain` (24 px). Le coût pondéré
+  hors déplacement peut monter de `PullCostPerPixel` (0,5) par pixel gagné, `PullMaximumCostRise` (100) au plus :
   un peu d’espacement peut être perdu, jamais l’entrée dans un autre groupe (150). Le déplacement depuis la
   disposition de l’utilisateur ne compte pas dans cette passe.
-- **Dernier recours** : si aucune image ne convient, la feuille saute au bord de sa voisine (`LeafJumpTargets` : la
-  direction actuelle puis 16 directions, écarts `LeafGaps` 80, 120, 160 px), avec les mêmes règles.
-- **Quand** : seulement pour une nouvelle disposition ; la disposition de l’utilisateur gardée n’est que dégagée.
-  `PullLeaves = false` désactive la passe. Budget : `MaximumLeafEvaluations` (240). Enregistrement : « Forme tirée par
-  son lien » (images du tirage), « Forme à un seul lien rapprochée », « Forme à un seul lien replacée » (saut).
+- **Dernier recours**, pour une forme reliée à une seule autre : si aucune image ne convient, elle saute au bord de sa
+  voisine (`LeafJumpTargets` : la direction actuelle puis 16 directions, écarts `LeafGaps` 80, 120, 160 px), avec les
+  mêmes règles.
+- **Après le dégagement** : le tirage part de la disposition dégagée et n’ajoute aucun défaut, donc le dégagement reste
+  acquis. Placé avant, il resserrait le diagramme et le dégagement ne parvenait plus à écarter certains liens (jusqu’à
+  4 liens trop près de plus sur une analyse).
+- **Quand** : seulement pour une nouvelle disposition ; la disposition de l’utilisateur gardée n’est que dégagée
+  (une analyse rouverte, déjà optimisée, n’est donc pas raccourcie). `PullLinks = false` désactive la passe. Budget :
+  `MaximumPullEvaluations` (240). Enregistrement : « Forme tirée par ses liens » (images du tirage), « Forme rapprochée
+  de ses voisines », « Forme à un seul lien replacée » (saut).
 
-Mesures (2026-12-17) :
+Mesures (2026-12-17 ; démo et 8 variantes décalées, analyses de deux solutions et 3 variantes décalées de chacune ;
+longueur des liens de bord à bord) :
 
-| | Démo : liens des feuilles en tout | Le plus long | Liens de plus de 160 px (démo / 8 variantes) |
-|---|---|---|---|
-| Sans la passe | 2 242 px | 337 px | 6 / 40 |
-| Saut seul (première version) | 1 625 px | 207 px | 4 / 13 |
-| Tirage | 1 414 px | 194 px | 1 / 5 |
+| | Démo : liens en tout | Liens > 160 px | Analyses : liens en tout | Liens > 160 px |
+|---|---|---|---|---|
+| Sans la passe | 52 413 px | 159 | 41 197 px | 105 |
+| Feuilles seules | 46 819 px | 113 | 41 197 px | 105 |
+| Toutes les formes | 42 666 px (−19 %) | 93 | 37 100 px (−10 %) | 87 |
 
-Aucun croisement ni défaut ajouté, temps inchangé (≈ 2 s). Les feuilles restent dans leur direction (le saut les
-replaçait souvent ailleurs). La profondeur de poussée (2, 4 ou illimitée) ne change rien sur la démo, ses 8 variantes ni les analyses
-(positions identiques) : elle est illimitée par défaut ; des images plus
-espacées (tous les 10 pas) laissaient 10 liens longs sur 8 variantes, un couloir balayé jusqu’au bout 11. Les analyses de
-solutions n’ont pas de feuilles : résultats inchangés.
+Aucun croisement visible ni lien trop près ajouté (analyses : 11 → 10 et 7 → 6 croisements sur deux variantes). Le
+lien le plus long peut s’allonger (430 → 490 px sur une variante), compensé ailleurs. Temps, mesuré en alternance :
++9 % sur la démo, +5 % sur les analyses. Sans budget, les liens raccourcissent encore de 1 à 2 %, pour 12 à 26 % de
+temps en plus : le budget de 240 évaluations est gardé. Parcourir les images de la première à la dernière
+(arrêt au premier refus) coûte moins d’évaluations mais raccourcit moins. La profondeur de poussée (2, 4 ou
+illimitée) ne changeait rien aux feuilles ; des images plus espacées (tous les 10 pas) ou un couloir balayé jusqu’au
+bout raccourcissaient moins.
 
-**Évolution prévue** : tirer tous les liens longs (pas seulement les feuilles).
+**Évolutions possibles** : tirer les deux extrémités d’un lien ensemble ; raccourcir aussi une disposition gardée.
 
 ## Appliquer ou non
 
@@ -494,15 +507,15 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 | | `AnchorStiffness` | 0,02 | ancrage |
 | | `FreeTextAnchorFactor` | 0,3 | réduction de l’ancrage des textes libres |
 | | `EdgeClearanceStiffness` | 0,4 | dégagement des liens |
-| Finition | `PullLeaves` | vrai | tirer les formes reliées à une seule autre |
-| | `LeafTargetGap` / `LeafMinimumGain` | 80 / 24 | écart visé / raccourcissement minimal (px) |
-| | `LeafPullForce` / `LeafPullMobility` / `LeafPullStep` | 4 / 1,5 / 6 | force du ressort / vitesse / pas maximal (px) |
-| | `LeafPullIterations` / `LeafPullFrameInterval` / `LeafPullRounds` | 200 / 5 / 3 | pas par tirage / pas entre deux images / tours |
-| | `LeafPushDepth` / `LeafContactGap` / `LeafPushAnchorStiffness` | illimitée / 30 / 0,02 | profondeur de poussée / écart de contact (px) / ancrage des formes poussées |
-| | `LeafSweepReach` | 60 | portée du balayage devant la forme tirée (px) |
+| Finition | `PullLinks` | vrai | raccourcir les liens trop longs |
+| | `PullTargetGap` / `PullMinimumGain` | 80 / 24 | écart visé / baisse minimale de l’excès total (px) |
+| | `PullForce` / `PullMobility` / `PullStep` | 4 / 1,5 / 6 | force du ressort / vitesse / pas maximal (px) |
+| | `PullIterations` / `PullFrameInterval` / `PullRounds` | 200 / 5 / 3 | pas par tirage / pas entre deux images / tours |
+| | `PullPushDepth` / `PullContactGap` / `PullAnchorStiffness` | illimitée / 30 / 0,02 | profondeur de poussée / écart de contact (px) / ancrage des formes poussées |
+| | `PullSweepReach` | 60 | portée du balayage devant la forme tirée (px) |
 | | `LeafGaps` | 80, 120, 160 | écarts du saut de dernier recours (px) |
-| | `LeafCostPerPixel` / `LeafMaximumCostRise` | 0,5 / 100 | hausse du coût acceptée par pixel gagné / au plus |
-| | `MaximumLeafEvaluations` | 240 | évaluations au plus (images et sauts) |
+| | `PullCostPerPixel` / `PullMaximumCostRise` | 0,5 / 100 | hausse du coût acceptée par pixel gagné / au plus |
+| | `MaximumPullEvaluations` | 240 | évaluations au plus (images et sauts) |
 | Budget | `Rounds` | 4 | tours au plus par départ |
 | | `RelaxationIterations` | 250 | itérations par relaxation |
 | | `SwapRelaxationIterations` | 20 | évolution après un échange |

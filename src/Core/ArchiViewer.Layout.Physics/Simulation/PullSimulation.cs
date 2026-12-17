@@ -4,20 +4,22 @@ using ArchiViewer.Layout.Physics.Model;
 namespace ArchiViewer.Layout.Physics.Simulation;
 
 /// <summary>
-/// Tirage d’une forme par son lien, comme une sphère molle : un ressort borné (<see cref="PhysicsLayoutOptions.LeafPullForce"/>)
-/// la rapproche de sa voisine, pas à pas, jusqu’à l’écart visé (<see cref="PhysicsLayoutOptions.LeafTargetGap"/>).
+/// Tirage d’une forme par ses liens, comme une sphère molle : chaque lien plus long que l’écart visé
+/// (<see cref="PhysicsLayoutOptions.PullTargetGap"/>) est un ressort borné (<see cref="PhysicsLayoutOptions.PullForce"/>)
+/// qui la rapproche de sa voisine ; la forme glisse, pas à pas, vers l’équilibre de ses ressorts (une forme reliée à une
+/// seule autre va jusqu’à l’écart visé).
 /// <list type="bullet">
-/// <item>Une forme qu’elle touche (à moins de <see cref="PhysicsLayoutOptions.LeafContactGap"/>, ou de leur écart de
+/// <item>Une forme qu’elle touche (à moins de <see cref="PhysicsLayoutOptions.PullContactGap"/>, ou de leur écart de
 /// départ s’il est plus petit) est poussée, et peut à son tour en pousser d’autres, jusqu’à la profondeur
-/// <see cref="PhysicsLayoutOptions.LeafPushDepth"/> (illimitée par défaut) ; au-delà, une forme est un mur.</item>
-/// <item>Le couloir que la forme va traverser, et le lien au-delà, sont balayés : les formes qui s’y trouvent
-/// s’écartent sur le côté avant qu’elle arrive.</item>
+/// <see cref="PhysicsLayoutOptions.PullPushDepth"/> (illimitée par défaut) ; au-delà, une forme est un mur.</item>
+/// <item>Pour chaque lien qui tire, le couloir que la forme va traverser, et le lien au-delà, sont balayés : les formes
+/// qui s’y trouvent s’écartent sur le côté avant qu’elle arrive.</item>
 /// <item>Une forme poussée est retenue par un ancrage faible vers sa place au début du tirage
-/// (<see cref="PhysicsLayoutOptions.LeafPushAnchorStiffness"/>).</item>
-/// <item>La voisine et toutes les formes jamais touchées restent fixes : le reste du diagramme ne bouge pas.</item>
+/// (<see cref="PhysicsLayoutOptions.PullAnchorStiffness"/>).</item>
+/// <item>Les voisines et toutes les formes jamais touchées restent fixes : le reste du diagramme ne bouge pas.</item>
 /// </list>
-/// Chaque pas déplace une forme de sa force multipliée par <see cref="PhysicsLayoutOptions.LeafPullMobility"/>, et d’au
-/// plus <see cref="PhysicsLayoutOptions.LeafPullStep"/> pixels. Aucun hasard, ordre
+/// Chaque pas déplace une forme de sa force multipliée par <see cref="PhysicsLayoutOptions.PullMobility"/>, et d’au
+/// plus <see cref="PhysicsLayoutOptions.PullStep"/> pixels. Aucun hasard, ordre
 /// de parcours fixe : le tirage est déterministe. Les satellites suivent leur porteur.
 /// </summary>
 internal sealed class PullSimulation
@@ -27,8 +29,8 @@ internal sealed class PullSimulation
 
     private readonly LayoutModel _model;
     private readonly PhysicsLayoutOptions _options;
-    private readonly int _leaf;
-    private readonly int _neighbor;
+    private readonly int _pulled;
+    private readonly IReadOnlyList<int> _neighbors;
     private readonly int[] _depth;
     private readonly double[] _startX;
     private readonly double[] _startY;
@@ -36,14 +38,15 @@ internal sealed class PullSimulation
     private readonly double[] _forceX;
     private readonly double[] _forceY;
 
-    public PullSimulation(LayoutModel model, PhysicsLayoutOptions options, int leaf, int neighbor)
+    /// <summary>Tire <paramref name="pulled"/> vers ses <paramref name="neighbors"/> (corps mobiles, qui restent fixes).</summary>
+    public PullSimulation(LayoutModel model, PhysicsLayoutOptions options, int pulled, IReadOnlyList<int> neighbors)
     {
         _model = model;
         _options = options;
-        _leaf = leaf;
-        _neighbor = neighbor;
+        _pulled = pulled;
+        _neighbors = neighbors;
         _depth = Enumerable.Repeat(Inactive, model.Count).ToArray();
-        _depth[leaf] = 0;
+        _depth[pulled] = 0;
         _startX = (double[])model.CenterX.Clone();
         _startY = (double[])model.CenterY.Clone();
         _forceX = new double[model.Count];
@@ -60,37 +63,40 @@ internal sealed class PullSimulation
     }
 
     /// <summary>Corps poussés depuis le début du tirage (sans la forme tirée), dans l’ordre des formes.</summary>
-    public IEnumerable<int> Pushed => _model.Movers.Where(body => body != _leaf && _depth[body] != Inactive);
+    public IEnumerable<int> Pushed => _model.Movers.Where(body => body != _pulled && _depth[body] != Inactive);
 
-    /// <summary>Écart de bord à bord entre la forme tirée et sa voisine.</summary>
-    public double Gap => Geometry2D.Gap(_model.GetRect(_leaf), _model.GetRect(_neighbor));
+    /// <summary>Vrai quand la forme tirée est à l’écart visé de chacune de ses voisines.</summary>
+    public bool IsDone => _neighbors.All(neighbor => Excess(neighbor) <= 0.5);
 
-    /// <summary>Vrai quand la forme tirée est à l’écart visé.</summary>
-    public bool IsDone => Gap <= _options.LeafTargetGap + 0.5;
+    /// <summary>Longueur du lien vers une voisine au-delà de l’écart visé (0 s’il est assez court).</summary>
+    private double Excess(int neighbor) =>
+        Math.Max(0, Geometry2D.Gap(_model.GetRect(_pulled), _model.GetRect(neighbor)) - _options.PullTargetGap);
 
     /// <summary>Un pas : forces, puis déplacement borné des corps actifs. Renvoie le plus grand déplacement.</summary>
     public double Step()
     {
         Array.Clear(_forceX);
         Array.Clear(_forceY);
-        AddPull();
+        foreach (var neighbor in _neighbors)
+            AddPull(neighbor);
         AddContacts();
-        AddSweep();
+        foreach (var neighbor in _neighbors)
+            AddSweep(neighbor);
         AddAnchors();
         return Move();
     }
 
-    /// <summary>Ressort borné de la forme tirée vers sa voisine.</summary>
-    private void AddPull()
+    /// <summary>Ressort borné de la forme tirée vers une voisine.</summary>
+    private void AddPull(int neighbor)
     {
-        var excess = Gap - _options.LeafTargetGap;
+        var excess = Excess(neighbor);
         if (excess <= 0)
             return;
-        var (x, y) = Direction(_leaf, _neighbor);
+        var (x, y) = Direction(_pulled, neighbor);
         // Près du but, la force ne fait parcourir que l’excédent : pas de dépassement.
-        var force = Math.Min(_options.LeafPullForce, excess / _options.LeafPullMobility);
-        _forceX[_leaf] += x * force;
-        _forceY[_leaf] += y * force;
+        var force = Math.Min(_options.PullForce, excess / _options.PullMobility);
+        _forceX[_pulled] += x * force;
+        _forceY[_pulled] += y * force;
     }
 
     /// <summary>Contact entre une forme active et toute autre forme ; une forme touchée devient active si possible.</summary>
@@ -107,7 +113,7 @@ internal sealed class PullSimulation
                 var secondOwner = _model.Owner[second];
                 if (secondOwner == firstOwner || (_depth[secondOwner] != Inactive && second < first))
                     continue;
-                var limit = Math.Min(_options.LeafContactGap, Math.Max(0, _startGap[first * count + second]));
+                var limit = Math.Min(_options.PullContactGap, Math.Max(0, _startGap[first * count + second]));
                 var gap = Geometry2D.Gap(_model.GetRect(first), _model.GetRect(second));
                 if (gap >= limit)
                     continue;
@@ -121,29 +127,31 @@ internal sealed class PullSimulation
     }
 
     /// <summary>
-    /// Balayage : le couloir que la forme tirée va traverser jusqu’à son arrêt (sa largeur, plus l’écart de contact) est
+    /// Balayage le long d’un lien qui tire : le couloir que la forme tirée va traverser jusqu’à son arrêt (sa largeur, plus l’écart de contact) est
     /// dégagé à l’avance, et au-delà le lien seul (marge des liens). Une forme qui s’y trouve est écartée sur le côté où
     /// elle est déjà, perpendiculairement au lien : la forme tirée passe sans la pousser vers sa voisine.
     /// </summary>
-    private void AddSweep()
+    private void AddSweep(int neighbor)
     {
-        var fromX = _model.CenterX[_leaf];
-        var fromY = _model.CenterY[_leaf];
-        var dx = _model.CenterX[_neighbor] - fromX;
-        var dy = _model.CenterY[_neighbor] - fromY;
+        if (Excess(neighbor) <= 0)
+            return;
+        var fromX = _model.CenterX[_pulled];
+        var fromY = _model.CenterY[_pulled];
+        var dx = _model.CenterX[neighbor] - fromX;
+        var dy = _model.CenterY[neighbor] - fromY;
         var length = Math.Sqrt(dx * dx + dy * dy);
         if (length < 1e-6)
             return;
         var (unitX, unitY) = (dx / length, dy / length);
         var (normalX, normalY) = (-unitY, unitX);
-        var leafWidth = HalfExtent(_leaf, normalX, normalY) + _options.LeafContactGap;
+        var leafWidth = HalfExtent(_pulled, normalX, normalY) + _options.PullContactGap;
         var travel = Math.Min(
-            length - HalfExtent(_neighbor, unitX, unitY) - _options.LeafTargetGap,
-            HalfExtent(_leaf, unitX, unitY) + _options.LeafSweepReach);
+            length - HalfExtent(neighbor, unitX, unitY) - _options.PullTargetGap,
+            HalfExtent(_pulled, unitX, unitY) + _options.PullSweepReach);
         for (var shape = 0; shape < _model.Count; shape++)
         {
             var owner = _model.Owner[shape];
-            if (owner == _leaf || owner == _neighbor)
+            if (owner == _pulled || owner == neighbor)
                 continue;
             var along = (_model.CenterX[shape] - fromX) * unitX + (_model.CenterY[shape] - fromY) * unitY;
             if (along <= 0 || along >= length)
@@ -160,7 +168,7 @@ internal sealed class PullSimulation
 
             // Hors du couloir, le lien contourne l’obstacle : la forme tirée reçoit la moitié de la réaction.
             if (!inCorridor)
-                Push(_leaf, -side * normalX * force / 2, -side * normalY * force / 2);
+                Push(_pulled, -side * normalX * force / 2, -side * normalY * force / 2);
         }
     }
 
@@ -173,8 +181,8 @@ internal sealed class PullSimulation
     {
         foreach (var body in Pushed)
         {
-            _forceX[body] += _options.LeafPushAnchorStiffness * (_startX[body] - _model.CenterX[body]);
-            _forceY[body] += _options.LeafPushAnchorStiffness * (_startY[body] - _model.CenterY[body]);
+            _forceX[body] += _options.PullAnchorStiffness * (_startX[body] - _model.CenterX[body]);
+            _forceY[body] += _options.PullAnchorStiffness * (_startY[body] - _model.CenterY[body]);
         }
     }
 
@@ -189,7 +197,7 @@ internal sealed class PullSimulation
             var length = Math.Sqrt(_forceX[body] * _forceX[body] + _forceY[body] * _forceY[body]);
             if (length < 1e-9)
                 continue;
-            var scale = Math.Min(_options.LeafPullMobility, _options.LeafPullStep / length);
+            var scale = Math.Min(_options.PullMobility, _options.PullStep / length);
             _model.MoveBody(body, _forceX[body] * scale, _forceY[body] * scale);
             largest = Math.Max(largest, length * scale);
         }
@@ -197,10 +205,10 @@ internal sealed class PullSimulation
         return largest;
     }
 
-    /// <summary>Rend un corps actif s’il ne l’est pas, que la profondeur le permet, et que ce n’est pas la voisine.</summary>
+    /// <summary>Rend un corps actif s’il ne l’est pas, que la profondeur le permet, et que ce n’est pas une voisine.</summary>
     private void Activate(int body, int depth)
     {
-        if (_depth[body] == Inactive && body != _neighbor && depth <= _options.LeafPushDepth)
+        if (_depth[body] == Inactive && !_neighbors.Contains(body) && depth <= _options.PullPushDepth)
             _depth[body] = depth;
     }
 

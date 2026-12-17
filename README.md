@@ -98,9 +98,9 @@ Le résultat respecte, par ordre de priorité :
 
 Enfin, deux passes de finition, sans ajouter de croisement ni d’autre défaut :
 
-- une forme reliée à une seule autre, restée loin d’elle, est tirée par son lien, comme une balle molle qui écarte
-  les formes sur son passage : son lien devient court ;
-- les liens qui frôlent une forme (à moins de 12 px) en sont écartés.
+- les liens qui frôlent une forme (à moins de 12 px) en sont écartés ;
+- chaque forme restée loin de ses voisines est tirée par ses liens, comme une balle molle qui écarte les formes sur son
+  passage, des formes les moins reliées aux plus reliées : les liens raccourcissent.
 
 Un texte relié à une forme, comme un titre, reste collé à elle.
 

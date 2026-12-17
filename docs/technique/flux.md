@@ -63,9 +63,9 @@ résultat qui arrive après la fermeture de l’onglet est ignoré.
 3. `Refine` : 4 départs locaux repris depuis le meilleur, avec le tracé dessiné ;
 4. `AnchorPruning` : les points d’attache fixés par l’utilisateur sont gardés s’ils ne nuisent pas ;
 5. `IsWorthApplying` : le résultat n’est appliqué que s’il est nettement meilleur ;
-6. `Clear` : formes reliées à une seule autre tirées par leur lien (`LeafPullSearch`, `PullSimulation` ; nouvelle
-   disposition seulement), dégagement
-   des liens trop près d’une forme (`ClearanceSearch`), puis positions et bilan.
+6. `Clear` : dégagement des liens trop près d’une forme (`ClearanceSearch`), puis raccourcissement des liens, chaque
+   forme tirée par ses liens (`LinkPullSearch`, `PullSimulation` ; nouvelle disposition seulement), puis positions et
+   bilan.
 
 Dans un départ, chaque recherche fait des *essais* (mouvement, stabilisation, note). Les essais sont évalués en
 parallèle par `TrialWorkers`, mais relus dans l’ordre : le résultat est le même sur 1 ou 24 cœurs.

@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 766 tests, ~20 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 769 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -56,7 +56,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs, `Trace`) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `Recording/` (`LayoutRecording` demandé à `Compute` (`Live` : notes en direct), `LayoutTrace` : pistes, images, chemin retenu ; `FrameThinning` : 60 images par piste), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Routing/PortUntangling` (échange de points d’attache), `Routing/AutomaticRouteChoice` (tracé automatique gardé lien par lien), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
 | `Core/ArchiViewer.ShapeLibrary` | bibliothèques de formes | `ShapeTemplate.cs` (abstrait : vignette SVG 24 × 24, `CreateNode`, `Matches` sans accents ; `IconTemplate` crée une icône, `NoteTemplate` une note à logo (éléments de code), `BasicShapeTemplate` une forme de base via `DiagramNodeFactory`), `IShapeLibrary` (point d’extension, `AddShapeLibrary<T>()`), `ShapeLibraryCatalog`, `Libraries/*` (Formes de base : 12 types ; Infrastructure, Clients, Sécurité et suivi : 21 icônes ; Structure de code : 15 notes C# ; Décisions et pipelines : 5 formes de logigramme, 14 icônes), `LibrarySearch` (recherche : modèles, sinon début du nom de la bibliothèque), `Icons/ShapeIcons.cs` |
-| `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (étapes nommées : `LayoutBaseline`, `SearchStarts`, `Refine`, `Clear` ; `IsWorthApplying`), `Search/StartSearch.cs` (recherche d’un départ), `Search/TrialWorkers.cs` (essais en parallèle), `PhysicsLayoutOptions.cs`, `Simulation/` (dont `PullSimulation` : tirage d’une forme par son lien), `Search/` (dont longs déplacements, `LeafPullSearch` : finition, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
+| `Core/ArchiViewer.Layout.Physics` | « Optimiser » | `PhysicsLayoutEngine.cs` (étapes nommées : `LayoutBaseline`, `SearchStarts`, `Refine`, `Clear` ; `IsWorthApplying`), `Search/StartSearch.cs` (recherche d’un départ), `Search/TrialWorkers.cs` (essais en parallèle), `PhysicsLayoutOptions.cs`, `Simulation/` (dont `PullSimulation` : tirage d’une forme par ses liens), `Search/` (dont longs déplacements, `LinkPullSearch` : raccourcissement des liens, `SearchProgress` : avancement partagé par les départs), `Starts/`, `Evaluation/LayoutEvaluator.cs`, `Clustering/AdjacencyOrdering.cs`, `Model/LayoutModel.cs` (satellites de texte) |
 | `Analysis/ArchiViewer.Analysis` | contrat des langages | `ICodeAnalyzer` (options `ToggleOption` / `ChoiceOption`), `AnalysisResult`, `CodeAnalyzerCatalog.cs`, `AddCodeAnalyzer<T>()`, `Text/IAnalysisTextMeasurer` (mesure du texte, estimation par défaut) |
 | `Analysis/ArchiViewer.Analysis.DotNet` | solution .NET → diagramme | `Reading/` (`SolutionFileReader`, `ProjectFileReader` : XML direct sans MSBuild, `SolutionAnalyzer`), `Model/SolutionModel.cs`, `Diagram/DependencyDiagramBuilder.cs` (couches, identifiants déterministes), `DotNetSolutionAnalyzer.cs` (id `dotnet`) ; voir `docs/technique/analyse-solutions.md` |
 | `Services/ArchiViewer.Storage` | écriture atomique | `AtomicFileStorage.cs` |
@@ -116,9 +116,9 @@ Tests (`tests/ArchiViewer.Tests`) :
   - longs déplacements : relocalisations, blocs, recuit, départs globaux (7 départs en tout) ;
   - recherche avec le tracé de recherche (`SearchShapes`), puis affinage et bilan avec le tracé dessiné ;
   - priorités : chevauchements (formes entre elles, et libellé de lien sur une forme), puis liens sous une forme,
-    puis coût pondéré (croisements ×100, groupes, familles, déplacement) ; enfin formes reliées à une seule autre
-    tirées par leur lien (`LeafPullSearch`, `PullSimulation`) et dégagement des liens à moins de 12 px d’une forme (`ClearanceSearch`), sans
-    jamais ajouter de croisement visible ;
+    puis coût pondéré (croisements ×100, groupes, familles, déplacement) ; enfin dégagement des liens à moins de
+    12 px d’une forme (`ClearanceSearch`) puis raccourcissement des liens, chaque forme tirée par ses liens
+    (`LinkPullSearch`, `PullSimulation`), sans jamais ajouter de croisement visible ;
   - bilan : croisements **visibles** (liens prolongés jusqu’au contour, `CountVisibleCrossings`) ;
   - taille des libellés : `IEdgeLabelMeasurer` (estimation par défaut, `WpfEdgeLabelMeasurer` dans l’application,
     appelé depuis plusieurs fils : pas de `TextBlock`) ;
@@ -166,8 +166,15 @@ Tests (`tests/ArchiViewer.Tests`) :
 
 ## Historique récent (le plus récent en premier)
 
+- **Raccourcissement général des liens (2026-12-17)** : le tirage s’étend à toutes les formes (`LinkPullSearch`,
+  options `Pull…`) : une forme dont un lien dépasse 160 px est tirée par tous ses liens trop longs, des moins reliées
+  aux plus reliées (choix de l’utilisateur) ; gain = baisse de l’excès total de tous les liens (`TotalExcess`), un lien
+  peut s’allonger si l’ensemble raccourcit ; saut réservé aux feuilles. Passe déplacée **après** le dégagement (sinon
+  des liens trop près restaient). Démo et 8 variantes : liens 46 819 → 42 666 px ; analyses décalées : 41 197 →
+  37 100 px ; aucun défaut ajouté ; +5 à 9 % de temps (budget de 240 évaluations gardé).
+
 - **Formes à un seul lien tirées par leur lien (2026-12-17)** : passe de finition de l’optimiseur physique
-  (`LeafPullSearch`, avant le dégagement, nouvelle disposition seulement). Une feuille à plus de 160 px de sa voisine
+  (`LinkPullSearch`, avant le dégagement, nouvelle disposition seulement). Une feuille à plus de 160 px de sa voisine
   est tirée comme une sphère molle (`Simulation/PullSimulation` : ressort borné, poussée des formes touchées jusqu’à la
   profondeur illimitée, couloir balayé devant elle, reste figé) ; on garde l’image la plus avancée sans aucun défaut ajouté
   (ni croisement ni recouvrement, choix de l’utilisateur), sinon saut au bord de la voisine en dernier recours
