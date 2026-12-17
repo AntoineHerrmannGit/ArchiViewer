@@ -5,9 +5,9 @@ namespace ArchiViewer.Layout.Physics.Simulation;
 
 /// <summary>
 /// Tirage d’une forme par ses liens, comme une sphère molle : chaque lien plus long que l’écart visé
-/// (<see cref="PhysicsLayoutOptions.PullTargetGap"/>) est un ressort borné (<see cref="PhysicsLayoutOptions.PullForce"/>)
-/// qui la rapproche de sa voisine ; la forme glisse, pas à pas, vers l’équilibre de ses ressorts (une forme reliée à une
-/// seule autre va jusqu’à l’écart visé).
+/// (<see cref="PhysicsLayoutOptions.PullTargetGap"/>) est un ressort qui la rapproche de sa voisine en proportion de
+/// son excès, la force totale étant bornée (<see cref="PhysicsLayoutOptions.PullForce"/>) ; la forme glisse, pas à pas,
+/// vers l’équilibre de ses ressorts (une forme reliée à une seule autre va jusqu’à l’écart visé).
 /// <list type="bullet">
 /// <item>Une forme qu’elle touche (à moins de <see cref="PhysicsLayoutOptions.PullContactGap"/>, ou de leur écart de
 /// départ s’il est plus petit) est poussée, et peut à son tour en pousser d’autres, jusqu’à la profondeur
@@ -77,8 +77,7 @@ internal sealed class PullSimulation
     {
         Array.Clear(_forceX);
         Array.Clear(_forceY);
-        foreach (var neighbor in _neighbors)
-            AddPull(neighbor);
+        AddPull();
         AddContacts();
         foreach (var neighbor in _neighbors)
             AddSweep(neighbor);
@@ -86,17 +85,27 @@ internal sealed class PullSimulation
         return Move();
     }
 
-    /// <summary>Ressort borné de la forme tirée vers une voisine.</summary>
-    private void AddPull(int neighbor)
+    /// <summary>
+    /// Ressorts de la forme tirée : chaque lien trop long tire vers sa voisine en proportion de son excès (le plus long
+    /// l’emporte), et la force totale est bornée par <see cref="PhysicsLayoutOptions.PullForce"/>. Près du but, la
+    /// force ne fait parcourir que l’excédent : pas de dépassement.
+    /// </summary>
+    private void AddPull()
     {
-        var excess = Excess(neighbor);
-        if (excess <= 0)
-            return;
-        var (x, y) = Direction(_pulled, neighbor);
-        // Près du but, la force ne fait parcourir que l’excédent : pas de dépassement.
-        var force = Math.Min(_options.PullForce, excess / _options.PullMobility);
-        _forceX[_pulled] += x * force;
-        _forceY[_pulled] += y * force;
+        var (forceX, forceY) = (0.0, 0.0);
+        foreach (var neighbor in _neighbors)
+        {
+            var excess = Excess(neighbor);
+            if (excess <= 0)
+                continue;
+            var (x, y) = Direction(_pulled, neighbor);
+            forceX += x * excess / _options.PullMobility;
+            forceY += y * excess / _options.PullMobility;
+        }
+        var length = Math.Sqrt(forceX * forceX + forceY * forceY);
+        var scale = length > _options.PullForce ? _options.PullForce / length : 1;
+        _forceX[_pulled] += forceX * scale;
+        _forceY[_pulled] += forceY * scale;
     }
 
     /// <summary>Contact entre une forme active et toute autre forme ; une forme touchée devient active si possible.</summary>

@@ -69,26 +69,63 @@ public sealed class LinkPullSearchTests
             Nodes = [a, c, d, b],
             Edges = [Edge(a, d), Edge(c, d), Edge(b, a), Edge(b, c)],
         });
-        var (excess, by) = (LinkPullSearch.TotalExcess(model, Options), model.CenterY[3]);
+        var (cost, by) = (LinkPullSearch.LengthCost(model, Options), model.CenterY[3]);
 
         var score = Pull(model);
 
         Assert.True(model.CenterY[3] < by - Options.PullMinimumGain, "B est remontée");
-        Assert.True(LinkPullSearch.TotalExcess(model, Options) < excess - Options.PullMinimumGain);
+        Assert.True(LinkPullSearch.LengthCost(model, Options) < cost - Options.PullMinimumGain);
         Assert.Equal((0, 0, 0), (score.Overlaps, score.EdgesThroughShapes, score.Crossings));
         Assert.Empty(new LayoutEvaluator(model, EdgeShapes, Options).FindEdgesNearShapes());
     }
 
     [Fact]
-    public void TotalExcess_SommeDesLongueursAuDelaDeLEcartVise()
+    public void LengthCost_CarreDesExcesRapporteALaLongueurDeRepos()
     {
-        // Écarts de bord à bord : A – B 120 px (40 de trop), B – C 50 px (rien).
+        // Écarts de bord à bord : A – B 120 px (40 de trop : 40² / 320 = 5), B – C 50 px (rien).
         var a = Node(0, 0);
         var b = Node(300, 0);
         var c = Node(530, 0);
         var model = LayoutModel.Build(new DiagramDocument { Nodes = [a, b, c], Edges = [Edge(a, b), Edge(b, c)] });
 
-        Assert.Equal(40, LinkPullSearch.TotalExcess(model, Options), 3);
+        Assert.Equal(5, LinkPullSearch.LengthCost(model, Options), 3);
+    }
+
+    [Fact]
+    public void FormeEntreDeuxVoisinesEloignees_VaVersLeMilieu()
+    {
+        // B est collée à A et très loin de C (A et C ont chacune une autre voisine proche) : un long lien et un court
+        // valent moins que deux liens moyens, B descend entre les deux.
+        var b = Node(0, 200);
+        var a = Node(0, 0);
+        var c = Node(0, 1300);
+        var d = Node(-300, 0);
+        var e = Node(-300, 1300);
+        var model = LayoutModel.Build(new DiagramDocument
+        {
+            Nodes = [b, a, c, d, e],
+            Edges = [Edge(b, a), Edge(b, c), Edge(a, d), Edge(c, e)],
+        });
+
+        var score = Pull(model);
+
+        Assert.InRange(Math.Max(LinkPullSearch.Gap(model, 0, 1), LinkPullSearch.Gap(model, 0, 2)), 0, 700);
+        Assert.Equal((0, 0, 0), (score.Overlaps, score.EdgesThroughShapes, score.Crossings));
+    }
+
+    [Fact]
+    public void LengthCost_UnTresLongLienCoutePlusQueDeuxMoyens()
+    {
+        // B entre A et C : liens de 100 et 900 px, puis de 500 et 500 px.
+        var a = Node(0, 0);
+        var c = Node(0, 1300);
+        var b = Node(0, 200);
+        var model = LayoutModel.Build(new DiagramDocument { Nodes = [a, c, b], Edges = [Edge(b, a), Edge(b, c)] });
+        var unbalanced = LinkPullSearch.LengthCost(model, Options);
+
+        model.MoveBody(2, 0, 400);
+
+        Assert.True(LinkPullSearch.LengthCost(model, Options) < unbalanced * 0.6);
     }
 
     [Fact]

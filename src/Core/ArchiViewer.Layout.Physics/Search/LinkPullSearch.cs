@@ -12,14 +12,17 @@ namespace ArchiViewer.Layout.Physics.Search;
 /// pousse les formes sur son passage (<see cref="PullSimulation"/>). Les formes sont prises des moins reliées aux plus
 /// reliées (les plus reliées sont d’ordinaire au centre du diagramme), puis de la plus éloignée de ses voisines à la plus
 /// proche, sur plusieurs tours (<see cref="PhysicsLayoutOptions.PullRounds"/>) tant qu’un lien raccourcit.
-/// <para>Le gain est mesuré sur tout le diagramme : la somme, sur tous les liens, de leur longueur au-delà de
-/// <see cref="PhysicsLayoutOptions.PullTargetGap"/> (<see cref="TotalExcess"/>). Une forme poussée qui éloigne ses
-/// propres liens réduit donc le gain, et un lien peut s’allonger si l’ensemble raccourcit.</para>
+/// <para>Le gain est mesuré sur tout le diagramme par le coût des longueurs (<see cref="LengthCost"/>) : chaque lien
+/// compte le carré de sa longueur au-delà de <see cref="PhysicsLayoutOptions.PullTargetGap"/>, ce qui pénalise les liens
+/// très longs (deux liens moyens valent mieux qu’un très long et un court). Une forme poussée qui éloigne ses propres
+/// liens réduit donc le gain, et un lien peut s’allonger si l’ensemble y gagne.</para>
 /// <para>Le tirage est noté de loin en loin (<see cref="PhysicsLayoutOptions.PullFrameInterval"/>) ; on garde
 /// l’image la plus avancée qui n’ajoute ni chevauchement (formes ou libellés), ni lien sous une forme, ni croisement
 /// (compté par la recherche ou visible), ni lien trop près d’une forme, et dont le coût pondéré hors déplacement ne monte
 /// pas plus que <see cref="PhysicsLayoutOptions.PullCostPerPixel"/> par pixel gagné
-/// (<see cref="PhysicsLayoutOptions.PullMaximumCostRise"/> au plus) : le tirage s’arrête là où ça coince. En dernier
+/// (<see cref="PhysicsLayoutOptions.PullMaximumCostRise"/> au plus) : le tirage s’arrête là où ça coince. Une image
+/// refusée parce qu’une forme poussée en touche une autre ou recouvre un libellé est d’abord réparée
+/// (<see cref="OverlapRemover"/> : formes écartées, libellés dégagés), puis jugée à nouveau. En dernier
 /// recours, si aucune image ne convient, une forme reliée à une seule autre saute sur une place de
 /// <see cref="LeafJumpTargets"/>.</para>
 /// <para>Le déplacement depuis la disposition de l’utilisateur ne compte pas dans cette passe : la forme tirée et les
@@ -42,16 +45,20 @@ internal static class LinkPullSearch
         var evaluations = 0;
         var moved = false;
 
-        // Essaie la disposition du modèle : gardée si elle raccourcit assez les liens sans rien dégrader.
-        bool Accepts(double excess)
+        // Essaie la disposition du modèle, d’abord réparée (formes écartées, libellés dégagés) : gardée si elle
+        // raccourcit assez les liens sans rien dégrader.
+        bool Accepts(double cost)
         {
-            var gain = excess - TotalExcess(model, options);
+            if (cost - LengthCost(model, options) < options.PullMinimumGain)
+                return false;
+            var routes = Repair(model, options, evaluator);
+            var gain = cost - LengthCost(model, options);
             if (gain < options.PullMinimumGain)
                 return false;
             evaluations++;
             recorder?.Advance(1);
             var trial = evaluator(judged);
-            var routes = trial.BuildRoutes();
+            routes ??= trial.BuildRoutes();
             var score = trial.Evaluate(routes);
             if (score.Overlaps > reference.Overlaps || score.EdgesThroughShapes > reference.EdgesThroughShapes ||
                 score.Crossings > reference.Crossings ||
@@ -79,14 +86,14 @@ internal static class LinkPullSearch
                 if (!springs.Any(neighbor => Gap(model, body, neighbor) > options.LinkRestLength))
                     continue;
 
-                var excess = TotalExcess(model, options);
+                var cost = LengthCost(model, options);
                 var before = model.Snapshot();
                 var frames = Pull(model, options, body, springs, cancellationToken);
                 var kept = -1;
                 for (var index = frames.Count - 1; index >= 0 && evaluations < options.MaximumPullEvaluations; index--)
                 {
                     model.Restore(frames[index]);
-                    if (Accepts(excess))
+                    if (Accepts(cost))
                     {
                         kept = index;
                         break;
@@ -98,12 +105,13 @@ internal static class LinkPullSearch
                     if (recorder is not null)
                     {
                         // L’animation montre le tirage jusqu’à l’image gardée.
+                        var result = model.Snapshot();
                         for (var index = 0; index < kept; index++)
                         {
                             model.Restore(frames[index]);
                             recorder.Record(model, RecordedStages.LinkPullMotion);
                         }
-                        model.Restore(frames[kept]);
+                        model.Restore(result);
                         recorder.Record(model, RecordedStages.LinkPull, evaluator(options).Evaluate());
                     }
                     improved = moved = true;
@@ -111,7 +119,7 @@ internal static class LinkPullSearch
                 }
 
                 model.Restore(before);
-                if (springs.Count == 1 && Jump(model, options, body, springs[0], excess, Accepts, cancellationToken))
+                if (springs.Count == 1 && Jump(model, options, body, springs[0], cost, Accepts, cancellationToken))
                 {
                     if (recorder is not null)
                         recorder.Record(model, RecordedStages.LeafJump, evaluator(options).Evaluate());
@@ -146,7 +154,7 @@ internal static class LinkPullSearch
 
     /// <summary>Dernier recours pour une forme reliée à une seule autre : saut sur la première place de repli acceptée.</summary>
     private static bool Jump(
-        LayoutModel model, PhysicsLayoutOptions options, int leaf, int neighbor, double excess,
+        LayoutModel model, PhysicsLayoutOptions options, int leaf, int neighbor, double cost,
         Func<double, bool> accepts, CancellationToken cancellationToken)
     {
         foreach (var target in LeafJumpTargets.Of(model, options, leaf, neighbor))
@@ -155,11 +163,36 @@ internal static class LinkPullSearch
             var snapshot = model.Snapshot();
             model.MoveBodyTo(leaf, target.X, target.Y);
             model.SyncSatellites();
-            if (accepts(excess))
+            if (accepts(cost))
                 return true;
             model.Restore(snapshot);
         }
         return false;
+    }
+
+    /// <summary>
+    /// Répare la disposition du modèle (<see cref="OverlapRemover"/> : une forme poussée contre une autre ou sur un
+    /// libellé en est écartée). Renvoie les tracés de la disposition réparée s’ils sont encore à jour, sinon null.
+    /// </summary>
+    private static LinkRoutes? Repair(
+        LayoutModel model, PhysicsLayoutOptions options, Func<PhysicsLayoutOptions, LayoutEvaluator> evaluator)
+    {
+        LinkRoutes? routes = null;
+        double[]? builtX = null;
+        double[]? builtY = null;
+        bool Current() => builtX is not null && builtX.AsSpan().SequenceEqual(model.CenterX) && builtY!.AsSpan().SequenceEqual(model.CenterY);
+        LinkRoutes Routes()
+        {
+            if (routes is null || !Current())
+            {
+                routes = evaluator(options).BuildRoutes();
+                (builtX, builtY) = ((double[])model.CenterX.Clone(), (double[])model.CenterY.Clone());
+            }
+            return routes;
+        }
+
+        OverlapRemover.Apply(model, options, Routes);
+        return routes is not null && Current() ? routes : null;
     }
 
     private static LayoutScore Final(
@@ -193,17 +226,20 @@ internal static class LinkPullSearch
             .ToList();
 
     /// <summary>
-    /// Excès total des liens : somme, sur les liens entre deux corps différents, de leur écart de bord à bord au-delà de
-    /// <see cref="PhysicsLayoutOptions.PullTargetGap"/>.
+    /// Coût des longueurs, en pixels : somme, sur les liens entre deux corps différents, de e² / (2 ×
+    /// <see cref="PhysicsLayoutOptions.LinkRestLength"/>), où e est l’écart de bord à bord au-delà de
+    /// <see cref="PhysicsLayoutOptions.PullTargetGap"/>. Un lien qui dépasse de <c>LinkRestLength</c> compte pixel pour
+    /// pixel ; plus long, il compte davantage.
     /// </summary>
-    internal static double TotalExcess(LayoutModel model, PhysicsLayoutOptions options)
+    internal static double LengthCost(LayoutModel model, PhysicsLayoutOptions options)
     {
         var total = 0.0;
         foreach (var link in model.Links)
         {
             if (model.Owner[link.Source] == model.Owner[link.Target])
                 continue;
-            total += Math.Max(0, Gap(model, link.Source, link.Target) - options.PullTargetGap);
+            var excess = Math.Max(0, Gap(model, link.Source, link.Target) - options.PullTargetGap);
+            total += excess * excess / (2 * options.LinkRestLength);
         }
         return total;
     }

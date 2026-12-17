@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 769 tests, ~20 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 771 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -165,6 +165,12 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Raccourcissement des liens : longs liens pénalisés (2026-12-17)** : gain = baisse du coût des longueurs
+  (`LinkPullSearch.LengthCost` : e² / (2 × 160 px), choix de l’utilisateur), ressorts proportionnels à l’excès, image
+  réparée avant d’être jugée (`OverlapRemover` : libellés écrasés par une forme poussée). Démo et 8 variantes : liens
+  42 666 → 38 678 px ; « Supervision & alertes » vient entre le bus et « API Gateway » ; temps démo 24 → 45 s
+  (choix : optimiser le temps), analyses inchangées.
 
 - **Raccourcissement général des liens (2026-12-17)** : le tirage s’étend à toutes les formes (`LinkPullSearch`,
   options `Pull…`) : une forme dont un lien dépasse 160 px est tirée par tous ses liens trop longs, des moins reliées

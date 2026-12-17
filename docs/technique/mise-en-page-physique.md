@@ -406,9 +406,10 @@ feuilles seules le 2026-12-17, puis toutes les formes) :
   compris). Une forme d’un groupe n’est tirée que par ses voisines du même groupe. Ordre : des **moins reliées aux plus
   reliées** (les plus reliées sont d’ordinaire au centre), puis de la plus éloignée à la plus proche ; `PullRounds` (3)
   tours au plus, tant qu’un lien raccourcit.
-- **Tirage** : chaque lien plus long que `PullTargetGap` (80 px) est un ressort borné (`PullForce` 4, vitesse
-  `PullMobility` 1,5, pas de `PullStep` 6 px au plus, `PullIterations` 200 pas au plus) ; la forme glisse vers
-  l’équilibre de ses ressorts (une feuille va jusqu’à 80 px de sa voisine).
+- **Tirage** : chaque lien plus long que `PullTargetGap` (80 px) est un ressort qui tire en proportion de son excès
+  (le plus long l’emporte) ; la force totale est bornée (`PullForce` 4, vitesse `PullMobility` 1,5, pas de `PullStep`
+  6 px au plus, `PullIterations` 200 pas au plus). La forme glisse vers l’équilibre de ses ressorts (une feuille va
+  jusqu’à 80 px de sa voisine).
   - **Poussée** : une forme touchée (à moins de `PullContactGap`, 30 px, ou de son écart de départ s’il est plus
     petit) est poussée et peut en pousser d’autres jusqu’à la profondeur `PullPushDepth` (illimitée par défaut) ; au-delà, c’est un mur.
     Une forme poussée est retenue par un ancrage faible (`PullAnchorStiffness`) vers sa place au début du tirage.
@@ -416,12 +417,17 @@ feuilles seules le 2026-12-17, puis toutes les formes) :
     forme tirée, s’écartent sur le côté avant qu’elle les touche ; au-delà, le lien seul écarte les formes qu’il frôle
     et contourne l’obstacle (la forme tirée reçoit la moitié de la réaction).
   - Les voisines et les formes jamais touchées ne bougent pas : le reste du diagramme est intact.
-- **Gain mesuré sur tout le diagramme** : l’*excès total* (`TotalExcess`) est la somme, sur tous les liens, de leur
-  écart au-delà de 80 px. Une forme poussée qui éloigne ses propres liens réduit donc le gain ; un lien peut s’allonger
-  si l’ensemble raccourcit (choix de l’utilisateur).
+- **Gain mesuré sur tout le diagramme** : le *coût des longueurs* (`LengthCost`) est la somme, sur tous les liens, de
+  e² / (2 × `LinkRestLength`), où e est l’écart au-delà de 80 px. Un lien qui dépasse de 160 px compte pixel pour
+  pixel ; plus long, il compte davantage : deux liens moyens valent mieux qu’un très long et un court (choix de
+  l’utilisateur, « pénaliser les longs liens »). Une forme poussée qui éloigne ses propres liens réduit donc le gain ; un
+  lien peut s’allonger si l’ensemble y gagne.
+- **Réparation** : chaque image qui raccourcit assez les liens est d’abord réparée (`OverlapRemover` : formes
+  écartées, libellés dégagés), puis jugée. Sans elle, une forme poussée écrasait souvent le libellé d’un lien voisin et
+  l’image était refusée. Les tracés construits pour la réparation servent au jugement quand elle n’a rien déplacé.
 - **Là où ça coince** : le tirage est noté tous les `PullFrameInterval` (5) pas ; on garde l’image la plus avancée
   qui n’ajoute ni chevauchement (formes ou libellés), ni lien sous une forme, ni croisement (compté par la recherche ou
-  visible), ni lien trop près d’une forme, et réduit l’excès total d’au moins `PullMinimumGain` (24 px). Le coût pondéré
+  visible), ni lien trop près d’une forme, et réduit le coût des longueurs d’au moins `PullMinimumGain` (24 px). Le coût pondéré
   hors déplacement peut monter de `PullCostPerPixel` (0,5) par pixel gagné, `PullMaximumCostRise` (100) au plus :
   un peu d’espacement peut être perdu, jamais l’entrée dans un autre groupe (150). Le déplacement depuis la
   disposition de l’utilisateur ne compte pas dans cette passe.
@@ -443,7 +449,19 @@ longueur des liens de bord à bord) :
 |---|---|---|---|---|
 | Sans la passe | 52 413 px | 159 | 41 197 px | 105 |
 | Feuilles seules | 46 819 px | 113 | 41 197 px | 105 |
-| Toutes les formes | 42 666 px (−19 %) | 93 | 37 100 px (−10 %) | 87 |
+| Toutes les formes, excès total | 42 666 px (−19 %) | 93 | 37 100 px (−10 %) | 87 |
+| Coût au carré, réparation | 38 678 px (−26 %) | 85 | 37 697 px (−8 %) | 99 |
+
+Dernière ligne (2026-12-17, après la remarque de l’utilisateur sur « Supervision & alertes », restée loin du bus) : la
+somme des plus longs liens de chaque cas de la démo passe de 3 908 à 3 602 px ; dans l’application, « Supervision &
+alertes » vient entre « Bus d’événements » et « API Gateway ». Temps : démo 24 → 45 s sur 8 variantes, analyses
+inchangées (58 s). Mesures du même jour : la réparation de toutes les images (même celles qui ne raccourcissent pas
+assez) coûtait 58 s pour à peine mieux ; ne réparer que les images refusées pour un chevauchement gardait le temps
+(33 s) mais perdait presque tout le gain. Essais écartés : poussée « molle » (la forme touchée ne reçoit qu’une part
+de la poussée), formes reliées à la seule forme tirée emportées d’un bloc, place des libellés gardée au contact : pas
+mieux, ou moins bien.
+
+Version précédente, excès total (somme simple) :
 
 Aucun croisement visible ni lien trop près ajouté (analyses : 11 → 10 et 7 → 6 croisements sur deux variantes). Le
 lien le plus long peut s’allonger (430 → 490 px sur une variante), compensé ailleurs. Temps, mesuré en alternance :
@@ -508,7 +526,7 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 | | `FreeTextAnchorFactor` | 0,3 | réduction de l’ancrage des textes libres |
 | | `EdgeClearanceStiffness` | 0,4 | dégagement des liens |
 | Finition | `PullLinks` | vrai | raccourcir les liens trop longs |
-| | `PullTargetGap` / `PullMinimumGain` | 80 / 24 | écart visé / baisse minimale de l’excès total (px) |
+| | `PullTargetGap` / `PullMinimumGain` | 80 / 24 | écart visé / baisse minimale du coût des longueurs (px) |
 | | `PullForce` / `PullMobility` / `PullStep` | 4 / 1,5 / 6 | force du ressort / vitesse / pas maximal (px) |
 | | `PullIterations` / `PullFrameInterval` / `PullRounds` | 200 / 5 / 3 | pas par tirage / pas entre deux images / tours |
 | | `PullPushDepth` / `PullContactGap` / `PullAnchorStiffness` | illimitée / 30 / 0,02 | profondeur de poussée / écart de contact (px) / ancrage des formes poussées |
