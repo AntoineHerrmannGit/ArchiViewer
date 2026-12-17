@@ -95,11 +95,14 @@ Elles sont classées par rapport effort/valeur estimé.
    crée les types de forme géométriques, les trois autres des formes « Icône » (logo vectoriel sans cadre, titre
    dessous). La boîte à outils les présente toutes de la même manière (2026-12-13). Suite possible : bibliothèques personnelles
    (« Enregistrer comme modèle », fichiers dans `%AppData%`) ; le contrat `IShapeLibrary` le permet sans reprise.
-5. **Export SVG** vectoriel. Il s’ajoute comme un nouvel `IDiagramExporter` ; la géométrie hors WPF est déjà
+5. **Comprendre l’optimiseur.** Fait (2026-12-16) : relecture animée du calcul, courbes de coût par départ, en
+   direct et après coup. Suite possible : relire aussi l’arbre de dépendances en direct, ou exporter la relecture
+   en vidéo.
+6. **Export SVG** vectoriel. Il s’ajoute comme un nouvel `IDiagramExporter` ; la géométrie hors WPF est déjà
    disponible.
-6. **Interface multiplateforme.** Le cœur ne dépend pas de WPF : une interface Avalonia réutiliserait Presentation
+7. **Interface multiplateforme.** Le cœur ne dépend pas de WPF : une interface Avalonia réutiliserait Presentation
    presque tel quel. Seules les vues et les services d’interface sont à réécrire.
-7. **Collaboration.** Le format JSON et l’historique par instantanés se prêtent à un « diff » de diagrammes. Une
+8. **Collaboration.** Le format JSON et l’historique par instantanés se prêtent à un « diff » de diagrammes. Une
    fusion de modifications concurrentes demanderait des identifiants stables, qui existent déjà, et une stratégie
    de résolution des conflits.
 
