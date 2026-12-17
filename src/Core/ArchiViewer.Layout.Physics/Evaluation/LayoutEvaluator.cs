@@ -229,10 +229,21 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     }
 
     /// <summary>
-    /// Paires de liens qui se croisent (comptées une fois par paire). Un croisement situé sur une forme commune
-    /// aux deux liens ne compte pas : deux liens qui partent de la même forme se rejoignent naturellement.
+    /// Paires de liens qui se superposent (<see cref="LinkFaults.Overlap"/>), avec des tracés déjà calculés pour la
+    /// disposition.
     /// </summary>
-    private List<(int First, int Second)> FindCrossings(Rect2D[] rects, List<Point2D>[] polylines)
+    public int CountLinkOverlaps(LinkRoutes routes)
+    {
+        var rects = Enumerable.Range(0, model.Count).Select(model.GetRect).ToArray();
+        return FindCrossings(rects, routes.Polylines, overlaps: true).Count;
+    }
+
+    /// <summary>
+    /// Paires de liens qui se croisent (comptées une fois par paire). Un croisement situé sur une forme commune
+    /// aux deux liens ne compte pas : deux liens qui partent de la même forme se rejoignent naturellement. Avec
+    /// <paramref name="overlaps"/>, paires de liens qui se superposent, à la même condition.
+    /// </summary>
+    private List<(int First, int Second)> FindCrossings(Rect2D[] rects, List<Point2D>[] polylines, bool overlaps = false)
     {
         var pairs = new List<(int, int)>();
         var bounds = new Rect2D?[polylines.Length];
@@ -254,7 +265,9 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
                     shared[count++] = rects[a];
                 if (b != a && (b == c || b == d))
                     shared[count++] = rects[b];
-                if (LinkFaults.Cross(polylines[first], firstBounds, polylines[second], secondBounds, shared[..count]))
+                if (overlaps
+                        ? LinkFaults.Overlap(polylines[first], firstBounds, polylines[second], secondBounds, shared[..count])
+                        : LinkFaults.Cross(polylines[first], firstBounds, polylines[second], secondBounds, shared[..count]))
                     pairs.Add((first, second));
             }
         }

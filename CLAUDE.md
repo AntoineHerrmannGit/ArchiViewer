@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 771 tests, ~20 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 776 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -118,7 +118,8 @@ Tests (`tests/ArchiViewer.Tests`) :
   - priorités : chevauchements (formes entre elles, et libellé de lien sur une forme), puis liens sous une forme,
     puis coût pondéré (croisements ×100, groupes, familles, déplacement) ; enfin dégagement des liens à moins de
     12 px d’une forme (`ClearanceSearch`) puis raccourcissement des liens, chaque forme tirée par ses liens
-    (`LinkPullSearch`, `PullSimulation`), sans jamais ajouter de croisement visible ;
+    (`LinkPullSearch`, `PullSimulation`), sans jamais ajouter de croisement visible ni de liens superposés
+    (`LinkFaults.Overlap` : parallèles à moins de 12 px, règle la plus forte) ;
   - bilan : croisements **visibles** (liens prolongés jusqu’au contour, `CountVisibleCrossings`) ;
   - taille des libellés : `IEdgeLabelMeasurer` (estimation par défaut, `WpfEdgeLabelMeasurer` dans l’application,
     appelé depuis plusieurs fils : pas de `TextBlock`) ;
@@ -165,6 +166,11 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Liens superposés (2026-12-17)** : nouveau défaut `LinkFaults.Overlap` (un lien court sur un autre, à moins de
+  12 px, sur plus de 8 px, hors des formes communes ; `LayoutEvaluator.CountLinkOverlaps`). Le raccourcissement des
+  liens n’en ajoute plus (règle la plus forte, choix de l’utilisateur ; démo : « Administration » ne longe plus
+  « Authentification »). Pas encore compté par la recherche ni le bilan.
 
 - **Raccourcissement des liens : longs liens pénalisés (2026-12-17)** : gain = baisse du coût des longueurs
   (`LinkPullSearch.LengthCost` : e² / (2 × 160 px), choix de l’utilisateur), ressorts proportionnels à l’excès, image

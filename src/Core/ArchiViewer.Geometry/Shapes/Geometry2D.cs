@@ -47,6 +47,37 @@ public static class Geometry2D
     }
 
     /// <summary>
+    /// Longueur sur laquelle les segments [a, b] et [c, d] se superposent : parallèles (à 1° près), à moins de
+    /// <paramref name="distance"/> pixels l’un de l’autre, sur une partie commune ; 0 sinon.
+    /// <paramref name="middle"/> est le milieu de la partie commune, sur [a, b].
+    /// </summary>
+    public static double SegmentsOverlap(Point2D a, Point2D b, Point2D c, Point2D d, double distance, out Point2D middle)
+    {
+        middle = default;
+        var rX = b.X - a.X;
+        var rY = b.Y - a.Y;
+        var length = Math.Sqrt(rX * rX + rY * rY);
+        var sX = d.X - c.X;
+        var sY = d.Y - c.Y;
+        var other = Math.Sqrt(sX * sX + sY * sY);
+        if (length < 1e-9 || other < 1e-9 || Math.Abs(rX * sY - rY * sX) > 0.0175 * length * other)
+            return 0;
+        var (uX, uY) = (rX / length, rY / length);
+        // Distances de c et d à la droite (a, b), puis positions de c et d le long de [a, b].
+        if (Math.Abs((c.X - a.X) * uY - (c.Y - a.Y) * uX) > distance || Math.Abs((d.X - a.X) * uY - (d.Y - a.Y) * uX) > distance)
+            return 0;
+        var first = (c.X - a.X) * uX + (c.Y - a.Y) * uY;
+        var second = (d.X - a.X) * uX + (d.Y - a.Y) * uY;
+        var start = Math.Max(0, Math.Min(first, second));
+        var end = Math.Min(length, Math.Max(first, second));
+        if (end <= start)
+            return 0;
+        var center = (start + end) / 2;
+        middle = new Point2D(a.X + uX * center, a.Y + uY * center);
+        return end - start;
+    }
+
+    /// <summary>
     /// Vrai si le segment [a, b] passe à moins de <paramref name="clearance"/> pixels de la forme inscrite dans
     /// <paramref name="bounds"/>, ou la traverse. La forme est agrandie de cette marge (<see cref="ShapeOutline.Growth"/>) :
     /// un rectangle garde ses coins droits, une ellipse ses proportions, un losange ses angles (chaque côté est

@@ -426,7 +426,8 @@ feuilles seules le 2026-12-17, puis toutes les formes) :
   écartées, libellés dégagés), puis jugée. Sans elle, une forme poussée écrasait souvent le libellé d’un lien voisin et
   l’image était refusée. Les tracés construits pour la réparation servent au jugement quand elle n’a rien déplacé.
 - **Là où ça coince** : le tirage est noté tous les `PullFrameInterval` (5) pas ; on garde l’image la plus avancée
-  qui n’ajoute ni chevauchement (formes ou libellés), ni lien sous une forme, ni croisement (compté par la recherche ou
+  qui n’ajoute ni **liens superposés** (règle la plus forte, choix de l’utilisateur : `CountLinkOverlaps`, voir
+  ci-dessous), ni chevauchement (formes ou libellés), ni lien sous une forme, ni croisement (compté par la recherche ou
   visible), ni lien trop près d’une forme, et réduit le coût des longueurs d’au moins `PullMinimumGain` (24 px). Le coût pondéré
   hors déplacement peut monter de `PullCostPerPixel` (0,5) par pixel gagné, `PullMaximumCostRise` (100) au plus :
   un peu d’espacement peut être perdu, jamais l’entrée dans un autre groupe (150). Le déplacement depuis la
@@ -471,7 +472,17 @@ temps en plus : le budget de 240 évaluations est gardé. Parcourir les images d
 illimitée) ne changeait rien aux feuilles ; des images plus espacées (tous les 10 pas) ou un couloir balayé jusqu’au
 bout raccourcissaient moins.
 
-**Évolutions possibles** : tirer les deux extrémités d’un lien ensemble ; raccourcir aussi une disposition gardée.
+**Liens superposés** (2026-12-17) : deux liens dont l’un court sur l’autre ne se croisent pas, et échappaient donc à
+toutes les mesures (dans la démo, « Administration » longeait « Authentification » sous « API Gateway »).
+`LinkFaults.Overlap` : un segment de l’un parallèle à un segment de l’autre, à moins de `OverlapDistance` (12 px, sous
+les 16 px qui séparent deux extrémités écartées), sur plus de `OverlapLength` (8 px), hors du voisinage d’une forme
+commune (`SharedEndTolerance`). Un seuil de 4 px laissait deux liens côte à côte à 9 px l’un de l’autre. Le tirage
+n’en ajoute plus aucun ; cela coûte un peu de raccourcissement (démo : 38 678 → 39 143 px, analyses : 37 697 →
+39 556 px), sans changer le temps. Les étapes précédentes n’en tiennent pas compte : les analyses décalées en ont 3 à
+13 avant le tirage, la démo 0 ou 1.
+
+**Évolutions possibles** : tirer les deux extrémités d’un lien ensemble ; raccourcir aussi une disposition gardée ;
+compter les liens superposés dans toute la recherche et dans le bilan.
 
 ## Appliquer ou non
 
