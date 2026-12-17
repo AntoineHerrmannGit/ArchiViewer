@@ -1,40 +1,32 @@
-using ArchiViewer.Geometry.Primitives;
+using ArchiViewer.Geometry.Shapes;
 using ArchiViewer.Layout.Physics.Evaluation;
 using ArchiViewer.Layout.Physics.Model;
 using ArchiViewer.Layout.Physics.Recording;
+using ArchiViewer.Layout.Physics.Simulation;
 
 namespace ArchiViewer.Layout.Physics.Search;
 
 /// <summary>
-/// Passe de finition : une forme reliée à une seule autre (une « feuille ») et placée loin d’elle est rapprochée, pour
-/// que son lien soit court et le diagramme plus lisible. Les feuilles sont traitées de la plus éloignée à la plus
-/// proche ; pour chacune, des places au bord de sa voisine sont essayées, dans la même direction d’abord, puis les
-/// directions de plus en plus éloignées, à un écart de bord à bord de plus en plus grand
-/// (<see cref="PhysicsLayoutOptions.LeafGaps"/>, place du libellé du lien comprise). La première place qui raccourcit
-/// le lien d’au moins <see cref="PhysicsLayoutOptions.LeafMinimumGain"/> est gardée si elle n’ajoute ni chevauchement,
-/// ni lien sous une forme, ni croisement (visible ou non), ni lien trop près d’une forme, et si le coût pondéré hors
-/// déplacement (espacement, groupes, familles) ne monte pas de plus de <see cref="PhysicsLayoutOptions.LeafCostPerPixel"/>
-/// par pixel gagné, ni de plus de <see cref="PhysicsLayoutOptions.LeafMaximumCostRise"/> : un peu moins d’espace autour
-/// de la forme est accepté, jamais l’entrée dans un autre groupe. Aucune simulation : seule la feuille (et ses
-/// satellites) bouge.
+/// Passe de finition : une forme reliée à une seule autre (une « feuille ») et placée loin d’elle est tirée par son
+/// lien, comme une sphère molle, et pousse les formes sur son passage (<see cref="PullSimulation"/>). Les feuilles sont
+/// prises de la plus éloignée à la plus proche, sur plusieurs tours (<see cref="PhysicsLayoutOptions.LeafPullRounds"/>)
+/// tant qu’un lien raccourcit.
+/// <para>Le tirage est noté de loin en loin (<see cref="PhysicsLayoutOptions.LeafPullFrameInterval"/>) ; on garde
+/// l’image la plus avancée qui n’ajoute ni chevauchement (formes ou libellés), ni lien sous une forme, ni croisement
+/// (compté par la recherche ou visible), ni lien trop près d’une forme, et dont le coût pondéré hors déplacement ne monte
+/// pas plus que <see cref="PhysicsLayoutOptions.LeafCostPerPixel"/> par pixel gagné
+/// (<see cref="PhysicsLayoutOptions.LeafMaximumCostRise"/> au plus) : le tirage s’arrête là où ça coince. En dernier
+/// recours, si aucune image ne convient, la feuille saute sur une place de <see cref="LeafJumpTargets"/>.</para>
+/// <para>Le déplacement depuis la disposition de l’utilisateur ne compte pas dans cette passe : la feuille et les formes
+/// poussées s’en éloignent pour raccourcir le lien.</para>
 /// </summary>
 internal static class LeafPullSearch
 {
-    /// <summary>Place laissée de chaque côté du libellé d’un lien, entre lui et les deux formes.</summary>
-    private const double LabelMargin = 24;
-
-    /// <summary>Directions essayées autour de la voisine, en plus de la direction actuelle.</summary>
-    private static readonly Point2D[] Directions = Enumerable.Range(0, 16)
-        .Select(step => step * Math.PI / 8)
-        .Select(angle => new Point2D(Math.Cos(angle), Math.Sin(angle)))
-        .ToArray();
-
     /// <summary>Applique la passe au modèle ; renvoie la note (avec <paramref name="options"/>) à la fin.</summary>
     public static LayoutScore Apply(
         LayoutModel model, LayoutScore current, Func<PhysicsLayoutOptions, LayoutEvaluator> evaluator,
         PhysicsLayoutOptions options, CancellationToken cancellationToken, TrackRecorder? recorder = null)
     {
-        // Le déplacement de la feuille ne compte pas : elle s’éloigne de sa place de départ pour se rapprocher.
         var judged = options with { DisplacementWeight = 0 };
         var start = evaluator(judged);
         var startRoutes = start.BuildRoutes();
@@ -44,46 +36,124 @@ internal static class LeafPullSearch
         var evaluations = 0;
         var moved = false;
 
-        foreach (var (leaf, neighbor) in Leaves(model, options).OrderByDescending(pair => Gap(model, pair.Leaf, pair.Neighbor)))
+        // Essaie la disposition du modèle : gardée si elle raccourcit assez le lien sans rien dégrader.
+        bool Accepts(int leaf, int neighbor, double gap)
         {
-            var gap = Gap(model, leaf, neighbor);
-            foreach (var target in Targets(model, options, leaf, neighbor))
+            var gain = gap - Gap(model, leaf, neighbor);
+            if (gain < options.LeafMinimumGain)
+                return false;
+            evaluations++;
+            recorder?.Advance(1);
+            var trial = evaluator(judged);
+            var routes = trial.BuildRoutes();
+            var score = trial.Evaluate(routes);
+            if (score.Overlaps > reference.Overlaps || score.EdgesThroughShapes > reference.EdgesThroughShapes ||
+                score.Crossings > reference.Crossings ||
+                score.Weighted > reference.Weighted + Math.Min(gain * options.LeafCostPerPixel, options.LeafMaximumCostRise) + LayoutScore.Tolerance)
+                return false;
+            var trialVisible = trial.CountVisibleCrossings(routes);
+            if (trialVisible > visible)
+                return false;
+            var trialNear = trial.FindEdgesNearShapes(routes).Count;
+            if (trialNear > near)
+                return false;
+            (reference, visible, near) = (score, trialVisible, trialNear);
+            return true;
+        }
+
+        for (var round = 0; round < options.LeafPullRounds; round++)
+        {
+            var improved = false;
+            foreach (var (leaf, neighbor) in Leaves(model, options).OrderByDescending(pair => Gap(model, pair.Leaf, pair.Neighbor)).ToList())
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (evaluations >= options.MaximumLeafEvaluations)
                     return Final(model, current, evaluator, options, moved);
+                var gap = Gap(model, leaf, neighbor);
+                if (gap <= options.LinkRestLength)
+                    continue;
 
-                var snapshot = model.Snapshot();
-                model.MoveBodyTo(leaf, target.X, target.Y);
-                model.SyncSatellites();
-                var gain = gap - Gap(model, leaf, neighbor);
-                if (gain < options.LeafMinimumGain)
+                var before = model.Snapshot();
+                var frames = Pull(model, options, leaf, neighbor, cancellationToken);
+                var kept = -1;
+                for (var index = frames.Count - 1; index >= 0 && evaluations < options.MaximumLeafEvaluations; index--)
                 {
-                    model.Restore(snapshot);
+                    model.Restore(frames[index]);
+                    if (gap - Gap(model, leaf, neighbor) < options.LeafMinimumGain)
+                        break;
+                    if (Accepts(leaf, neighbor, gap))
+                    {
+                        kept = index;
+                        break;
+                    }
+                }
+
+                if (kept >= 0)
+                {
+                    if (recorder is not null)
+                    {
+                        // L’animation montre le tirage jusqu’à l’image gardée.
+                        for (var index = 0; index < kept; index++)
+                        {
+                            model.Restore(frames[index]);
+                            recorder.Record(model, RecordedStages.LeafPullMotion);
+                        }
+                        model.Restore(frames[kept]);
+                        recorder.Record(model, RecordedStages.LeafPull, evaluator(options).Evaluate());
+                    }
+                    improved = moved = true;
                     continue;
                 }
-                evaluations++;
-                recorder?.Advance(1);
 
-                var trial = evaluator(judged);
-                var routes = trial.BuildRoutes();
-                var score = trial.Evaluate(routes);
-                if (score.Overlaps <= reference.Overlaps && score.EdgesThroughShapes <= reference.EdgesThroughShapes &&
-                    score.Crossings <= reference.Crossings && score.Weighted <= reference.Weighted + Math.Min(gain * options.LeafCostPerPixel, options.LeafMaximumCostRise) + LayoutScore.Tolerance &&
-                    trial.CountVisibleCrossings(routes) is var trialVisible && trialVisible <= visible &&
-                    trial.FindEdgesNearShapes(routes).Count is var trialNear && trialNear <= near)
+                model.Restore(before);
+                if (Jump(model, options, leaf, neighbor, gap, Accepts, cancellationToken))
                 {
-                    reference = score;
-                    visible = trialVisible;
-                    near = trialNear;
-                    moved = true;
-                    recorder?.Record(model, RecordedStages.LeafPull, evaluator(options).Evaluate());
-                    break;
+                    if (recorder is not null)
+                        recorder.Record(model, RecordedStages.LeafJump, evaluator(options).Evaluate());
+                    improved = moved = true;
                 }
-                model.Restore(snapshot);
             }
+            if (!improved)
+                break;
         }
         return Final(model, current, evaluator, options, moved);
+    }
+
+    /// <summary>Tire la feuille ; renvoie les images notées (instantanés du modèle), la dernière comprise.</summary>
+    private static List<LayoutSnapshot> Pull(
+        LayoutModel model, PhysicsLayoutOptions options, int leaf, int neighbor, CancellationToken cancellationToken)
+    {
+        var simulation = new PullSimulation(model, options, leaf, neighbor);
+        var frames = new List<LayoutSnapshot>();
+        for (var step = 1; step <= options.LeafPullIterations; step++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var moved = simulation.Step();
+            var settled = simulation.IsDone || moved < 0.05;
+            if (step % options.LeafPullFrameInterval == 0 || settled || step == options.LeafPullIterations)
+                frames.Add(model.Snapshot());
+            if (settled)
+                break;
+        }
+        return frames;
+    }
+
+    /// <summary>Dernier recours : la feuille saute sur la première place de repli acceptée.</summary>
+    private static bool Jump(
+        LayoutModel model, PhysicsLayoutOptions options, int leaf, int neighbor, double gap,
+        Func<int, int, double, bool> accepts, CancellationToken cancellationToken)
+    {
+        foreach (var target in LeafJumpTargets.Of(model, options, leaf, neighbor))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var snapshot = model.Snapshot();
+            model.MoveBodyTo(leaf, target.X, target.Y);
+            model.SyncSatellites();
+            if (gap - Gap(model, leaf, neighbor) >= options.LeafMinimumGain && accepts(leaf, neighbor, gap))
+                return true;
+            model.Restore(snapshot);
+        }
+        return false;
     }
 
     private static LayoutScore Final(
@@ -111,64 +181,7 @@ internal static class LeafPullSearch
         }
     }
 
-    /// <summary>Écart de bord à bord entre deux formes (0 si elles se touchent).</summary>
-    internal static double Gap(LayoutModel model, int first, int second)
-    {
-        var dx = Math.Max(0, Math.Abs(model.CenterX[first] - model.CenterX[second]) - (model.Width[first] + model.Width[second]) / 2);
-        var dy = Math.Max(0, Math.Abs(model.CenterY[first] - model.CenterY[second]) - (model.Height[first] + model.Height[second]) / 2);
-        return Math.Sqrt(dx * dx + dy * dy);
-    }
-
-    /// <summary>
-    /// Centres essayés pour la feuille : par direction (l’actuelle, puis seize directions de la plus proche à la
-    /// plus éloignée), à chaque écart de <see cref="PhysicsLayoutOptions.LeafGaps"/>, du plus court au plus long.
-    /// </summary>
-    private static IEnumerable<Point2D> Targets(LayoutModel model, PhysicsLayoutOptions options, int leaf, int neighbor)
-    {
-        var dx = model.CenterX[leaf] - model.CenterX[neighbor];
-        var dy = model.CenterY[leaf] - model.CenterY[neighbor];
-        var length = Math.Sqrt(dx * dx + dy * dy);
-        var current = length < 1e-9 ? Directions[0] : new Point2D(dx / length, dy / length);
-        var directions = Directions
-            .OrderByDescending(direction => direction.X * current.X + direction.Y * current.Y)
-            .Prepend(current);
-        var label = LabelSize(model, leaf, neighbor);
-        var seen = new HashSet<(long, long)>();
-        foreach (var direction in directions)
-        {
-            // Le libellé du lien tient entre les deux formes, avec sa marge de chaque côté.
-            var labelLength = label is { } size
-                ? Math.Abs(direction.X) * size.Width + Math.Abs(direction.Y) * size.Height + 2 * LabelMargin
-                : 0;
-            foreach (var gap in options.LeafGaps)
-            {
-                var distance = HalfExtent(model, neighbor, direction) + HalfExtent(model, leaf, direction) + Math.Max(gap, labelLength);
-                var target = new Point2D(
-                    model.CenterX[neighbor] + direction.X * distance,
-                    model.CenterY[neighbor] + direction.Y * distance);
-                // Une place déjà essayée (libellé plus long que l’écart, direction actuelle sur un axe) ne l’est qu’une fois.
-                if (seen.Add(((long)Math.Round(target.X), (long)Math.Round(target.Y))))
-                    yield return target;
-            }
-        }
-    }
-
-    /// <summary>Demi-largeur d’une forme dans une direction (projection de son rectangle).</summary>
-    private static double HalfExtent(LayoutModel model, int body, Point2D direction) =>
-        Math.Abs(direction.X) * model.Width[body] / 2 + Math.Abs(direction.Y) * model.Height[body] / 2;
-
-    /// <summary>Taille du plus grand libellé des liens entre la feuille et sa voisine, ou null.</summary>
-    private static Size2D? LabelSize(LayoutModel model, int leaf, int neighbor)
-    {
-        Size2D? largest = null;
-        foreach (var link in model.Links)
-        {
-            var ends = link.Ends.Select(end => model.Owner[end]).ToHashSet();
-            if (!ends.Contains(leaf) || !ends.Contains(neighbor) || link.LabelSize is not { } size)
-                continue;
-            if (largest is not { } known || size.Width * size.Height > known.Width * known.Height)
-                largest = size;
-        }
-        return largest;
-    }
+    /// <summary>Écart de bord à bord entre deux formes (0 si elles se touchent ou se chevauchent).</summary>
+    internal static double Gap(LayoutModel model, int first, int second) =>
+        Math.Max(0, Geometry2D.Gap(model.GetRect(first), model.GetRect(second)));
 }

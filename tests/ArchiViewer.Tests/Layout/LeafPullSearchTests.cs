@@ -49,10 +49,31 @@ public sealed class LeafPullSearchTests
 
         var score = Pull(model);
 
-        Assert.Equal(80, LeafPullSearch.Gap(model, 2, 1), 3);
+        Assert.InRange(LeafPullSearch.Gap(model, 2, 1), 79, 81);
+        Assert.Equal(model.CenterY[1], model.CenterY[2], 3);
         Assert.Equal((0, 0, 0), (score.Overlaps, score.EdgesThroughShapes, score.Crossings));
         Assert.Equal((ax, bx), (model.CenterX[0], model.CenterX[1]));
         Assert.Empty(new LayoutEvaluator(model, EdgeShapes, Options).FindEdgesNearShapes());
+    }
+
+    [Fact]
+    public void TirageBloque_SautEnDernierRecours()
+    {
+        // C est reliée à B, mais un long lien D – E fait un mur entre elles : tirer C ferait croiser B – C et D – E.
+        // Le tirage n’aboutit pas ; C saute à une place du bon côté du mur, au bord de B.
+        var b = Node(0, 300);
+        var c = Node(1100, 300);
+        var d = Node(550, -400);
+        var e = Node(550, 1000);
+        var model = LayoutModel.Build(new DiagramDocument { Nodes = [b, c, d, e], Edges = [Edge(b, c), Edge(d, e)] });
+        var before = new LayoutEvaluator(model, EdgeShapes, Options).Evaluate();
+        var gap = LeafPullSearch.Gap(model, 1, 0);
+
+        var score = Pull(model);
+
+        Assert.True(score.Crossings <= before.Crossings);
+        Assert.Equal((0, 0), (score.Overlaps, score.EdgesThroughShapes));
+        Assert.True(LeafPullSearch.Gap(model, 1, 0) < gap - Options.LeafMinimumGain, "C s’est rapprochée de B");
     }
 
     [Fact]

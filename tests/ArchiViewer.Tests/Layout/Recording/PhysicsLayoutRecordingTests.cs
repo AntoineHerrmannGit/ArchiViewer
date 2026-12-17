@@ -101,6 +101,20 @@ public sealed class PhysicsLayoutRecordingTests
     }
 
     [Fact]
+    public void Finition_Demo_TirageAnime()
+    {
+        var document = TestServices.Serializer.Deserialize(File.ReadAllText(TestServices.DemoPath));
+
+        var finish = Engine().Compute(document, recording: LayoutRecording.Default).Trace!.Tracks[^1];
+
+        // Le tirage d’une forme à un seul lien est montré pas à pas, jusqu’à la disposition gardée (notée).
+        var stages = finish.Frames.Select(frame => frame.Stage).ToList();
+        Assert.Contains("Forme tirée par son lien", stages);
+        Assert.Contains("Forme à un seul lien rapprochée", stages);
+        Assert.True(stages.IndexOf("Forme tirée par son lien") < stages.IndexOf("Forme à un seul lien rapprochée"));
+    }
+
+    [Fact]
     public void Pistes_DepartsAffinagesFinition_CheminRetenu()
     {
         var document = Crossed();

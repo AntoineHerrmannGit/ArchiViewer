@@ -96,31 +96,73 @@ public sealed record PhysicsLayoutOptions
     public int MaximumClearanceEvaluations { get; init; } = 80;
 
     /// <summary>
-    /// Écarts de bord à bord essayés, du plus court au plus long, pour rapprocher une forme reliée à une seule autre
-    /// et placée à plus de <see cref="LinkRestLength"/> d’elle (passe de finition).
+    /// Rapproche, à la fin, les formes reliées à une seule autre et placées à plus de <see cref="LinkRestLength"/>
+    /// d’elle : chacune est tirée par son lien et pousse les formes sur son passage.
+    /// </summary>
+    public bool PullLeaves { get; init; } = true;
+
+    /// <summary>Écart de bord à bord visé par le tirage d’une forme reliée à une seule autre.</summary>
+    public double LeafTargetGap { get; init; } = 80;
+
+    /// <summary>Force maximale du ressort qui tire la forme (les contacts, plus raides, l’arrêtent).</summary>
+    public double LeafPullForce { get; init; } = 4;
+
+    /// <summary>Déplacement d’une forme à chaque pas du tirage, par unité de force (la vitesse, sans changer l’équilibre).</summary>
+    public double LeafPullMobility { get; init; } = 1.5;
+
+    /// <summary>Déplacement maximal d’une forme à chaque pas du tirage (px).</summary>
+    public double LeafPullStep { get; init; } = 6;
+
+    /// <summary>
+    /// Portée du balayage devant la forme tirée (px, depuis son bord avant) : les formes du couloir plus proches sont
+    /// écartées sur le côté avant qu’elle les touche.
+    /// </summary>
+    public double LeafSweepReach { get; init; } = 60;
+
+    /// <summary>Pas au plus par tirage.</summary>
+    public int LeafPullIterations { get; init; } = 200;
+
+    /// <summary>Le tirage est noté tous les N pas : images parmi lesquelles la plus avancée valable est gardée.</summary>
+    public int LeafPullFrameInterval { get; init; } = 5;
+
+    /// <summary>
+    /// Profondeur de poussée : la forme tirée pousse des formes (1), qui en poussent d’autres (2)… Au-delà, une forme est
+    /// un mur.
+    /// </summary>
+    public int LeafPushDepth { get; init; } = 2;
+
+    /// <summary>Écart en dessous duquel deux formes se repoussent pendant le tirage (ou leur écart de départ, s’il est plus petit).</summary>
+    public double LeafContactGap { get; init; } = 30;
+
+    /// <summary>Raideur de l’ancrage qui retient une forme poussée vers sa place au début du tirage.</summary>
+    public double LeafPushAnchorStiffness { get; init; } = 0.02;
+
+    /// <summary>Tours au plus sur l’ensemble des formes reliées à une seule autre.</summary>
+    public int LeafPullRounds { get; init; } = 3;
+
+    /// <summary>
+    /// Écarts de bord à bord essayés, du plus court au plus long, pour la place de repli d’une forme dont le tirage est
+    /// bloqué.
     /// </summary>
     public IReadOnlyList<double> LeafGaps { get; init; } = [80, 120, 160];
 
-    /// <summary>Raccourcissement minimal, en pixels, pour déplacer une forme reliée à une seule autre.</summary>
+    /// <summary>Raccourcissement minimal, en pixels, pour garder une forme tirée ou replacée.</summary>
     public double LeafMinimumGain { get; init; } = 24;
 
     /// <summary>
-    /// Hausse du coût pondéré (hors déplacement) acceptée par pixel de lien gagné en rapprochant une forme reliée à une
-    /// seule autre (dans la limite de <see cref="LeafMaximumCostRise"/>) : un peu d’espacement peut être perdu.
+    /// Hausse du coût pondéré (hors déplacement) acceptée par pixel de lien gagné (dans la limite de
+    /// <see cref="LeafMaximumCostRise"/>) : un peu d’espacement peut être perdu.
     /// </summary>
     public double LeafCostPerPixel { get; init; } = 0.5;
 
     /// <summary>
     /// Hausse maximale du coût pondéré pour rapprocher une forme reliée à une seule autre : moins que
-    /// <see cref="GroupIntrusionWeight"/>, pour qu’elle n’entre jamais dans un autre groupe.
+    /// <see cref="GroupIntrusionWeight"/>, pour qu’aucune forme n’entre dans un autre groupe.
     /// </summary>
     public double LeafMaximumCostRise { get; init; } = 100;
 
-    /// <summary>Nombre maximal de places évaluées pour rapprocher les formes reliées à une seule autre.</summary>
-    public int MaximumLeafEvaluations { get; init; } = 120;
-
-    /// <summary>Rapproche, à la fin, les formes reliées à une seule autre et placées loin d’elle.</summary>
-    public bool PullLeaves { get; init; } = true;
+    /// <summary>Évaluations au plus (images du tirage et places de repli) pour cette passe.</summary>
+    public int MaximumLeafEvaluations { get; init; } = 240;
 
     /// <summary>Nombre maximal d’échanges évalués sur l’ensemble du calcul.</summary>
     public int MaximumSwapEvaluations { get; init; } = 150;
