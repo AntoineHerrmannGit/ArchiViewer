@@ -36,6 +36,10 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         var labelOverlaps = FindLabelOverlaps(model, options, rects, routes.Labels);
         overlaps += labelOverlaps.Count;
         spacingShortfall += labelOverlaps.Sum(overlap => options.LabelClearance - overlap.Gap);
+        // Le tracé de recherche n’écarte pas les libellés : leurs recouvrements n’y comptent pas.
+        var labelPairs = isSearch ? [] : FindLabelPairs(routes.Labels);
+        overlaps += labelPairs.Count;
+        spacingShortfall += labelPairs.Sum(pair => -pair.Gap);
         var edgesThroughShapes = CountEdgesThroughShapes(rects, polylines);
         var pairs = FindCrossings(rects, polylines);
         var superposed = FindCrossings(rects, polylines, overlaps: true).Count;
@@ -115,6 +119,26 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
                 var gap = Geometry2D.Gap(label, rects[body]);
                 if (gap < options.LabelClearance)
                     found.Add((index, body, gap));
+            }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// Libellés qui se recouvrent entre eux (le dessin les écarte déjà quand il le peut,
+    /// <see cref="EdgeLabelSpreading"/>) : (premier lien, second lien, écart négatif).
+    /// </summary>
+    public static List<(int First, int Second, double Gap)> FindLabelPairs(Rect2D?[] labels)
+    {
+        var found = new List<(int, int, double)>();
+        for (var first = 0; first < labels.Length; first++)
+        {
+            if (labels[first] is not { } a)
+                continue;
+            for (var second = first + 1; second < labels.Length; second++)
+            {
+                if (labels[second] is { } b && Geometry2D.Gap(a, b) is var gap && gap < 0)
+                    found.Add((first, second, gap));
             }
         }
         return found;

@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 778 tests, ~20 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 780 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -51,7 +51,7 @@ dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/Arc
 | Projet (`src/…`) | Rôle | Fichiers clés |
 |---|---|---|
 | `Domain/ArchiViewer.Domain` | modèle pur | `Diagrams/DiagramDocument.cs` (sans version, `Kind`), `DiagramNodeFactory.cs` (valeurs par défaut d’une nouvelle forme), `DiagramNode.cs` (`Body`, `ShowBodySeparator` pour les notes, `Icon` : tracé 24 × 24, `IconPath.IsValid`), `DiagramEdge.cs` (`Waypoints`, `SourceAnchor` / `TargetAnchor` : `EdgeAnchor` côté + rang, `ResetRoute`), `NodeSide.cs`, `DependencyGraph.cs` (`FindCycle`), `Styling/*` |
-| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `TraceCache` : tracés mémorisés pendant un arrangement ; `LinkFaults` : défauts mesurés partout pareil ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/EdgeEndUntangling.cs` (dénouage), `Edges/EdgeAnchorGeometry.cs` et `AnchoredRoutes.cs` (points d’attache fixés), `Edges/ManhattanPaths.cs` et `ManhattanPathChoice.cs` (chemins I, Z, L, U, détours, sortie de 24 px ; choix au dessin), `Arrange` / `EdgeLayoutMemory` (ordre et chemins figés pendant un glissement), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/ShapeOutlines.cs` (catalogue : `For(type)`) et `Shapes/Outlines/` (un `ShapeOutline` par type : dessin, contour, sortie d’une droite, défauts ; `ProportionalOutline` : forme définie par son seul tracé), `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
+| `Core/ArchiViewer.Geometry` | géométrie sans WPF | `Edges/EdgeShapeBuilder.cs` (une figure, une flèche d’arrivée ; `TraceCache` : tracés mémorisés pendant un arrangement ; `LinkFaults` : défauts mesurés partout pareil ; `BuildAll` : liens écartés ; `SearchShapes` : tracé de recherche de l’optimiseur), `Edges/EdgeEndSpreading.cs`, `Edges/ManhattanTrackSpreading.cs` (pistes séparées), `Edges/EdgeEndUntangling.cs` (dénouage), `Edges/EdgeLabelSpreading.cs` (libellés qui se recouvriraient glissés le long de leur lien, au dessin, avec la mesure des libellés), `Edges/EdgeAnchorGeometry.cs` et `AnchoredRoutes.cs` (points d’attache fixés), `Edges/ManhattanPaths.cs` et `ManhattanPathChoice.cs` (chemins I, Z, L, U, détours, sortie de 24 px ; choix au dessin), `Arrange` / `EdgeLayoutMemory` (ordre et chemins figés pendant un glissement), `Edges/IEdgeLabelMeasurer.cs` (et `EstimatedEdgeLabelMeasurer`), `*EdgeRouter.cs` (Manhattan : points de passage), `Shapes/NodeGeometry.cs`, `Shapes/ShapeOutlines.cs` (catalogue : `For(type)`) et `Shapes/Outlines/` (un `ShapeOutline` par type : dessin, contour, sortie d’une droite, défauts ; `ProportionalOutline` : forme définie par son seul tracé), `Shapes/NodeOutline.cs` (contour où s’arrêtent les liens, écart 3 px), `Edges/EdgeClipping.cs` (tracé centre à centre coupé aux contours), `Shapes/Geometry2D.cs` (segments, formes), `Paths/PathFlattening.cs` |
 | `Core/ArchiViewer.Editing` | **seul point d’écriture** | `DiagramEditor.cs` (document, historique ; partielles `.Nodes`, `.Edges`, `.Dependencies`, `.Layers` ; `Preview…` sans historique, puis `Commit()` ; `ApplyLayout`, `PreviewLayout` (relecture, sans historique), `TrySetKind`, `FindCycleWith`), `History/DiagramHistory.cs` (instantanés, 100 entrées), `Text/TextNodeSizing.cs` et `Text/NoteLayout.cs` (hauteur des textes et des notes) |
 | `Core/ArchiViewer.Layout` | contrat des moteurs | `ILayoutEngine` (`IsRecommendedFor(kind)`), `LayoutResult` (`EdgeRoutes` facultatifs, `Trace`) / `LayoutReport` (valeurs avant et après), `LayoutProgress` / `LayoutFaults` (avancement publié par `Compute`, facultatif), `Recording/` (`LayoutRecording` demandé à `Compute` (`Live` : notes en direct), `LayoutTrace` : pistes, images, chemin retenu ; `FrameThinning` : 60 images par piste), `LayoutEngineCatalog` (`Default` = premier, `RecommendedFor`) |
 | `Core/ArchiViewer.Layout.Layered` | « Arbre de dépendances » | `LayeredLayoutEngine.cs` (id `arbre`), `Ranking/FloorAssignment`, `Ordering/CrossingReduction` (médianes, échanges, tamisage, 26 départs), `Placement/HorizontalPlacement` (régression isotone), `Placement/ColumnPlacement` (un décalage par lien), `Routing/ChannelRouter` (pistes entre étages), `Routing/PortUntangling` (échange de points d’attache), `Routing/AutomaticRouteChoice` (tracé automatique gardé lien par lien), `Evaluation/LayoutQuality` ; voir `docs/technique/mise-en-page-arbre.md` |
@@ -116,7 +116,7 @@ Tests (`tests/ArchiViewer.Tests`) :
   - longs déplacements : relocalisations, blocs, recuit, départs globaux (7 départs en tout) ;
   - recherche avec le tracé de recherche (`SearchShapes`), puis affinage et bilan avec le tracé dessiné ;
   - priorités : liens superposés (`LinkFaults.Overlap` : parallèles à moins de 12 px ; règle la plus forte), puis
-    chevauchements (formes entre elles, et libellé de lien sur une forme), puis liens sous une forme,
+    chevauchements (formes entre elles, libellé de lien sur une forme, libellés entre eux), puis liens sous une forme,
     puis coût pondéré (croisements ×100, groupes, familles, déplacement) ; enfin dégagement des liens à moins de
     12 px d’une forme (`ClearanceSearch`) puis raccourcissement des liens, chaque forme tirée par ses liens
     (`LinkPullSearch`, `PullSimulation`), sans jamais ajouter de croisement visible ni de liens superposés ;
@@ -166,6 +166,12 @@ Tests (`tests/ArchiViewer.Tests`) :
   (`ManualResetEventSlim`) permet d’observer l’état occupé.
 
 ## Historique récent (le plus récent en premier)
+
+- **Libellés qui ne se recouvrent pas (2026-12-17)** : au dessin, un libellé qui en recouvrirait un autre glisse le
+  long de son lien (`EdgeLabelSpreading` : 0,5 puis 0,35, 0,65… de sa longueur, décalages de l’utilisateur gardés ;
+  place sans forme ni autre lien préférée ; `EdgeShapeBuilder` reçoit `IEdgeLabelMeasurer`). L’optimiseur physique
+  compte ceux qui se recouvrent encore comme des chevauchements (`LayoutEvaluator.FindLabelPairs`, tracé dessiné
+  seulement). Démo : 0 libellé recouvert ; analyses inchangées (sans libellés).
 
 - **Liens superposés (2026-12-17)** : nouveau défaut `LinkFaults.Overlap` (un lien court sur un autre, à moins de
   12 px, sur plus de 8 px, hors des formes communes ; `LayoutEvaluator.CountLinkOverlaps`). Le raccourcissement des

@@ -6,7 +6,14 @@ namespace ArchiViewer.Geometry.Paths;
 public static class PolylineMath
 {
     /// <summary>Point situé à mi-longueur et tangente unitaire du segment qui le porte.</summary>
-    public static (Point2D Position, Vector2D Tangent) GetMidpoint(IReadOnlyList<Point2D> points)
+    public static (Point2D Position, Vector2D Tangent) GetMidpoint(IReadOnlyList<Point2D> points) =>
+        GetPointAt(points, 0.5);
+
+    /// <summary>
+    /// Point situé à la fraction <paramref name="fraction"/> (0 au départ, 1 à l’arrivée) de la longueur de la ligne
+    /// brisée, et tangente unitaire en ce point.
+    /// </summary>
+    public static (Point2D Position, Vector2D Tangent) GetPointAt(IReadOnlyList<Point2D> points, double fraction)
     {
         var totalLength = 0d;
         for (var index = 1; index < points.Count; index++)
@@ -15,7 +22,7 @@ public static class PolylineMath
         if (totalLength < 0.001)
             return (points[0], Vector2D.UnitX);
 
-        var remainingLength = totalLength / 2;
+        var remainingLength = totalLength * Math.Clamp(fraction, 0, 1);
         for (var index = 1; index < points.Count; index++)
         {
             var segment = points[index] - points[index - 1];

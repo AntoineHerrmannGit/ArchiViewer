@@ -494,8 +494,17 @@ d’une même forme, seules les paires sans forme commune comptent (les autres s
 Les analyses (liens Manhattan nombreux) s’étalent pour séparer leurs liens : liens plus longs, 4 liens trop près
 d’une forme au lieu de 2. Dans l’application, démo : « liens superposés : 18 → 0 ».
 
+**Libellés qui se recouvrent** (2026-12-17, règle de l’utilisateur : « les libellés ne doivent pas se recouvrir »).
+Au dessin, `EdgeLabelSpreading` fait glisser un libellé le long de son lien quand il en recouvrirait un autre déjà
+placé (places essayées : 0,35, 0,65, 0,25, 0,75, 0,15, 0,85 de sa longueur ; écart de 2 px ; place sans forme ni autre
+lien préférée). L’optimiseur voit ces places (le tracé dessiné passe par le même `Arrange`) et compte les libellés qui
+se recouvrent encore parmi les **chevauchements** (`FindLabelPairs`), seulement avec le tracé dessiné : le tracé de
+recherche n’écarte pas les libellés. Démo et 8 variantes : aucun libellé recouvert ; liens 34 927 → 35 834 px, un
+croisement sur une variante, 2 liens trop près ; analyses inchangées (sans libellés). Deux liens très proches (les
+deux liens de « Cache catalogue ») gardent un libellé traversé par l’autre trait : aucune place ne l’évite.
+
 **Évolutions possibles** : tirer les deux extrémités d’un lien ensemble ; raccourcir aussi une disposition gardée ;
-libellés de liens qui se recouvrent entre eux (non mesuré).
+libellé traversé par un autre lien.
 
 ## Appliquer ou non
 
