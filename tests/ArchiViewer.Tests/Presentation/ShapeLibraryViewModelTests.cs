@@ -24,11 +24,10 @@ public sealed class ShapeLibraryViewModelTests : IDisposable
     }
 
     [Fact]
-    public void FormesDeBaseDepliees_AutresRepliees_DepliesParLaRecherche()
+    public void ToutesRepliees_DepliesParLaRecherche()
     {
-        Assert.Equal([true, false, false, false, false, false], Libraries.Groups.Select(group => group.IsExpanded));
+        Assert.All(Libraries.Groups, group => Assert.False(group.IsExpanded));
 
-        Libraries.Groups[0].IsExpanded = false;
         Libraries.Groups[2].IsExpanded = true;
         Libraries.SearchText = "e";
         Assert.All(Libraries.Groups, group => Assert.True(group.IsExpanded));
