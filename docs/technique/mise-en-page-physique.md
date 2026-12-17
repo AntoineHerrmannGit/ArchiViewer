@@ -408,7 +408,7 @@ le dégagement, la **tire par son lien**, comme une sphère molle qui pousse les
 - **Tirage** : un ressort borné (`LeafPullForce` 4, vitesse `LeafPullMobility` 1,5, pas de `LeafPullStep` 6 px au
   plus, `LeafPullIterations` 200 pas au plus) amène la feuille à `LeafTargetGap` (80 px) de sa voisine.
   - **Poussée** : une forme touchée (à moins de `LeafContactGap`, 30 px, ou de son écart de départ s’il est plus
-    petit) est poussée et peut en pousser d’autres jusqu’à la profondeur `LeafPushDepth` (2) ; au-delà, c’est un mur.
+    petit) est poussée et peut en pousser d’autres jusqu’à la profondeur `LeafPushDepth` (illimitée par défaut) ; au-delà, c’est un mur.
     Une forme poussée est retenue par un ancrage faible (`LeafPushAnchorStiffness`) vers sa place au début du tirage.
   - **Balayage** : les formes du couloir de la feuille, à moins de `LeafSweepReach` (60 px) devant elle, s’écartent
     sur le côté avant qu’elle les touche ; au-delà, le lien seul écarte les formes qu’il frôle et contourne l’obstacle
@@ -435,12 +435,12 @@ Mesures (2026-12-17) :
 | Tirage | 1 414 px | 194 px | 1 / 5 |
 
 Aucun croisement ni défaut ajouté, temps inchangé (≈ 2 s). Les feuilles restent dans leur direction (le saut les
-replaçait souvent ailleurs). La profondeur de poussée (2, 4 ou illimitée) ne change rien sur la démo ; des images plus
+replaçait souvent ailleurs). La profondeur de poussée (2, 4 ou illimitée) ne change rien sur la démo, ses 8 variantes ni les analyses
+(positions identiques) : elle est illimitée par défaut ; des images plus
 espacées (tous les 10 pas) laissaient 10 liens longs sur 8 variantes, un couloir balayé jusqu’au bout 11. Les analyses de
 solutions n’ont pas de feuilles : résultats inchangés.
 
-**Évolutions prévues** : tirer tous les liens longs (pas seulement les feuilles) ; profondeur de poussée étendue à tout
-le diagramme.
+**Évolution prévue** : tirer tous les liens longs (pas seulement les feuilles).
 
 ## Appliquer ou non
 
@@ -498,7 +498,7 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 | | `LeafTargetGap` / `LeafMinimumGain` | 80 / 24 | écart visé / raccourcissement minimal (px) |
 | | `LeafPullForce` / `LeafPullMobility` / `LeafPullStep` | 4 / 1,5 / 6 | force du ressort / vitesse / pas maximal (px) |
 | | `LeafPullIterations` / `LeafPullFrameInterval` / `LeafPullRounds` | 200 / 5 / 3 | pas par tirage / pas entre deux images / tours |
-| | `LeafPushDepth` / `LeafContactGap` / `LeafPushAnchorStiffness` | 2 / 30 / 0,02 | profondeur de poussée / écart de contact (px) / ancrage des formes poussées |
+| | `LeafPushDepth` / `LeafContactGap` / `LeafPushAnchorStiffness` | illimitée / 30 / 0,02 | profondeur de poussée / écart de contact (px) / ancrage des formes poussées |
 | | `LeafSweepReach` | 60 | portée du balayage devant la forme tirée (px) |
 | | `LeafGaps` | 80, 120, 160 | écarts du saut de dernier recours (px) |
 | | `LeafCostPerPixel` / `LeafMaximumCostRise` | 0,5 / 100 | hausse du coût acceptée par pixel gagné / au plus |

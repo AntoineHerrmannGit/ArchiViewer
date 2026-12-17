@@ -169,10 +169,10 @@ Tests (`tests/ArchiViewer.Tests`) :
 - **Formes à un seul lien tirées par leur lien (2026-12-17)** : passe de finition de l’optimiseur physique
   (`LeafPullSearch`, avant le dégagement, nouvelle disposition seulement). Une feuille à plus de 160 px de sa voisine
   est tirée comme une sphère molle (`Simulation/PullSimulation` : ressort borné, poussée des formes touchées jusqu’à la
-  profondeur 2, couloir balayé devant elle, reste figé) ; on garde l’image la plus avancée sans aucun défaut ajouté
+  profondeur illimitée, couloir balayé devant elle, reste figé) ; on garde l’image la plus avancée sans aucun défaut ajouté
   (ni croisement ni recouvrement, choix de l’utilisateur), sinon saut au bord de la voisine en dernier recours
   (`LeafJumpTargets`). Démo : liens des feuilles 2 242 → 1 414 px, le plus long 337 → 194 px. Prévu : tous les liens
-  longs, poussée sur tout le diagramme.
+  longs.
 
 - **Relecture de l’optimisation (2026-12-16)** : les deux moteurs enregistrent leur calcul (`LayoutRecording` →
   `LayoutTrace`, sans changer le résultat ; physique : image toutes les 25 étapes et à chaque mouvement gardé,

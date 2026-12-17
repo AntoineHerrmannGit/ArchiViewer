@@ -127,9 +127,10 @@ public sealed record PhysicsLayoutOptions
 
     /// <summary>
     /// Profondeur de poussée : la forme tirée pousse des formes (1), qui en poussent d’autres (2)… Au-delà, une forme est
-    /// un mur.
+    /// un mur. Illimitée par défaut : toute forme du diagramme peut être poussée de proche en proche (seule la voisine
+    /// reste fixe) ; l’ancrage des formes poussées limite l’étendue de la poussée.
     /// </summary>
-    public int LeafPushDepth { get; init; } = 2;
+    public int LeafPushDepth { get; init; } = int.MaxValue;
 
     /// <summary>Écart en dessous duquel deux formes se repoussent pendant le tirage (ou leur écart de départ, s’il est plus petit).</summary>
     public double LeafContactGap { get; init; } = 30;

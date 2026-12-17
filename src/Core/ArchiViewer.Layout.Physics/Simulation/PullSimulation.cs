@@ -9,7 +9,7 @@ namespace ArchiViewer.Layout.Physics.Simulation;
 /// <list type="bullet">
 /// <item>Une forme qu’elle touche (à moins de <see cref="PhysicsLayoutOptions.LeafContactGap"/>, ou de leur écart de
 /// départ s’il est plus petit) est poussée, et peut à son tour en pousser d’autres, jusqu’à la profondeur
-/// <see cref="PhysicsLayoutOptions.LeafPushDepth"/> ; au-delà, une forme est un mur.</item>
+/// <see cref="PhysicsLayoutOptions.LeafPushDepth"/> (illimitée par défaut) ; au-delà, une forme est un mur.</item>
 /// <item>Le couloir que la forme va traverser, et le lien au-delà, sont balayés : les formes qui s’y trouvent
 /// s’écartent sur le côté avant qu’elle arrive.</item>
 /// <item>Une forme poussée est retenue par un ancrage faible vers sa place au début du tirage
