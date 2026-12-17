@@ -192,7 +192,8 @@ public sealed partial class PhysicsLayoutEngine(
         return new LayoutResult(
             model.ToPositions(),
             new LayoutReport(true, baseline.VisibleCrossings, visible, cleared.Overlaps, cleared.EdgesThroughShapes,
-                baseline.Score.Overlaps, baseline.Score.EdgesThroughShapes, baseline.Near, near),
+                baseline.Score.Overlaps, baseline.Score.EdgesThroughShapes, baseline.Near, near,
+                baseline.Score.Superposed, cleared.Superposed),
             EdgeAnchors: AnchorPruning.Kept(model));
     }
 
@@ -246,12 +247,14 @@ public sealed partial class PhysicsLayoutEngine(
     }
 
     /// <summary>
-    /// Vrai si la disposition trouvée corrige des fautes prioritaires (chevauchements, liens sous une forme),
+    /// Vrai si la disposition trouvée corrige des fautes prioritaires (liens superposés, chevauchements, liens sous une
+    /// forme),
     /// ou, à fautes égales, réduit le coût pondéré d’au moins <see cref="PhysicsLayoutOptions.MinimumImprovement"/>.
     /// </summary>
     private bool IsWorthApplying(LayoutScore found, LayoutScore initial)
     {
-        if (found.Overlaps != initial.Overlaps || found.EdgesThroughShapes != initial.EdgesThroughShapes)
+        if (found.Superposed != initial.Superposed || found.Overlaps != initial.Overlaps ||
+            found.EdgesThroughShapes != initial.EdgesThroughShapes)
             return found.IsBetterThan(initial);
         return found.Weighted <= initial.Weighted - _options.MinimumImprovement;
     }

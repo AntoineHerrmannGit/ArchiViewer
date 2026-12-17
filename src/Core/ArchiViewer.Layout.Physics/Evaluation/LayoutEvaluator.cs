@@ -13,6 +13,9 @@ namespace ArchiViewer.Layout.Physics.Evaluation;
 /// </summary>
 internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeShapes, PhysicsLayoutOptions options)
 {
+    /// <summary>Vrai avec le tracé de recherche de l’optimiseur.</summary>
+    private readonly bool isSearch = ReferenceEquals(edgeShapes.SearchShapes, edgeShapes);
+
     /// <summary>Points calculés le long d’une courbe de Bézier pour la remplacer par une ligne brisée.</summary>
     public const int CurveSamples = PathFlattening.CurveSamples;
 
@@ -35,6 +38,7 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
         spacingShortfall += labelOverlaps.Sum(overlap => options.LabelClearance - overlap.Gap);
         var edgesThroughShapes = CountEdgesThroughShapes(rects, polylines);
         var pairs = FindCrossings(rects, polylines);
+        var superposed = FindCrossings(rects, polylines, overlaps: true).Count;
         var (groupPenalty, intrusions) = MeasureGroups(rects);
         var blockSpread = MeasureBlockSpread();
         var displacement = MeasureDisplacement();
@@ -47,7 +51,7 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
             intrusions * options.GroupIntrusionWeight +
             blockSpread * options.BlockSpreadWeight +
             displacement * options.DisplacementWeight;
-        return new LayoutScore(overlaps, edgesThroughShapes, pairs.Count, weighted);
+        return new LayoutScore(overlaps, edgesThroughShapes, pairs.Count, weighted, superposed);
     }
 
     /// <summary>
@@ -229,19 +233,11 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
     }
 
     /// <summary>
-    /// Paires de liens qui se superposent (<see cref="LinkFaults.Overlap"/>), avec des tracés déjà calculés pour la
-    /// disposition.
-    /// </summary>
-    public int CountLinkOverlaps(LinkRoutes routes)
-    {
-        var rects = Enumerable.Range(0, model.Count).Select(model.GetRect).ToArray();
-        return FindCrossings(rects, routes.Polylines, overlaps: true).Count;
-    }
-
-    /// <summary>
     /// Paires de liens qui se croisent (comptées une fois par paire). Un croisement situé sur une forme commune
     /// aux deux liens ne compte pas : deux liens qui partent de la même forme se rejoignent naturellement. Avec
-    /// <paramref name="overlaps"/>, paires de liens qui se superposent, à la même condition.
+    /// <paramref name="overlaps"/>, paires de liens qui se superposent (<see cref="LinkFaults.Overlap"/>), à la même
+    /// condition ; avec le tracé de recherche, qui part du bord vers l’autre centre sans écarter les liens d’une même
+    /// forme, seulement les paires sans forme commune (les autres ne seront pas superposées une fois dessinées).
     /// </summary>
     private List<(int First, int Second)> FindCrossings(Rect2D[] rects, List<Point2D>[] polylines, bool overlaps = false)
     {
@@ -261,6 +257,8 @@ internal sealed class LayoutEvaluator(LayoutModel model, IEdgeShapeBuilder edgeS
                     continue;
                 var (c, d) = (model.Links[second].Source, model.Links[second].Target);
                 var count = 0;
+                if (overlaps && isSearch && (a == c || a == d || b == c || b == d))
+                    continue;
                 if (a == c || a == d)
                     shared[count++] = rects[a];
                 if (b != a && (b == c || b == d))

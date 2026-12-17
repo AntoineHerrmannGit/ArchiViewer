@@ -20,5 +20,5 @@ internal sealed record LayoutBaseline(LayoutScore Score, int Near, int VisibleCr
     /// <summary>Bilan d’une optimisation qui ne change rien.</summary>
     public LayoutReport Unchanged() => new(
         false, VisibleCrossings, VisibleCrossings, Score.Overlaps, Score.EdgesThroughShapes,
-        Score.Overlaps, Score.EdgesThroughShapes, Near, Near);
+        Score.Overlaps, Score.EdgesThroughShapes, Near, Near, Score.Superposed, Score.Superposed);
 }

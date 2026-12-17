@@ -20,7 +20,7 @@ de parcourir le code (`docs/technique/flux.md` : les parcours de bout en bout ; 
 
 ```powershell
 dotnet build .\ArchiViewer.slnx                      # doit finir avec 0 erreur (avertissement = erreur)
-dotnet test  .\ArchiViewer.slnx                      # ≈ 776 tests, ~20 s ; tous verts avant chaque commit
+dotnet test  .\ArchiViewer.slnx                      # ≈ 778 tests, ~20 s ; tous verts avant chaque commit
 dotnet test  .\tests\ArchiViewer.Tests --filter "FullyQualifiedName~DocumentTabs"
 dotnet run   --project .\src\GUI\ArchiViewer.App     # exécutable : src/GUI/ArchiViewer.App/bin/Debug/net10.0-windows/ArchiViewer.exe
 ```
@@ -115,11 +115,11 @@ Tests (`tests/ArchiViewer.Tests`) :
   - essais évalués en parallèle (`TrialWorkers`) mais parcourus dans l’ordre : le résultat ne dépend pas du nombre de cœurs ;
   - longs déplacements : relocalisations, blocs, recuit, départs globaux (7 départs en tout) ;
   - recherche avec le tracé de recherche (`SearchShapes`), puis affinage et bilan avec le tracé dessiné ;
-  - priorités : chevauchements (formes entre elles, et libellé de lien sur une forme), puis liens sous une forme,
+  - priorités : liens superposés (`LinkFaults.Overlap` : parallèles à moins de 12 px ; règle la plus forte), puis
+    chevauchements (formes entre elles, et libellé de lien sur une forme), puis liens sous une forme,
     puis coût pondéré (croisements ×100, groupes, familles, déplacement) ; enfin dégagement des liens à moins de
     12 px d’une forme (`ClearanceSearch`) puis raccourcissement des liens, chaque forme tirée par ses liens
-    (`LinkPullSearch`, `PullSimulation`), sans jamais ajouter de croisement visible ni de liens superposés
-    (`LinkFaults.Overlap` : parallèles à moins de 12 px, règle la plus forte) ;
+    (`LinkPullSearch`, `PullSimulation`), sans jamais ajouter de croisement visible ni de liens superposés ;
   - bilan : croisements **visibles** (liens prolongés jusqu’au contour, `CountVisibleCrossings`) ;
   - taille des libellés : `IEdgeLabelMeasurer` (estimation par défaut, `WpfEdgeLabelMeasurer` dans l’application,
     appelé depuis plusieurs fils : pas de `TextBlock`) ;
@@ -170,7 +170,9 @@ Tests (`tests/ArchiViewer.Tests`) :
 - **Liens superposés (2026-12-17)** : nouveau défaut `LinkFaults.Overlap` (un lien court sur un autre, à moins de
   12 px, sur plus de 8 px, hors des formes communes ; `LayoutEvaluator.CountLinkOverlaps`). Le raccourcissement des
   liens n’en ajoute plus (règle la plus forte, choix de l’utilisateur ; démo : « Administration » ne longe plus
-  « Authentification »). Pas encore compté par la recherche ni le bilan.
+  « Authentification »). Puis **partout** (`LayoutScore.Superposed` avant les chevauchements, bilan « liens
+  superposés : a → b ») : démo 18 → 0, liens 39 143 → 34 927 px, 42 s au lieu de 52 ; analyses décalées 41 → 10
+  superposés mais +30 % de longueur de liens.
 
 - **Raccourcissement des liens : longs liens pénalisés (2026-12-17)** : gain = baisse du coût des longueurs
   (`LinkPullSearch.LengthCost` : e² / (2 × 160 px), choix de l’utilisateur), ressorts proportionnels à l’excès, image

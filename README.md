@@ -90,7 +90,8 @@ La **disposition physique** réorganise les formes comme un système physique :
 
 Le résultat respecte, par ordre de priorité :
 
-1. aucune forme ne doit en chevaucher une autre, ni recouvrir le libellé d’un lien ;
+1. aucun lien ne doit courir sur un autre ; aucune forme ne doit en chevaucher une autre, ni recouvrir le libellé
+   d’un lien ;
 2. aucun lien ne doit passer sous une forme ;
 3. le moins possible de croisements de liens ;
 4. des groupes rassemblés et bien distincts ;

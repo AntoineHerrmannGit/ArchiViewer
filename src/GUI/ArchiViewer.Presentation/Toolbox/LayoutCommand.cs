@@ -181,6 +181,8 @@ public sealed class LayoutCommand
 
         var best = progress.Best ?? initial;
         var parts = new List<string> { $"Croisements de liens : {initial.Crossings} → {best.Crossings}" };
+        if (initial.Superposed > 0 || best.Superposed > 0)
+            parts.Add($"liens superposés : {initial.Superposed} → {best.Superposed}");
         if (initial.Overlaps > 0 || best.Overlaps > 0)
             parts.Add($"chevauchements : {initial.Overlaps} → {best.Overlaps}");
         if (initial.EdgesThroughShapes > 0 || best.EdgesThroughShapes > 0)
@@ -199,6 +201,8 @@ public sealed class LayoutCommand
             return "Diagramme optimisé — Ctrl+Z permet d’annuler";
 
         var changes = new List<string> { $"croisements de liens : {report.CrossingsBefore} → {report.CrossingsAfter}" };
+        if (report.SuperposedBefore > 0)
+            changes.Add($"liens superposés : {report.SuperposedBefore} → {report.SuperposedAfter}");
         if (report.OverlapsBefore > 0)
             changes.Add($"chevauchements : {report.OverlapsBefore} → {report.OverlapsAfter}");
         if (report.EdgesThroughShapesBefore > 0)
@@ -207,6 +211,8 @@ public sealed class LayoutCommand
             changes.Add($"liens trop près d’une forme : {report.EdgesNearShapesBefore} → {report.EdgesNearShapesAfter}");
 
         var message = $"Diagramme optimisé ({string.Join(" ; ", changes)})";
+        if (report.SuperposedBefore == 0 && report.SuperposedAfter > 0)
+            message += report.SuperposedAfter == 1 ? " ; 1 paire de liens reste superposée" : $" ; {report.SuperposedAfter} paires de liens restent superposées";
         if (report.OverlapsBefore == 0 && report.OverlapsAfter > 0)
             message += report.OverlapsAfter == 1 ? " ; 1 chevauchement subsiste" : $" ; {report.OverlapsAfter} chevauchements subsistent";
         if (report.EdgesThroughShapesBefore == 0 && report.EdgesThroughShapesAfter > 0)

@@ -249,6 +249,10 @@ public sealed class MainWindowViewModelTests : IDisposable
             ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 4, 6, 0, 0, OverlapsBefore: 2, EdgesThroughShapesBefore: 35)));
         Assert.Equal("Diagramme optimisé (croisements de liens : 3 → 3 ; liens trop près d’une forme : 5 → 1) — Ctrl+Z permet d’annuler",
             ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 3, 3, 0, 0, EdgesNearShapesBefore: 5, EdgesNearShapesAfter: 1)));
+        Assert.Equal("Diagramme optimisé (croisements de liens : 2 → 0 ; liens superposés : 18 → 0) — Ctrl+Z permet d’annuler",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 2, 0, 0, 0, SuperposedBefore: 18)));
+        Assert.Equal("Diagramme optimisé (croisements de liens : 1 → 1) ; 2 paires de liens restent superposées — Ctrl+Z permet d’annuler",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.Describe(new LayoutReport(true, 1, 1, 0, 0, SuperposedAfter: 2)));
     }
 
     [Fact]
@@ -265,6 +269,9 @@ public sealed class MainWindowViewModelTests : IDisposable
                 {
                     Best = new LayoutFaults(0, 1, 3)
                 }));
+        Assert.Equal("Croisements de liens : 3 → 4 ; liens superposés : 5 → 0",
+            ArchiViewer.Presentation.Toolbox.LayoutCommand.DescribeProgress(
+                new LayoutProgress(0.5, new LayoutFaults(0, 0, 3, Superposed: 5)) { Best = new LayoutFaults(0, 0, 4) }));
     }
 
     [Fact]

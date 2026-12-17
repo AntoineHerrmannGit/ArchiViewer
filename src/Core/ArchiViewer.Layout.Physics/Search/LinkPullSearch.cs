@@ -17,8 +17,8 @@ namespace ArchiViewer.Layout.Physics.Search;
 /// très longs (deux liens moyens valent mieux qu’un très long et un court). Une forme poussée qui éloigne ses propres
 /// liens réduit donc le gain, et un lien peut s’allonger si l’ensemble y gagne.</para>
 /// <para>Le tirage est noté de loin en loin (<see cref="PhysicsLayoutOptions.PullFrameInterval"/>) ; on garde
-/// l’image la plus avancée qui n’ajoute ni liens superposés (<see cref="LayoutEvaluator.CountLinkOverlaps"/>, règle la
-/// plus forte), ni chevauchement (formes ou libellés), ni lien sous une forme, ni croisement
+/// l’image la plus avancée qui n’ajoute ni liens superposés (<see cref="LayoutScore.Superposed"/>, règle la plus
+/// forte), ni chevauchement (formes ou libellés), ni lien sous une forme, ni croisement
 /// (compté par la recherche ou visible), ni lien trop près d’une forme, et dont le coût pondéré hors déplacement ne monte
 /// pas plus que <see cref="PhysicsLayoutOptions.PullCostPerPixel"/> par pixel gagné
 /// (<see cref="PhysicsLayoutOptions.PullMaximumCostRise"/> au plus) : le tirage s’arrête là où ça coince. Une image
@@ -43,7 +43,6 @@ internal static class LinkPullSearch
         var reference = start.Evaluate(startRoutes);
         var visible = start.CountVisibleCrossings(startRoutes);
         var near = start.FindEdgesNearShapes(startRoutes).Count;
-        var superposed = start.CountLinkOverlaps(startRoutes);
         var evaluations = 0;
         var moved = false;
 
@@ -61,11 +60,8 @@ internal static class LinkPullSearch
             recorder?.Advance(1);
             var trial = evaluator(judged);
             routes ??= trial.BuildRoutes();
-            var trialSuperposed = trial.CountLinkOverlaps(routes);
-            if (trialSuperposed > superposed)
-                return false;
             var score = trial.Evaluate(routes);
-            if (score.Overlaps > reference.Overlaps || score.EdgesThroughShapes > reference.EdgesThroughShapes ||
+            if (score.Superposed > reference.Superposed || score.Overlaps > reference.Overlaps || score.EdgesThroughShapes > reference.EdgesThroughShapes ||
                 score.Crossings > reference.Crossings ||
                 score.Weighted > reference.Weighted + Math.Min(gain * options.PullCostPerPixel, options.PullMaximumCostRise) + LayoutScore.Tolerance)
                 return false;
@@ -75,7 +71,7 @@ internal static class LinkPullSearch
             var trialNear = trial.FindEdgesNearShapes(routes).Count;
             if (trialNear > near)
                 return false;
-            (reference, visible, near, superposed) = (score, trialVisible, trialNear, trialSuperposed);
+            (reference, visible, near) = (score, trialVisible, trialNear);
             return true;
         }
 

@@ -31,5 +31,5 @@ internal sealed class SearchProgress(IProgress<LayoutProgress>? progress, int st
         }
     }
 
-    public static LayoutFaults Faults(LayoutScore score) => new(score.Overlaps, score.EdgesThroughShapes, score.Crossings);
+    public static LayoutFaults Faults(LayoutScore score) => new(score.Overlaps, score.EdgesThroughShapes, score.Crossings, score.Superposed);
 }

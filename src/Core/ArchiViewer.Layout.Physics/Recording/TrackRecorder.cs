@@ -39,7 +39,7 @@ internal sealed class TrackRecorder(
     /// </summary>
     public void Record(LayoutModel model, string stage, LayoutScore? score = null)
     {
-        var faults = score is { } known ? known.Overlaps + known.EdgesThroughShapes : (int?)null;
+        var faults = score is { } known ? known.Superposed + known.Overlaps + known.EdgesThroughShapes : (int?)null;
         var isKey = faults is { } now && _lastFaults is { } before && now != before;
         if (faults is not null)
             _lastFaults = faults;

@@ -7,6 +7,7 @@ Projet : `src/Core/ArchiViewer.Layout.Physics`. Point d’entrée : `PhysicsLayo
 
 | # | Règle | Traitement |
 |---|---|---|
+| 0 | Aucun lien ne court sur un autre (liens superposés) | **impérative** : priorité 0, la plus forte (choix de l’utilisateur) |
 | 1 | Pas de chevauchement de formes | **impérative** : priorité 1 |
 | 2 | Aucun lien ne recouvre une forme ni ne passe dessous | **impérative** : priorité 2 |
 | 3 | Les membres d’un groupe restent proches **et** les groupes sont distinguables (distance moyenne intra-groupe < distance aux autres formes) | coût pondéré |
@@ -477,18 +478,30 @@ toutes les mesures (dans la démo, « Administration » longeait « Authentifica
 `LinkFaults.Overlap` : un segment de l’un parallèle à un segment de l’autre, à moins de `OverlapDistance` (12 px, sous
 les 16 px qui séparent deux extrémités écartées), sur plus de `OverlapLength` (8 px), hors du voisinage d’une forme
 commune (`SharedEndTolerance`). Un seuil de 4 px laissait deux liens côte à côte à 9 px l’un de l’autre. Le tirage
-n’en ajoute plus aucun ; cela coûte un peu de raccourcissement (démo : 38 678 → 39 143 px, analyses : 37 697 →
-39 556 px), sans changer le temps. Les étapes précédentes n’en tiennent pas compte : les analyses décalées en ont 3 à
-13 avant le tirage, la démo 0 ou 1.
+n’en ajoute plus aucun.
+
+Puis, le même jour, **partout** (choix de l’utilisateur) : `LayoutScore.Superposed`, comparé **avant** les
+chevauchements, dans toute la recherche, l’affinage, le recuit (`AnnealingFaultCost`), le dégagement, le choix
+d’appliquer et le bilan (« liens superposés : a → b », `LayoutReport.SuperposedBefore` / `After`, `LayoutFaults`,
+`LayoutCost.SeriousFaults`). Avec le tracé de recherche, qui part du bord vers l’autre centre sans écarter les liens
+d’une même forme, seules les paires sans forme commune comptent (les autres seront écartées au dessin).
+
+| | Démo : liens en tout | Superposés à la fin | Croisements | Temps | Analyses : liens en tout | Superposés à la fin | Temps |
+|---|---|---|---|---|---|---|---|
+| Tirage seulement | 39 143 px | 1 | 1 | 52 s | 39 556 px | 41 | 64 s |
+| Partout | 34 927 px | 0 (de 1 à 18 au départ) | 0 | 42 s | 51 567 px (+30 %) | 10 (de 75 au départ) | 59 s |
+
+Les analyses (liens Manhattan nombreux) s’étalent pour séparer leurs liens : liens plus longs, 4 liens trop près
+d’une forme au lieu de 2. Dans l’application, démo : « liens superposés : 18 → 0 ».
 
 **Évolutions possibles** : tirer les deux extrémités d’un lien ensemble ; raccourcir aussi une disposition gardée ;
-compter les liens superposés dans toute la recherche et dans le bilan.
+libellés de liens qui se recouvrent entre eux (non mesuré).
 
 ## Appliquer ou non
 
 `IsWorthApplying` décide si le résultat vaut d’être appliqué :
 
-- **Fautes prioritaires différentes** (chevauchements, liens sous une forme) : on applique si la nouvelle note est
+- **Fautes prioritaires différentes** (liens superposés, chevauchements, liens sous une forme) : on applique si la nouvelle note est
   meilleure.
 - **Fautes prioritaires égales** : on exige que le coût pondéré baisse d’au moins `MinimumImprovement` (25). Un
   diagramme déjà correct n’est pas bousculé pour un gain insignifiant.
