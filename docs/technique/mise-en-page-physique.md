@@ -496,6 +496,25 @@ Le voile « occupé » affiche la barre et une ligne comme « Croisements de lie
 9 → 0 » (`LayoutCommand.DescribeProgress`) : on y voit le moteur accepter un croisement de plus pour dégager les
 liens.
 
+## Enregistrement du calcul
+
+Sur demande (`LayoutRecording`, passé par `LayoutCommand` à chaque optimisation), le moteur garde de quoi rejouer
+son calcul (`PhysicsLayoutEngine.Recording.cs`, `Recording/TrackRecorder`) :
+
+- une **piste** par départ (`depart-n`), par affinage (`affinage-n`, rattaché au départ retenu) et la finition ;
+- une **image** (copie des positions) au début, toutes les 25 étapes de relaxation (`RecordedStages.RelaxationInterval`)
+  et à chaque mouvement gardé par une recherche ; l’itération compte les étapes de relaxation et les essais évalués ;
+- après le calcul, au plus 60 images par piste (`FrameThinning` : début, fin, changements de fautes graves et
+  d’étape d’abord), notées en parallèle : les départs avec le **tracé de recherche** (la mesure qui a choisi le
+  départ, pour que le départ retenu soit bien le meilleur), l’affinage et la finition avec le tracé dessiné
+  (`LayoutTrack.Measure`).
+
+En direct (`LayoutRecording.Live`), chaque image dont la note est déjà connue est publiée aussitôt
+(`LayoutLivePoint`) ; la disposition de départ de chaque piste est notée pour cela (une évaluation de plus par
+piste). L’enregistrement ne fait que lire le modèle : le résultat est identique avec ou sans lui
+(`PhysicsLayoutRecordingTests`). Coût mesuré : négligeable sur la démo (≈ 2,1 s), ≈ +7 % sur une analyse de
+16 formes.
+
 ## Limites connues
 
 - **Coût quadratique.** Le calcul est en O(n²) par itération (toutes les paires de formes), et l’évaluation en

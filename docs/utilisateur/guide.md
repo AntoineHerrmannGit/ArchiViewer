@@ -67,12 +67,12 @@ diagramme. C’est un diagramme ordinaire : il se modifie, s’enregistre et s�
 
 ## Formes et textes
 
-- **Ajouter** : le menu « Formes » de la boîte à outils (ouvert au départ ; un clic sur son titre le replie ou le
+- **Ajouter** : le menu « Formes » de la boîte à outils (replié au départ ; un clic sur son titre le replie ou le
   déplie, et cet état est commun à tous les onglets) présente toutes les formes de la même manière, par
-  bibliothèque :
-  - « Formes de base », dépliée au départ : rectangle, ellipse, losange, texte, note, triangle, hexagone, octogone,
+  bibliothèque, toutes repliées au départ (un clic sur un nom la déplie) :
+  - « Formes de base » : rectangle, ellipse, losange, texte, note, triangle, hexagone, octogone,
     parallélogramme, cylindre, document, nuage ;
-  - Infrastructure, Clients, Sécurité et suivi, Structure de code, Décisions et pipelines, repliées au départ ;
+  - Infrastructure, Clients, Sécurité et suivi, Structure de code, Décisions et pipelines ;
   - la zone de recherche filtre les modèles par leur nom et leurs mots-clés (casse et accents ignorés, par exemple
     « donnees », « decision » ou « stop ») et déplie les bibliothèques qui ont des modèles trouvés ; le début du nom
     d’une bibliothèque (« infra ») la montre en entier si aucun de ses modèles ne correspond directement ;

@@ -38,9 +38,10 @@ dotnet test  .\ArchiViewer.slnx
 
 1. **Nouveau diagramme** : **Fichier › Nouveau** (`Ctrl+N`) ouvre un diagramme vierge dans un nouvel onglet.
 2. **Formes** :
-   - ajoutez une forme de base (rectangle, ellipse, losange, texte, note, triangle, hexagone, octogone,
-     parallélogramme, cylindre, document, nuage) depuis la boîte à outils, à gauche, ou
-     une forme de ses bibliothèques (serveur, base de données, file de messages…) ;
+   - dépliez le menu **Formes** de la boîte à outils, à gauche (replié au départ, comme ses bibliothèques), puis
+     ajoutez une forme de base (rectangle, ellipse, losange, texte, note, triangle, hexagone, octogone,
+     parallélogramme, cylindre, document, nuage) ou une forme d’une autre bibliothèque (serveur, base de données,
+     file de messages…), par un clic ou un glisser-déposer ; la recherche déplie les bibliothèques trouvées ;
    - sélectionnez une forme pour la déplacer ;
    - double-cliquez sur son titre pour le modifier (sur le texte d’une note pour modifier ce texte), ou utilisez le
      panneau des propriétés, à droite.
@@ -103,10 +104,21 @@ Le calcul se fait **en arrière-plan**, et l’application reste utilisable :
 
 - le diagramme concerné est grisé et verrouillé ;
 - une animation « Optimisation du diagramme… » s’affiche, avec un bouton **Annuler** ;
+- avec la disposition physique, les courbes de coût de chaque départ se dessinent en direct sous l’animation ;
 - vous pouvez continuer à travailler dans les autres onglets.
 
 À la fin, la barre d’état donne le bilan (croisements, chevauchements et liens dégagés). `Ctrl+Z` annule toute
 l’optimisation d’un coup. Si aucune meilleure disposition n’est trouvée, le diagramme n’est pas modifié.
+
+**Visualiser l’optimisation** rejoue ensuite les étapes du calcul, sans toucher au diagramme :
+
+- une animation des formes, avec lecture, pause, image par image et vitesse de ×0,5 à ×4 ;
+- la vue se recadre à chaque image pour garder tout le diagramme visible, ou reste libre (glisser, `Ctrl` +
+  molette) ;
+- un graphique à deux courbes par piste : les fautes graves (chevauchements, liens sous une forme) en haut, le coût
+  ramené entre 0 et 1 en bas ;
+- une piste par départ, à cocher pour les comparer ; le départ retenu porte une ★, et un message de fin dit pourquoi
+  une piste a été retenue ou non.
 
 ## Enregistrer et exporter
 

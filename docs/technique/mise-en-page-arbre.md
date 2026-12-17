@@ -77,6 +77,15 @@ Solution ArchiViewer (tous les projets) : 36 croisements après optimisation, au
 Avant le placement en colonnes, 29 croisements, mais 24 liens à plus de 3 points (jusqu’à 10). Dans l’application, avec les réglages par défaut de l’analyse : croisements 21 → 6, liens
 sous une forme 17 → 0.
 
+## Enregistrement du calcul
+
+Sur demande (`LayoutRecording`), chaque départ de la réduction des croisements (`Recording/OrderRecorder`) garde ses
+ordres d’étages : l’ordre initial, après échanges et tamisage, puis chaque balayage par médianes qui réduit les
+croisements. Après le calcul, chaque ordre est placé et tracé (mis en cache par ordre), puis noté
+(`LayeredLayoutEngine.Recording.cs`) ; la finition montre l’ordre retenu, les points d’attache dénoués et le
+résultat. Le coût réduit est le nombre de croisements. Pas de courbes en direct : les ordres ne sont notés qu’après
+le tracé, et le calcul dure moins d’une seconde. Coût mesuré : solution ArchiViewer 0,33 → 0,56 s.
+
 ## Réglages (`LayeredLayoutOptions`)
 
 | Réglage | Défaut | Rôle |

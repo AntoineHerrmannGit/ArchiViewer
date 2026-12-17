@@ -77,8 +77,8 @@ Fichiers principaux de **Presentation** :
 | `CodeAnalysis/*` | `AnalysisDialogViewModel` (`TryAccept`, messages exacts), options rendues génériquement |
 | `Documents/DocumentViewModel.cs`, `DocumentFactory.cs` | un document par onglet : Diagram, Properties, Toolbox ; `ShowsStartPage`, `Analysis` (origine), `IsPristine` |
 | `Diagram/DiagramViewModel*.cs` | une partielle par thème : `.Canvas` (zoom), `.Nodes`, `.Gestures`, `.Connections`, `.ContextMenus`, `.TitleEditing`, `.Synchronization` (événements de l’éditeur) ; `.Background.cs` : `RunExclusiveAsync` (avec ou sans avancement `BusyProgress`), `IsBusy` / `IsEditable`, `BusyFraction` / `BusyDetail`, annulation, `Release()` |
-| `Toolbox/ToolboxSections.cs` | menu dépliant « Formes » (`AreShapesOpen`, ouvert au départ), état partagé par les onglets (singleton) |
-| `Toolbox/ShapeLibraryViewModel.cs` | contenu du menu « Formes » : une tuile par modèle, groupes par bibliothèque (`IsExpanded` : la première dépliée, dépliés par une recherche), recherche ; `ShapeTemplateItemViewModel.AddTo` crée la forme du modèle ; dépôt : `DiagramSurface.DragDrop.cs` |
+| `Toolbox/ToolboxSections.cs` | menu dépliant « Formes » (`AreShapesOpen`, replié au départ), état partagé par les onglets (singleton) |
+| `Toolbox/ShapeLibraryViewModel.cs` | contenu du menu « Formes » : une tuile par modèle, groupes par bibliothèque (`IsExpanded` : tous repliés au départ, dépliés par une recherche), recherche ; `ShapeTemplateItemViewModel.AddTo` crée la forme du modèle ; dépôt : `DiagramSurface.DragDrop.cs` |
 | `Toolbox/LayoutCommand.cs` | optimisation asynchrone (moteur conseillé, ou choisi via `ChooseCommand` → `EngineChoiceRequested`), bilan (`Describe`), enregistrement (`DiagramViewModel.LastOptimization`) et `ReplayCommand` |
 | `Replay/*` | relecture : `ReplaySession` (copie du diagramme, `PreviewLayout`), `OptimizationReplayViewModel` (lecteur), `CostChartViewModel` (deux courbes : fautes graves en marches, coût 0–1), `LiveCostCurves` (en direct) ; vues dans `UI.Views/Replay` |
 | `Properties/*` | panneaux forme / lien / groupe / plans / nature du diagramme (`DiagramPropertiesViewModel`) |

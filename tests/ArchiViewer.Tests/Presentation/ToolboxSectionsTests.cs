@@ -9,17 +9,17 @@ public sealed class ToolboxSectionsTests : IDisposable
     public void Dispose() => _fixture.Dispose();
 
     [Fact]
-    public void MenuFormesOuvertAuDepart() =>
-        Assert.True(_fixture.Shell.Toolbox.Sections.AreShapesOpen);
+    public void MenuFormesReplieAuDepart() =>
+        Assert.False(_fixture.Shell.Toolbox.Sections.AreShapesOpen);
 
     [Fact]
     public void EtatPartageParTousLesOnglets()
     {
-        _fixture.Shell.Toolbox.Sections.AreShapesOpen = false;
+        _fixture.Shell.Toolbox.Sections.AreShapesOpen = true;
         _fixture.Shell.NewCommand.Execute(null);
 
         Assert.Equal(2, _fixture.Shell.Documents.Count);
         Assert.NotSame(_fixture.Shell.Documents[0].Toolbox, _fixture.Shell.Documents[1].Toolbox);
-        Assert.False(_fixture.Shell.Toolbox.Sections.AreShapesOpen);
+        Assert.True(_fixture.Shell.Toolbox.Sections.AreShapesOpen);
     }
 }

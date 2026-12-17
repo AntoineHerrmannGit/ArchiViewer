@@ -5,9 +5,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace ArchiViewer.Presentation.Toolbox;
 
 /// <summary>
-/// Menu « Formes » de la boîte à outils : modèles de formes regroupés par bibliothèque, avec recherche. La première
-/// bibliothèque (« Formes de base ») est dépliée au départ, les autres repliées ; le menu lui-même est décrit par
-/// <see cref="ToolboxSections"/>.
+/// Menu « Formes » de la boîte à outils : modèles de formes regroupés par bibliothèque, avec recherche. Toutes les
+/// bibliothèques sont repliées au départ ; le menu lui-même est décrit par <see cref="ToolboxSections"/>.
 /// </summary>
 public sealed class ShapeLibraryViewModel : ObservableObject
 {
@@ -19,10 +18,9 @@ public sealed class ShapeLibraryViewModel : ObservableObject
     {
         _all = catalog.Libraries
             .Where(library => library.Templates.Count > 0)
-            .Select((library, index) => new ShapeLibraryGroupViewModel(
+            .Select(library => new ShapeLibraryGroupViewModel(
                 library.Name,
-                library.Templates.Select(template => new ShapeTemplateItemViewModel(template, library.Name, diagram)).ToArray(),
-                isExpanded: index == 0))
+                library.Templates.Select(template => new ShapeTemplateItemViewModel(template, library.Name, diagram)).ToArray()))
             .ToArray();
         _groups = _all;
     }
