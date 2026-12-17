@@ -95,6 +95,33 @@ public sealed record PhysicsLayoutOptions
     /// <summary>Nombre maximal de formes écartées d’un lien trop proche évaluées à la fin du calcul.</summary>
     public int MaximumClearanceEvaluations { get; init; } = 80;
 
+    /// <summary>
+    /// Écarts de bord à bord essayés, du plus court au plus long, pour rapprocher une forme reliée à une seule autre
+    /// et placée à plus de <see cref="LinkRestLength"/> d’elle (passe de finition).
+    /// </summary>
+    public IReadOnlyList<double> LeafGaps { get; init; } = [80, 120, 160];
+
+    /// <summary>Raccourcissement minimal, en pixels, pour déplacer une forme reliée à une seule autre.</summary>
+    public double LeafMinimumGain { get; init; } = 24;
+
+    /// <summary>
+    /// Hausse du coût pondéré (hors déplacement) acceptée par pixel de lien gagné en rapprochant une forme reliée à une
+    /// seule autre (dans la limite de <see cref="LeafMaximumCostRise"/>) : un peu d’espacement peut être perdu.
+    /// </summary>
+    public double LeafCostPerPixel { get; init; } = 0.5;
+
+    /// <summary>
+    /// Hausse maximale du coût pondéré pour rapprocher une forme reliée à une seule autre : moins que
+    /// <see cref="GroupIntrusionWeight"/>, pour qu’elle n’entre jamais dans un autre groupe.
+    /// </summary>
+    public double LeafMaximumCostRise { get; init; } = 100;
+
+    /// <summary>Nombre maximal de places évaluées pour rapprocher les formes reliées à une seule autre.</summary>
+    public int MaximumLeafEvaluations { get; init; } = 120;
+
+    /// <summary>Rapproche, à la fin, les formes reliées à une seule autre et placées loin d’elle.</summary>
+    public bool PullLeaves { get; init; } = true;
+
     /// <summary>Nombre maximal d’échanges évalués sur l’ensemble du calcul.</summary>
     public int MaximumSwapEvaluations { get; init; } = 150;
 

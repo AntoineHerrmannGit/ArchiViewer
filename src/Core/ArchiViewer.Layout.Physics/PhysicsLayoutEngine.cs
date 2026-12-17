@@ -84,7 +84,7 @@ public sealed partial class PhysicsLayoutEngine(
         {
             var finish = FinishTrack(tracks, RefinementId(refinementIndex), finishStart);
             finish?.Record(reference, RecordedStages.Retained, bestScore);
-            var applied = Clear(reference, bestScore, baseline, progress, cancellationToken, finish);
+            var applied = Clear(reference, bestScore, baseline, progress, cancellationToken, finish, pullLeaves: true);
             return WithTrace(applied, document, tracks, finish,
                 [StartId(startIndex), RefinementId(refinementIndex), FinishId], recording, cancellationToken);
         }
@@ -93,7 +93,7 @@ public sealed partial class PhysicsLayoutEngine(
         var initial = LayoutModel.Build(document, labels);
         var kept = FinishTrack(tracks, null, finishStart);
         kept?.Record(initial, RecordedStages.Unchanged, baseline.Score);
-        var result = Clear(initial, baseline.Score, baseline, progress, cancellationToken, kept);
+        var result = Clear(initial, baseline.Score, baseline, progress, cancellationToken, kept, pullLeaves: false);
         if (result.Report!.EdgesNearShapesAfter >= baseline.Near)
         {
             result = new LayoutResult(new Dictionary<Guid, Point2D>(), baseline.Unchanged());
@@ -168,13 +168,19 @@ public sealed partial class PhysicsLayoutEngine(
     }
 
     /// <summary>
-    /// 3. Dégagement : les formes frôlées par un lien en sont écartées, sans ajouter d’autre défaut ; résultat et bilan
-    /// de la disposition du modèle.
+    /// 3. Finition : les formes reliées à une seule autre et placées loin d’elle sont rapprochées
+    /// (<paramref name="pullLeaves"/> : seulement pour une nouvelle disposition), puis les formes frôlées par un lien en
+    /// sont écartées, sans ajouter d’autre défaut ; résultat et bilan de la disposition du modèle.
     /// </summary>
     private LayoutResult Clear(
         LayoutModel model, LayoutScore score, LayoutBaseline baseline, IProgress<LayoutProgress>? progress,
-        CancellationToken cancellationToken, TrackRecorder? recorder)
+        CancellationToken cancellationToken, TrackRecorder? recorder, bool pullLeaves)
     {
+        if (pullLeaves && _options.PullLeaves)
+        {
+            score = LeafPullSearch.Apply(model, score,
+                options => new LayoutEvaluator(model, edgeShapes, options), _options, cancellationToken, recorder);
+        }
         var (cleared, near, visible) = ClearanceSearch.Apply(model, score,
             () => new LayoutEvaluator(model, edgeShapes, _options), _options, cancellationToken, recorder);
         recorder?.Record(model, RecordedStages.Result, cleared);

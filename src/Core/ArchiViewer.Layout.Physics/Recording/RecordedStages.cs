@@ -17,6 +17,7 @@ internal static class RecordedStages
     public const string Retained = "Disposition retenue";
     public const string Unchanged = "Disposition actuelle gardée";
     public const string Clearance = "Liens écartés des formes";
+    public const string LeafPull = "Formes à un seul lien rapprochées";
     public const string Result = "Résultat";
 
     /// <summary>Pas de relaxation entre deux images enregistrées.</summary>

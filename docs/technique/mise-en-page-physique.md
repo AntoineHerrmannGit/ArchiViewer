@@ -61,8 +61,8 @@ Compute(document)
  ├─ garder le meilleur parmi la disposition trouvée et les 4 affinages, notés avec le tracé dessiné
  ├─ AnchorPruning      points d’attache fixés gardés s’ils ne nuisent pas
  ├─ IsWorthApplying ?  sinon : dégagement seul de la disposition de départ (résultat vide s’il n’apporte rien)
- └─ Clear              ClearanceSearch, puis LayoutModel.ToPositions (décalage d’ensemble si coordonnée < 0)
-                       et bilan
+ └─ Clear              LeafPullSearch (nouvelle disposition seulement), ClearanceSearch, puis
+                       LayoutModel.ToPositions (décalage d’ensemble si coordonnée < 0) et bilan
 ```
 
 ### Lire le code dans l’ordre
@@ -395,6 +395,30 @@ d’ArchiViewer : le lien `Geometry → Domain` passait à 0,2 px du bas de `Lay
 Mesures (2026-12-12) : démo, 2 → 0 lien trop près, 0 croisement, 3 s ; analyse d’ArchiViewer, 3 → 1 lien trop près et
 7 → 5 croisements visibles (dans l’application, textes mesurés par WPF : 5 → 0 et 10 → 9).
 
+## Finition : formes reliées à une seule autre rapprochées
+
+La recherche ne regarde pas la longueur des liens : une forme reliée à une seule autre (une **feuille**) peut rester
+loin d’elle, avec un long lien qui traverse le diagramme. Une passe de finition (`Search/LeafPullSearch`, 2026-12-17),
+juste avant le dégagement, la rapproche :
+
+- **Feuilles** : corps mobiles reliés à un seul autre corps (satellites compris), à plus de `LinkRestLength` (160 px)
+  de bord à bord. Une feuille d’un groupe n’est rapprochée que d’une voisine du même groupe. Les plus éloignées
+  d’abord.
+- **Places essayées** : au bord de la voisine, dans la direction actuelle puis les 16 directions de la plus proche à
+  la plus éloignée, à un écart de bord à bord de `LeafGaps` (80, 120 puis 160 px ; plus, s’il faut la place du
+  libellé du lien). Une place qui raccourcit le lien de moins de `LeafMinimumGain` (24 px) n’est pas évaluée.
+- **Acceptation** : la première place qui n’ajoute ni chevauchement, ni lien sous une forme, ni croisement (compté par
+  la recherche ou visible), ni lien trop près d’une forme. Le coût pondéré hors déplacement peut monter de
+  `LeafCostPerPixel` (0,5) par pixel gagné, `LeafMaximumCostRise` (100) au plus : un peu d’espacement peut être perdu,
+  jamais l’entrée dans un autre groupe (150). Budget : `MaximumLeafEvaluations` (120). Aucune simulation : seule la
+  feuille bouge.
+- **Quand** : seulement pour une nouvelle disposition ; la disposition de l’utilisateur gardée n’est que dégagée.
+  `PullLeaves = false` désactive la passe. Enregistrement : étape « Formes à un seul lien rapprochées ».
+
+Mesure sur la démo (2026-12-17) : liens des feuilles 2 242 → 1 625 px en tout, le plus long 337 → 207 px, sans
+autre changement du bilan (0 croisement) ni du temps. Les analyses de solutions n’ont pas de feuilles (les paquets sont
+dans la forme de leur projet) : résultats inchangés.
+
 ## Appliquer ou non
 
 `IsWorthApplying` décide si le résultat vaut d’être appliqué :
@@ -447,6 +471,10 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 | | `AnchorStiffness` | 0,02 | ancrage |
 | | `FreeTextAnchorFactor` | 0,3 | réduction de l’ancrage des textes libres |
 | | `EdgeClearanceStiffness` | 0,4 | dégagement des liens |
+| Finition | `PullLeaves` | vrai | rapprocher les formes reliées à une seule autre |
+| | `LeafGaps` / `LeafMinimumGain` | 80, 120, 160 / 24 | écarts essayés / raccourcissement minimal (px) |
+| | `LeafCostPerPixel` / `LeafMaximumCostRise` | 0,5 / 100 | hausse du coût acceptée par pixel gagné / au plus |
+| | `MaximumLeafEvaluations` | 120 | places évaluées au plus |
 | Budget | `Rounds` | 4 | tours au plus par départ |
 | | `RelaxationIterations` | 250 | itérations par relaxation |
 | | `SwapRelaxationIterations` | 20 | évolution après un échange |

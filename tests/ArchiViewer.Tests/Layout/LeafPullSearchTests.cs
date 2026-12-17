@@ -1,0 +1,118 @@
+using ArchiViewer.Domain.Diagrams;
+using ArchiViewer.Geometry;
+using ArchiViewer.Geometry.Edges;
+using ArchiViewer.Layout.Physics;
+using ArchiViewer.Layout.Physics.Evaluation;
+using ArchiViewer.Layout.Physics.Model;
+using ArchiViewer.Layout.Physics.Search;
+using ArchiViewer.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArchiViewer.Tests.Layout;
+
+/// <summary>Passe de finition de l’optimiseur physique : les formes reliées à une seule autre sont rapprochées.</summary>
+public sealed class LeafPullSearchTests
+{
+    private static readonly IEdgeShapeBuilder EdgeShapes =
+        new ServiceCollection().AddArchiViewerGeometry().BuildServiceProvider().GetRequiredService<IEdgeShapeBuilder>();
+
+    private static readonly PhysicsLayoutOptions Options = new();
+
+    private static DiagramNode Node(double x, double y) => new() { X = x, Y = y, Width = 180, Height = 100 };
+
+    private static DiagramEdge Edge(DiagramNode source, DiagramNode target) => new() { SourceId = source.Id, TargetId = target.Id };
+
+    private static LayoutScore Pull(LayoutModel model) =>
+        LeafPullSearch.Apply(model, new LayoutEvaluator(model, EdgeShapes, Options).Evaluate(),
+            options => new LayoutEvaluator(model, EdgeShapes, options), Options, CancellationToken.None);
+
+    [Fact]
+    public void Feuilles_SeulementLesFormesAUnLienEloignees()
+    {
+        // A – B – C en chaîne : A et C sont des feuilles, mais seule C est loin de B.
+        var a = Node(0, 0);
+        var b = Node(300, 0);
+        var c = Node(1000, 0);
+        var model = LayoutModel.Build(new DiagramDocument { Nodes = [a, b, c], Edges = [Edge(a, b), Edge(b, c)] });
+
+        Assert.Equal([(2, 1)], LeafPullSearch.Leaves(model, Options).ToArray());
+    }
+
+    [Fact]
+    public void FeuilleEloignee_Rapprochee_SansAutreDefaut()
+    {
+        var a = Node(0, 0);
+        var b = Node(300, 0);
+        var c = Node(1000, 0);
+        var model = LayoutModel.Build(new DiagramDocument { Nodes = [a, b, c], Edges = [Edge(a, b), Edge(b, c)] });
+        var (ax, bx) = (model.CenterX[0], model.CenterX[1]);
+
+        var score = Pull(model);
+
+        Assert.Equal(80, LeafPullSearch.Gap(model, 2, 1), 3);
+        Assert.Equal((0, 0, 0), (score.Overlaps, score.EdgesThroughShapes, score.Crossings));
+        Assert.Equal((ax, bx), (model.CenterX[0], model.CenterX[1]));
+        Assert.Empty(new LayoutEvaluator(model, EdgeShapes, Options).FindEdgesNearShapes());
+    }
+
+    [Fact]
+    public void FeuilleEloignee_SansCroisementAjoute()
+    {
+        // B en haut, C reliée à B seule tout en bas ; à gauche de la colonne B – C, un lien vertical D – E. Aucun
+        // croisement au départ : les places à gauche de B croiseraient D – E, C se rapproche sans les prendre.
+        var b = Node(400, 0);
+        var c = Node(400, 900);
+        var d = Node(100, 300);
+        var e = Node(100, 900);
+        var model = LayoutModel.Build(new DiagramDocument { Nodes = [b, c, d, e], Edges = [Edge(b, c), Edge(d, e)] });
+        var before = new LayoutEvaluator(model, EdgeShapes, Options).Evaluate();
+
+        var score = Pull(model);
+
+        Assert.Equal(0, before.Crossings);
+        Assert.Equal((0, 0, 0), (score.Overlaps, score.EdgesThroughShapes, score.Crossings));
+        Assert.True(LeafPullSearch.Gap(model, 1, 0) < 700, "C s’est rapprochée de B");
+    }
+
+    [Fact]
+    public void Optimiser_Demo_FeuillesPlusProches_SansAutreDefaut()
+    {
+        var shortened = Measure(new PhysicsLayoutOptions());
+        var untouched = Measure(new PhysicsLayoutOptions { PullLeaves = false });
+
+        Assert.True(shortened.Total < untouched.Total, $"{shortened.Total} ≥ {untouched.Total}");
+        Assert.True(shortened.Longest < untouched.Longest, $"{shortened.Longest} ≥ {untouched.Longest}");
+        Assert.True(shortened.Report.CrossingsAfter <= untouched.Report.CrossingsAfter);
+        Assert.Equal((0, 0), (shortened.Report.OverlapsAfter, shortened.Report.EdgesThroughShapesAfter));
+        Assert.True(shortened.Report.EdgesNearShapesAfter <= untouched.Report.EdgesNearShapesAfter);
+    }
+
+    [Fact]
+    public void Optimiser_Demo_Deterministe()
+    {
+        var first = new PhysicsLayoutEngine(EdgeShapes).Compute(Demo()).NodePositions;
+        var second = new PhysicsLayoutEngine(EdgeShapes).Compute(Demo()).NodePositions;
+
+        Assert.Equal(first.OrderBy(pair => pair.Key), second.OrderBy(pair => pair.Key));
+    }
+
+    private static DiagramDocument Demo() => TestServices.Serializer.Deserialize(File.ReadAllText(TestServices.DemoPath));
+
+    /// <summary>Optimise la démo et mesure les liens des feuilles : longueur cumulée et plus long (bord à bord).</summary>
+    private static (double Total, double Longest, ArchiViewer.Layout.LayoutReport Report) Measure(PhysicsLayoutOptions options)
+    {
+        var document = Demo();
+        var result = new PhysicsLayoutEngine(EdgeShapes, options).Compute(document);
+        foreach (var node in document.Nodes)
+        {
+            if (result.NodePositions.TryGetValue(node.Id, out var position))
+                (node.X, node.Y) = (position.X, position.Y);
+        }
+        var model = LayoutModel.Build(document);
+        var gaps = model.Movers
+            .Where(body => model.MoverNeighbors(body).Count == 1)
+            .Select(body => LeafPullSearch.Gap(model, body, model.MoverNeighbors(body)[0]))
+            .ToList();
+        return (gaps.Sum(), gaps.Max(), result.Report!);
+    }
+}

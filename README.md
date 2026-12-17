@@ -96,7 +96,10 @@ Le résultat respecte, par ordre de priorité :
 4. des groupes rassemblés et bien distincts ;
 5. une disposition proche de la vôtre.
 
-Enfin, une dernière passe écarte les liens qui frôlent une forme (à moins de 12 px), sans ajouter de croisement.
+Enfin, deux passes de finition, sans ajouter de croisement ni d’autre défaut :
+
+- une forme reliée à une seule autre, restée loin d’elle, est rapprochée : son lien devient court ;
+- les liens qui frôlent une forme (à moins de 12 px) en sont écartés.
 
 Un texte relié à une forme, comme un titre, reste collé à elle.
 
