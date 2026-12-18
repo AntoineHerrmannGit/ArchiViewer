@@ -29,7 +29,8 @@ public static class CostTexts
         ArgumentNullException.ThrowIfNull(frame);
         var cost = frame.Cost;
         return $"{frame.Stage} (itération {frame.Iteration})\n" +
-               $"Chevauchements : {cost.Overlaps} ; liens sous une forme : {cost.EdgesThroughShapes}\n" +
+               (cost.Superposed > 0 ? $"Liens superposés : {cost.Superposed} ; c" : "C") +
+               $"hevauchements : {cost.Overlaps} ; liens sous une forme : {cost.EdgesThroughShapes}\n" +
                $"Croisements : {cost.Crossings} ; coût : {cost.Weighted:0}";
     }
 

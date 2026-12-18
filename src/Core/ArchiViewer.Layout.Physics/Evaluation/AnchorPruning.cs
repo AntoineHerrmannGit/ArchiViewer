@@ -55,5 +55,5 @@ internal static class AnchorPruning
             .ToDictionary(link => link.Edge.Id, link => new EdgeAnchorPair(link.Edge.SourceAnchor, link.Edge.TargetAnchor));
 
     private static (int Faults, int Crossings) Faults(LayoutScore score) =>
-        (score.Overlaps + score.EdgesThroughShapes, score.Crossings);
+        (score.Superposed + score.Overlaps + score.EdgesThroughShapes, score.Crossings);
 }

@@ -11,6 +11,8 @@ namespace ArchiViewer.Layout;
 /// <param name="EdgesNearShapesBefore">Liens qui frôlaient une forme avant, sans passer dessous (paires lien-forme ; 0 si le
 /// moteur ne le mesure pas).</param>
 /// <param name="EdgesNearShapesAfter">Liens qui frôlent encore une forme (paires lien-forme).</param>
+/// <param name="SuperposedBefore">Paires de liens superposés avant (0 si le moteur ne le mesure pas).</param>
+/// <param name="SuperposedAfter">Paires de liens encore superposés.</param>
 public sealed record LayoutReport(
     bool IsImproved,
     int CrossingsBefore,
@@ -20,4 +22,6 @@ public sealed record LayoutReport(
     int OverlapsBefore = 0,
     int EdgesThroughShapesBefore = 0,
     int EdgesNearShapesBefore = 0,
-    int EdgesNearShapesAfter = 0);
+    int EdgesNearShapesAfter = 0,
+    int SuperposedBefore = 0,
+    int SuperposedAfter = 0);

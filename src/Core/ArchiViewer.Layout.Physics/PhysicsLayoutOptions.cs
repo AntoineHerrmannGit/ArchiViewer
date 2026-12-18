@@ -95,6 +95,76 @@ public sealed record PhysicsLayoutOptions
     /// <summary>Nombre maximal de formes écartées d’un lien trop proche évaluées à la fin du calcul.</summary>
     public int MaximumClearanceEvaluations { get; init; } = 80;
 
+    /// <summary>
+    /// Raccourcit, à la fin, les liens plus longs que <see cref="LinkRestLength"/> : chaque forme concernée est tirée
+    /// par ses liens et pousse les formes sur son passage.
+    /// </summary>
+    public bool PullLinks { get; init; } = true;
+
+    /// <summary>Écart de bord à bord visé par le tirage d’une forme vers chacune de ses voisines.</summary>
+    public double PullTargetGap { get; init; } = 80;
+
+    /// <summary>Force maximale du ressort qui tire la forme (les contacts, plus raides, l’arrêtent).</summary>
+    public double PullForce { get; init; } = 4;
+
+    /// <summary>Déplacement d’une forme à chaque pas du tirage, par unité de force (la vitesse, sans changer l’équilibre).</summary>
+    public double PullMobility { get; init; } = 1.5;
+
+    /// <summary>Déplacement maximal d’une forme à chaque pas du tirage (px).</summary>
+    public double PullStep { get; init; } = 6;
+
+    /// <summary>
+    /// Portée du balayage devant la forme tirée (px, depuis son bord avant) : les formes du couloir plus proches sont
+    /// écartées sur le côté avant qu’elle les touche.
+    /// </summary>
+    public double PullSweepReach { get; init; } = 60;
+
+    /// <summary>Pas au plus par tirage.</summary>
+    public int PullIterations { get; init; } = 200;
+
+    /// <summary>Le tirage est noté tous les N pas : images parmi lesquelles la plus avancée valable est gardée.</summary>
+    public int PullFrameInterval { get; init; } = 5;
+
+    /// <summary>
+    /// Profondeur de poussée : la forme tirée pousse des formes (1), qui en poussent d’autres (2)… Au-delà, une forme est
+    /// un mur. Illimitée par défaut : toute forme du diagramme peut être poussée de proche en proche (seule la voisine
+    /// reste fixe) ; l’ancrage des formes poussées limite l’étendue de la poussée.
+    /// </summary>
+    public int PullPushDepth { get; init; } = int.MaxValue;
+
+    /// <summary>Écart en dessous duquel deux formes se repoussent pendant le tirage (ou leur écart de départ, s’il est plus petit).</summary>
+    public double PullContactGap { get; init; } = 30;
+
+    /// <summary>Raideur de l’ancrage qui retient une forme poussée vers sa place au début du tirage.</summary>
+    public double PullAnchorStiffness { get; init; } = 0.02;
+
+    /// <summary>Tours au plus sur l’ensemble des formes à tirer.</summary>
+    public int PullRounds { get; init; } = 3;
+
+    /// <summary>
+    /// Écarts de bord à bord essayés, du plus court au plus long, pour la place de repli d’une forme dont le tirage est
+    /// bloqué.
+    /// </summary>
+    public IReadOnlyList<double> LeafGaps { get; init; } = [80, 120, 160];
+
+    /// <summary>Raccourcissement minimal, en pixels, pour garder une forme tirée ou replacée.</summary>
+    public double PullMinimumGain { get; init; } = 24;
+
+    /// <summary>
+    /// Hausse du coût pondéré (hors déplacement) acceptée par pixel de lien gagné (dans la limite de
+    /// <see cref="PullMaximumCostRise"/>) : un peu d’espacement peut être perdu.
+    /// </summary>
+    public double PullCostPerPixel { get; init; } = 0.5;
+
+    /// <summary>
+    /// Hausse maximale du coût pondéré pour rapprocher une forme de ses voisines : moins que
+    /// <see cref="GroupIntrusionWeight"/>, pour qu’aucune forme n’entre dans un autre groupe.
+    /// </summary>
+    public double PullMaximumCostRise { get; init; } = 100;
+
+    /// <summary>Évaluations au plus (images du tirage et places de repli) pour cette passe.</summary>
+    public int MaximumPullEvaluations { get; init; } = 240;
+
     /// <summary>Nombre maximal d’échanges évalués sur l’ensemble du calcul.</summary>
     public int MaximumSwapEvaluations { get; init; } = 150;
 

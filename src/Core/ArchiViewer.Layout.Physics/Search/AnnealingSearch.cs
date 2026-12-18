@@ -101,7 +101,7 @@ internal sealed class AnnealingSearch(
     }
 
     private double Energy(LayoutScore score) =>
-        (score.Overlaps + score.EdgesThroughShapes) * options.AnnealingFaultCost + score.Weighted;
+        (score.Superposed + score.Overlaps + score.EdgesThroughShapes) * options.AnnealingFaultCost + score.Weighted;
 
     /// <summary>Applique un mouvement tiré au hasard (relocalisation, échange ou bloc).</summary>
     /// <summary>Tire un déplacement depuis la disposition courante, sans l’appliquer.</summary>

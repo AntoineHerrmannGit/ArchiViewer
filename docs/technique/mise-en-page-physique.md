@@ -7,6 +7,7 @@ Projet : `src/Core/ArchiViewer.Layout.Physics`. Point d’entrée : `PhysicsLayo
 
 | # | Règle | Traitement |
 |---|---|---|
+| 0 | Aucun lien ne court sur un autre (liens superposés) | **impérative** : priorité 0, la plus forte (choix de l’utilisateur) |
 | 1 | Pas de chevauchement de formes | **impérative** : priorité 1 |
 | 2 | Aucun lien ne recouvre une forme ni ne passe dessous | **impérative** : priorité 2 |
 | 3 | Les membres d’un groupe restent proches **et** les groupes sont distinguables (distance moyenne intra-groupe < distance aux autres formes) | coût pondéré |
@@ -61,8 +62,8 @@ Compute(document)
  ├─ garder le meilleur parmi la disposition trouvée et les 4 affinages, notés avec le tracé dessiné
  ├─ AnchorPruning      points d’attache fixés gardés s’ils ne nuisent pas
  ├─ IsWorthApplying ?  sinon : dégagement seul de la disposition de départ (résultat vide s’il n’apporte rien)
- └─ Clear              ClearanceSearch, puis LayoutModel.ToPositions (décalage d’ensemble si coordonnée < 0)
-                       et bilan
+ └─ Clear              ClearanceSearch, LinkPullSearch (nouvelle disposition seulement), puis
+                       LayoutModel.ToPositions (décalage d’ensemble si coordonnée < 0) et bilan
 ```
 
 ### Lire le code dans l’ordre
@@ -395,11 +396,121 @@ d’ArchiViewer : le lien `Geometry → Domain` passait à 0,2 px du bas de `Lay
 Mesures (2026-12-12) : démo, 2 → 0 lien trop près, 0 croisement, 3 s ; analyse d’ArchiViewer, 3 → 1 lien trop près et
 7 → 5 croisements visibles (dans l’application, textes mesurés par WPF : 5 → 0 et 10 → 9).
 
+## Finition : raccourcissement des liens
+
+La recherche ne regarde pas la longueur des liens : une forme peut rester loin de ses voisines, avec de longs liens
+qui traversent le diagramme. Une passe de finition (`Search/LinkPullSearch`), juste après le dégagement, **tire chaque
+forme par ses liens**, comme une sphère molle qui pousse les formes sur son passage (`Simulation/PullSimulation` ;
+feuilles seules le 2026-12-17, puis toutes les formes) :
+
+- **Formes tirées** : corps mobiles dont un lien dépasse `LinkRestLength` (160 px) de bord à bord (satellites
+  compris). Une forme d’un groupe n’est tirée que par ses voisines du même groupe. Ordre : des **moins reliées aux plus
+  reliées** (les plus reliées sont d’ordinaire au centre), puis de la plus éloignée à la plus proche ; `PullRounds` (3)
+  tours au plus, tant qu’un lien raccourcit.
+- **Tirage** : chaque lien plus long que `PullTargetGap` (80 px) est un ressort qui tire en proportion de son excès
+  (le plus long l’emporte) ; la force totale est bornée (`PullForce` 4, vitesse `PullMobility` 1,5, pas de `PullStep`
+  6 px au plus, `PullIterations` 200 pas au plus). La forme glisse vers l’équilibre de ses ressorts (une feuille va
+  jusqu’à 80 px de sa voisine).
+  - **Poussée** : une forme touchée (à moins de `PullContactGap`, 30 px, ou de son écart de départ s’il est plus
+    petit) est poussée et peut en pousser d’autres jusqu’à la profondeur `PullPushDepth` (illimitée par défaut) ; au-delà, c’est un mur.
+    Une forme poussée est retenue par un ancrage faible (`PullAnchorStiffness`) vers sa place au début du tirage.
+  - **Balayage**, pour chaque lien qui tire : les formes du couloir, à moins de `PullSweepReach` (60 px) devant la
+    forme tirée, s’écartent sur le côté avant qu’elle les touche ; au-delà, le lien seul écarte les formes qu’il frôle
+    et contourne l’obstacle (la forme tirée reçoit la moitié de la réaction).
+  - Les voisines et les formes jamais touchées ne bougent pas : le reste du diagramme est intact.
+- **Gain mesuré sur tout le diagramme** : le *coût des longueurs* (`LengthCost`) est la somme, sur tous les liens, de
+  e² / (2 × `LinkRestLength`), où e est l’écart au-delà de 80 px. Un lien qui dépasse de 160 px compte pixel pour
+  pixel ; plus long, il compte davantage : deux liens moyens valent mieux qu’un très long et un court (choix de
+  l’utilisateur, « pénaliser les longs liens »). Une forme poussée qui éloigne ses propres liens réduit donc le gain ; un
+  lien peut s’allonger si l’ensemble y gagne.
+- **Réparation** : chaque image qui raccourcit assez les liens est d’abord réparée (`OverlapRemover` : formes
+  écartées, libellés dégagés), puis jugée. Sans elle, une forme poussée écrasait souvent le libellé d’un lien voisin et
+  l’image était refusée. Les tracés construits pour la réparation servent au jugement quand elle n’a rien déplacé.
+- **Là où ça coince** : le tirage est noté tous les `PullFrameInterval` (5) pas ; on garde l’image la plus avancée
+  qui n’ajoute ni **liens superposés** (règle la plus forte, choix de l’utilisateur : `CountLinkOverlaps`, voir
+  ci-dessous), ni chevauchement (formes ou libellés), ni lien sous une forme, ni croisement (compté par la recherche ou
+  visible), ni lien trop près d’une forme, et réduit le coût des longueurs d’au moins `PullMinimumGain` (24 px). Le coût pondéré
+  hors déplacement peut monter de `PullCostPerPixel` (0,5) par pixel gagné, `PullMaximumCostRise` (100) au plus :
+  un peu d’espacement peut être perdu, jamais l’entrée dans un autre groupe (150). Le déplacement depuis la
+  disposition de l’utilisateur ne compte pas dans cette passe.
+- **Dernier recours**, pour une forme reliée à une seule autre : si aucune image ne convient, elle saute au bord de sa
+  voisine (`LeafJumpTargets` : la direction actuelle puis 16 directions, écarts `LeafGaps` 80, 120, 160 px), avec les
+  mêmes règles.
+- **Après le dégagement** : le tirage part de la disposition dégagée et n’ajoute aucun défaut, donc le dégagement reste
+  acquis. Placé avant, il resserrait le diagramme et le dégagement ne parvenait plus à écarter certains liens (jusqu’à
+  4 liens trop près de plus sur une analyse).
+- **Quand** : seulement pour une nouvelle disposition ; la disposition de l’utilisateur gardée n’est que dégagée
+  (une analyse rouverte, déjà optimisée, n’est donc pas raccourcie). `PullLinks = false` désactive la passe. Budget :
+  `MaximumPullEvaluations` (240). Enregistrement : « Forme tirée par ses liens » (images du tirage), « Forme rapprochée
+  de ses voisines », « Forme à un seul lien replacée » (saut).
+
+Mesures (2026-12-17 ; démo et 8 variantes décalées, analyses de deux solutions et 3 variantes décalées de chacune ;
+longueur des liens de bord à bord) :
+
+| | Démo : liens en tout | Liens > 160 px | Analyses : liens en tout | Liens > 160 px |
+|---|---|---|---|---|
+| Sans la passe | 52 413 px | 159 | 41 197 px | 105 |
+| Feuilles seules | 46 819 px | 113 | 41 197 px | 105 |
+| Toutes les formes, excès total | 42 666 px (−19 %) | 93 | 37 100 px (−10 %) | 87 |
+| Coût au carré, réparation | 38 678 px (−26 %) | 85 | 37 697 px (−8 %) | 99 |
+
+Dernière ligne (2026-12-17, après la remarque de l’utilisateur sur « Supervision & alertes », restée loin du bus) : la
+somme des plus longs liens de chaque cas de la démo passe de 3 908 à 3 602 px ; dans l’application, « Supervision &
+alertes » vient entre « Bus d’événements » et « API Gateway ». Temps : démo 24 → 45 s sur 8 variantes, analyses
+inchangées (58 s). Mesures du même jour : la réparation de toutes les images (même celles qui ne raccourcissent pas
+assez) coûtait 58 s pour à peine mieux ; ne réparer que les images refusées pour un chevauchement gardait le temps
+(33 s) mais perdait presque tout le gain. Essais écartés : poussée « molle » (la forme touchée ne reçoit qu’une part
+de la poussée), formes reliées à la seule forme tirée emportées d’un bloc, place des libellés gardée au contact : pas
+mieux, ou moins bien.
+
+Version précédente, excès total (somme simple) :
+
+Aucun croisement visible ni lien trop près ajouté (analyses : 11 → 10 et 7 → 6 croisements sur deux variantes). Le
+lien le plus long peut s’allonger (430 → 490 px sur une variante), compensé ailleurs. Temps, mesuré en alternance :
++9 % sur la démo, +5 % sur les analyses. Sans budget, les liens raccourcissent encore de 1 à 2 %, pour 12 à 26 % de
+temps en plus : le budget de 240 évaluations est gardé. Parcourir les images de la première à la dernière
+(arrêt au premier refus) coûte moins d’évaluations mais raccourcit moins. La profondeur de poussée (2, 4 ou
+illimitée) ne changeait rien aux feuilles ; des images plus espacées (tous les 10 pas) ou un couloir balayé jusqu’au
+bout raccourcissaient moins.
+
+**Liens superposés** (2026-12-17) : deux liens dont l’un court sur l’autre ne se croisent pas, et échappaient donc à
+toutes les mesures (dans la démo, « Administration » longeait « Authentification » sous « API Gateway »).
+`LinkFaults.Overlap` : un segment de l’un parallèle à un segment de l’autre, à moins de `OverlapDistance` (12 px, sous
+les 16 px qui séparent deux extrémités écartées), sur plus de `OverlapLength` (8 px), hors du voisinage d’une forme
+commune (`SharedEndTolerance`). Un seuil de 4 px laissait deux liens côte à côte à 9 px l’un de l’autre. Le tirage
+n’en ajoute plus aucun.
+
+Puis, le même jour, **partout** (choix de l’utilisateur) : `LayoutScore.Superposed`, comparé **avant** les
+chevauchements, dans toute la recherche, l’affinage, le recuit (`AnnealingFaultCost`), le dégagement, le choix
+d’appliquer et le bilan (« liens superposés : a → b », `LayoutReport.SuperposedBefore` / `After`, `LayoutFaults`,
+`LayoutCost.SeriousFaults`). Avec le tracé de recherche, qui part du bord vers l’autre centre sans écarter les liens
+d’une même forme, seules les paires sans forme commune comptent (les autres seront écartées au dessin).
+
+| | Démo : liens en tout | Superposés à la fin | Croisements | Temps | Analyses : liens en tout | Superposés à la fin | Temps |
+|---|---|---|---|---|---|---|---|
+| Tirage seulement | 39 143 px | 1 | 1 | 52 s | 39 556 px | 41 | 64 s |
+| Partout | 34 927 px | 0 (de 1 à 18 au départ) | 0 | 42 s | 51 567 px (+30 %) | 10 (de 75 au départ) | 59 s |
+
+Les analyses (liens Manhattan nombreux) s’étalent pour séparer leurs liens : liens plus longs, 4 liens trop près
+d’une forme au lieu de 2. Dans l’application, démo : « liens superposés : 18 → 0 ».
+
+**Libellés qui se recouvrent** (2026-12-17, règle de l’utilisateur : « les libellés ne doivent pas se recouvrir »).
+Au dessin, `EdgeLabelSpreading` fait glisser un libellé le long de son lien quand il en recouvrirait un autre déjà
+placé (places essayées : 0,35, 0,65, 0,25, 0,75, 0,15, 0,85 de sa longueur ; écart de 2 px ; place sans forme ni autre
+lien préférée). L’optimiseur voit ces places (le tracé dessiné passe par le même `Arrange`) et compte les libellés qui
+se recouvrent encore parmi les **chevauchements** (`FindLabelPairs`), seulement avec le tracé dessiné : le tracé de
+recherche n’écarte pas les libellés. Démo et 8 variantes : aucun libellé recouvert ; liens 34 927 → 35 834 px, un
+croisement sur une variante, 2 liens trop près ; analyses inchangées (sans libellés). Deux liens très proches (les
+deux liens de « Cache catalogue ») gardent un libellé traversé par l’autre trait : aucune place ne l’évite.
+
+**Évolutions possibles** : tirer les deux extrémités d’un lien ensemble ; raccourcir aussi une disposition gardée ;
+libellé traversé par un autre lien.
+
 ## Appliquer ou non
 
 `IsWorthApplying` décide si le résultat vaut d’être appliqué :
 
-- **Fautes prioritaires différentes** (chevauchements, liens sous une forme) : on applique si la nouvelle note est
+- **Fautes prioritaires différentes** (liens superposés, chevauchements, liens sous une forme) : on applique si la nouvelle note est
   meilleure.
 - **Fautes prioritaires égales** : on exige que le coût pondéré baisse d’au moins `MinimumImprovement` (25). Un
   diagramme déjà correct n’est pas bousculé pour un gain insignifiant.
@@ -447,6 +558,15 @@ ajustées sur `Demo-Plateforme-Reservation.json`.
 | | `AnchorStiffness` | 0,02 | ancrage |
 | | `FreeTextAnchorFactor` | 0,3 | réduction de l’ancrage des textes libres |
 | | `EdgeClearanceStiffness` | 0,4 | dégagement des liens |
+| Finition | `PullLinks` | vrai | raccourcir les liens trop longs |
+| | `PullTargetGap` / `PullMinimumGain` | 80 / 24 | écart visé / baisse minimale du coût des longueurs (px) |
+| | `PullForce` / `PullMobility` / `PullStep` | 4 / 1,5 / 6 | force du ressort / vitesse / pas maximal (px) |
+| | `PullIterations` / `PullFrameInterval` / `PullRounds` | 200 / 5 / 3 | pas par tirage / pas entre deux images / tours |
+| | `PullPushDepth` / `PullContactGap` / `PullAnchorStiffness` | illimitée / 30 / 0,02 | profondeur de poussée / écart de contact (px) / ancrage des formes poussées |
+| | `PullSweepReach` | 60 | portée du balayage devant la forme tirée (px) |
+| | `LeafGaps` | 80, 120, 160 | écarts du saut de dernier recours (px) |
+| | `PullCostPerPixel` / `PullMaximumCostRise` | 0,5 / 100 | hausse du coût acceptée par pixel gagné / au plus |
+| | `MaximumPullEvaluations` | 240 | évaluations au plus (images et sauts) |
 | Budget | `Rounds` | 4 | tours au plus par départ |
 | | `RelaxationIterations` | 250 | itérations par relaxation |
 | | `SwapRelaxationIterations` | 20 | évolution après un échange |

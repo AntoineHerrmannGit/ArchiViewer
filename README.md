@@ -90,13 +90,18 @@ La **disposition physique** réorganise les formes comme un système physique :
 
 Le résultat respecte, par ordre de priorité :
 
-1. aucune forme ne doit en chevaucher une autre, ni recouvrir le libellé d’un lien ;
+1. aucun lien ne doit courir sur un autre ; aucune forme ne doit en chevaucher une autre, ni recouvrir le libellé
+   d’un lien ;
 2. aucun lien ne doit passer sous une forme ;
 3. le moins possible de croisements de liens ;
 4. des groupes rassemblés et bien distincts ;
 5. une disposition proche de la vôtre.
 
-Enfin, une dernière passe écarte les liens qui frôlent une forme (à moins de 12 px), sans ajouter de croisement.
+Enfin, deux passes de finition, sans ajouter de croisement ni d’autre défaut :
+
+- les liens qui frôlent une forme (à moins de 12 px) en sont écartés ;
+- chaque forme restée loin de ses voisines est tirée par ses liens, comme une balle molle qui écarte les formes sur son
+  passage, des formes les moins reliées aux plus reliées : les liens raccourcissent.
 
 Un texte relié à une forme, comme un titre, reste collé à elle.
 

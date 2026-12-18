@@ -10,8 +10,10 @@ namespace ArchiViewer.Geometry.Edges;
 /// les points de passage ; il est ensuite découpé au contour réel des deux formes (<see cref="EdgeClipping"/>).
 /// Flèches et libellé suivent le tracé découpé ; les poignées d’édition viennent du tracé. Les points
 /// visés peuvent être décalés pour écarter les liens qui arriveraient au même endroit (<see cref="EdgeEndSpreading"/>).
+/// Avec la mesure des libellés, <see cref="Arrange"/> écarte aussi les libellés qui se recouvriraient
+/// (<see cref="EdgeLabelSpreading"/>).
 /// </summary>
-public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBuilder
+public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers, IEdgeLabelMeasurer? labels = null) : IEdgeShapeBuilder
 {
     private readonly SearchEdgeShapeBuilder _search = new(routers);
 
@@ -40,8 +42,14 @@ public sealed class EdgeShapeBuilder(IEdgeRouterCatalog routers) : IEdgeShapeBui
 
     public IReadOnlyList<EdgeShape?> BuildAll(IReadOnlyList<EdgeLink> links) => EdgeEndSpreading.BuildAll(this, links);
 
-    public EdgeArrangement Arrange(IReadOnlyList<EdgeLink> links, EdgeLayoutMemory? frozen = null, IReadOnlyList<DiagramNode>? obstacles = null) =>
-        EdgeEndSpreading.Arrange(this, links, frozen, obstacles);
+    public EdgeArrangement Arrange(IReadOnlyList<EdgeLink> links, EdgeLayoutMemory? frozen = null, IReadOnlyList<DiagramNode>? obstacles = null)
+    {
+        var arrangement = EdgeEndSpreading.Arrange(this, links, frozen, obstacles);
+        if (labels is null)
+            return arrangement;
+        obstacles ??= links.SelectMany(link => new[] { link.Source, link.Target }).DistinctBy(node => node.Id).ToList();
+        return arrangement with { Shapes = EdgeLabelSpreading.Apply(links, arrangement.Shapes, labels, obstacles) };
+    }
 
     public IReadOnlyList<Point2D>? DragEditHandle(
         DiagramEdge edge, DiagramNode source, DiagramNode target, int handle, Point2D point, EdgeEndOffsets offsets = default) =>

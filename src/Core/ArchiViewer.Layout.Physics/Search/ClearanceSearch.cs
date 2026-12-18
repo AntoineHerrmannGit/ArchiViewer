@@ -57,7 +57,7 @@ internal static class ClearanceSearch
                     var routes = trial.BuildRoutes();
                     var score = trial.Evaluate(routes);
                     var trialNear = trial.FindEdgesNearShapes(routes);
-                    if (score.Overlaps <= current.Overlaps && score.EdgesThroughShapes <= current.EdgesThroughShapes &&
+                    if (score.Superposed <= current.Superposed && score.Overlaps <= current.Overlaps && score.EdgesThroughShapes <= current.EdgesThroughShapes &&
                         trialNear.Count < near.Count && trial.CountVisibleCrossings(routes) is var trialVisible && trialVisible <= visible)
                     {
                         current = score;

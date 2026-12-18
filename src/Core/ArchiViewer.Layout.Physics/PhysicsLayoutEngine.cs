@@ -84,7 +84,7 @@ public sealed partial class PhysicsLayoutEngine(
         {
             var finish = FinishTrack(tracks, RefinementId(refinementIndex), finishStart);
             finish?.Record(reference, RecordedStages.Retained, bestScore);
-            var applied = Clear(reference, bestScore, baseline, progress, cancellationToken, finish);
+            var applied = Clear(reference, bestScore, baseline, progress, cancellationToken, finish, pullLinks: true);
             return WithTrace(applied, document, tracks, finish,
                 [StartId(startIndex), RefinementId(refinementIndex), FinishId], recording, cancellationToken);
         }
@@ -93,7 +93,7 @@ public sealed partial class PhysicsLayoutEngine(
         var initial = LayoutModel.Build(document, labels);
         var kept = FinishTrack(tracks, null, finishStart);
         kept?.Record(initial, RecordedStages.Unchanged, baseline.Score);
-        var result = Clear(initial, baseline.Score, baseline, progress, cancellationToken, kept);
+        var result = Clear(initial, baseline.Score, baseline, progress, cancellationToken, kept, pullLinks: false);
         if (result.Report!.EdgesNearShapesAfter >= baseline.Near)
         {
             result = new LayoutResult(new Dictionary<Guid, Point2D>(), baseline.Unchanged());
@@ -168,21 +168,32 @@ public sealed partial class PhysicsLayoutEngine(
     }
 
     /// <summary>
-    /// 3. Dégagement : les formes frôlées par un lien en sont écartées, sans ajouter d’autre défaut ; résultat et bilan
-    /// de la disposition du modèle.
+    /// 3. Finition : les formes frôlées par un lien en sont écartées, puis les liens trop longs sont raccourcis, chaque
+    /// forme tirée par ses liens (<paramref name="pullLinks"/> : seulement pour une nouvelle disposition), sans ajouter
+    /// de défaut ; résultat et bilan de la disposition du modèle.
     /// </summary>
     private LayoutResult Clear(
         LayoutModel model, LayoutScore score, LayoutBaseline baseline, IProgress<LayoutProgress>? progress,
-        CancellationToken cancellationToken, TrackRecorder? recorder)
+        CancellationToken cancellationToken, TrackRecorder? recorder, bool pullLinks)
     {
         var (cleared, near, visible) = ClearanceSearch.Apply(model, score,
             () => new LayoutEvaluator(model, edgeShapes, _options), _options, cancellationToken, recorder);
+        if (pullLinks && _options.PullLinks)
+        {
+            // Le tirage part de la disposition dégagée et n’ajoute aucun défaut : le dégagement reste acquis.
+            cleared = LinkPullSearch.Apply(model, cleared,
+                options => new LayoutEvaluator(model, edgeShapes, options), _options, cancellationToken, recorder);
+            var evaluator = new LayoutEvaluator(model, edgeShapes, _options);
+            var routes = evaluator.BuildRoutes();
+            (near, visible) = (evaluator.FindEdgesNearShapes(routes).Count, evaluator.CountVisibleCrossings(routes));
+        }
         recorder?.Record(model, RecordedStages.Result, cleared);
         progress?.Report(new LayoutProgress(1, baseline.Faults, SearchProgress.Faults(cleared)));
         return new LayoutResult(
             model.ToPositions(),
             new LayoutReport(true, baseline.VisibleCrossings, visible, cleared.Overlaps, cleared.EdgesThroughShapes,
-                baseline.Score.Overlaps, baseline.Score.EdgesThroughShapes, baseline.Near, near),
+                baseline.Score.Overlaps, baseline.Score.EdgesThroughShapes, baseline.Near, near,
+                baseline.Score.Superposed, cleared.Superposed),
             EdgeAnchors: AnchorPruning.Kept(model));
     }
 
@@ -236,12 +247,14 @@ public sealed partial class PhysicsLayoutEngine(
     }
 
     /// <summary>
-    /// Vrai si la disposition trouvée corrige des fautes prioritaires (chevauchements, liens sous une forme),
+    /// Vrai si la disposition trouvée corrige des fautes prioritaires (liens superposés, chevauchements, liens sous une
+    /// forme),
     /// ou, à fautes égales, réduit le coût pondéré d’au moins <see cref="PhysicsLayoutOptions.MinimumImprovement"/>.
     /// </summary>
     private bool IsWorthApplying(LayoutScore found, LayoutScore initial)
     {
-        if (found.Overlaps != initial.Overlaps || found.EdgesThroughShapes != initial.EdgesThroughShapes)
+        if (found.Superposed != initial.Superposed || found.Overlaps != initial.Overlaps ||
+            found.EdgesThroughShapes != initial.EdgesThroughShapes)
             return found.IsBetterThan(initial);
         return found.Weighted <= initial.Weighted - _options.MinimumImprovement;
     }

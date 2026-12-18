@@ -85,7 +85,7 @@ internal static class StartSearch
         // note de la disposition sur laquelle le modèle finit.
         LayoutScore Anneal()
         {
-            if (options.AnnealingSteps <= 0 || bestScore is { Overlaps: 0, EdgesThroughShapes: 0, Crossings: 0 })
+            if (options.AnnealingSteps <= 0 || bestScore is { Superposed: 0, Overlaps: 0, EdgesThroughShapes: 0, Crossings: 0 })
                 return bestScore;
             var annealed = new AnnealingSearch(model, workers, evaluator, options).Run(bestScore, cancellationToken, recorder);
             if (!annealed.IsBetterThan(bestScore))
